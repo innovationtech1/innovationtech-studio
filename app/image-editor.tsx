@@ -1,5 +1,6 @@
 "use client";
 
+import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import Konva from "konva";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -257,6 +258,7 @@ export default function ImageEditor({
     if (t) setEditarIA(false);
   };
   // Editar con IA (sobre la foto de fondo)
+  const miniaturas = useTamanoMiniaturas();
   const [editarIA, setEditarIA] = useState(false);
   const wantIA = useRef(false);
   const quickInput = useRef<HTMLInputElement>(null);
@@ -1067,10 +1069,11 @@ export default function ImageEditor({
       {editarIA && doc.photo && !cutout && !shapeTarget && (
         <EditarIA key={doc.photo.src.slice(-40)} src={doc.photo.src} lienzo={wrapRef.current} cfHeaders={cfHeaders} onApply={applyEdicion} onClose={() => setEditarIA(false)} />
       )}
+      {showGallery && galleryImages.length > 0 && miniaturas.selector}
       {showGallery && (
-        <div className="picker" style={{ marginBottom: 10 }}>
+        <div className="picker a-medida" style={{ marginBottom: 10, ...miniaturas.columnas }}>
           {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
-          {galleryImages.slice(0, 30).map((g, k) => (
+          {galleryImages.slice(0, 60).map((g, k) => (
             <img key={g.url + k} src={g.url} alt={g.prompt} onClick={async () => (openPhoto(await toDataUrl(g.url), keepOnPhoto()), setShowGallery(false))} />
           ))}
         </div>

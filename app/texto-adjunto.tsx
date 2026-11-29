@@ -4,6 +4,7 @@
 // el texto; sin adjunto, se comparte solo el texto. Las reglas están en lib/texto-adjunto.ts.
 // El adjunto vive mientras la app está abierta: es para compartir en el momento.
 
+import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { useEffect, useRef, useState } from "react";
 import { Images, Paperclip, Send, X } from "lucide-react";
 import { compartirTexto, nombreAdjunto, validarAdjunto, type TipoAdjunto } from "@/lib/texto-adjunto";
@@ -15,6 +16,7 @@ type Adjunto = { tipo: TipoAdjunto; src: Blob | string; vista: string; nombre: s
 // `inicial`: la foto que la persona adjuntó para que NOVA escribiera el texto; queda puesta para publicar
 export default function PublicarTexto({ texto, gallery, inicial }: { texto: string; gallery: Item[]; inicial?: string | null }) {
   const [adjunto, setAdjunto] = useState<Adjunto | null>(null);
+  const miniaturas = useTamanoMiniaturas();
   const [galeria, setGaleria] = useState(false);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
@@ -102,8 +104,9 @@ export default function PublicarTexto({ texto, gallery, inicial }: { texto: stri
           </button>
         )}
       </div>
+      {galeria && elementos.length > 0 && miniaturas.selector}
       {galeria && (
-        <div className="picker">
+        <div className="picker a-medida" style={miniaturas.columnas}>
           {elementos.length === 0 && <span className="muted">Tu galería está vacía.</span>}
           {elementos.map((g, k) => (
             <button type="button" key={g.url + k} className="pick-item" onClick={() => deGaleria(g)} aria-label={g.kind === "video" ? "Usar este video" : "Usar esta imagen"}>
