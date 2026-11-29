@@ -1,5 +1,6 @@
 "use client";
 
+import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand, brandAccent, brandContext, brandVisual } from "@/lib/brand";
@@ -371,6 +372,7 @@ export default function ReelStudio({
   const accent = accentOverride || brandAccent(brand);
   const logo = brand.logo;
   const [useLogo, setUseLogo] = usePersistentState("reel:usar-logo", true);
+  const miniaturas = useTamanoMiniaturas();
   const [subtitlesOn, setSubtitlesOn] = usePersistentState("reel:subtitulos", true);
   // Estilo y lugar de los subtítulos (lib/subtitulos-estilo.ts)
   const [subEstiloGuardado, setSubEstilo] = usePersistentState<EstiloSub>("reel:subEstilo", "resaltado");
@@ -1710,10 +1712,11 @@ export default function ReelStudio({
           Video de mi galería
         </button>
       </div>
+      {eligiendoVideo === sc.id && galleryVideos.length > 0 && miniaturas.selector}
       {eligiendoVideo === sc.id && (
-        <div className="picker">
+        <div className="picker a-medida" style={miniaturas.columnas}>
           {galleryVideos.length === 0 && <span className="muted">No tienes videos en tu galería.</span>}
-          {galleryVideos.slice(0, 12).map((g) => (
+          {galleryVideos.slice(0, 30).map((g) => (
             <video key={g.id} src={g.url} muted playsInline preload="metadata" title={g.prompt} onClick={() => void videoDeGaleria(sc.id, g.id!)} />
           ))}
         </div>
@@ -1835,10 +1838,11 @@ export default function ReelStudio({
         </div>
         <p className="hint" style={{ margin: 0 }}>O usa un video en este clip:</p>
         {botonesVideo(sc)}
+        {picking === i && galleryImages.length > 0 && miniaturas.selector}
         {picking === i && (
-          <div className="picker">
+          <div className="picker a-medida" style={miniaturas.columnas}>
             {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
-            {galleryImages.slice(0, 24).map((g, k) => (
+            {galleryImages.slice(0, 60).map((g, k) => (
               <img
                 key={g.url + k}
                 src={g.url}

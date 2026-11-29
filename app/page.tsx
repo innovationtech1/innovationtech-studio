@@ -32,7 +32,7 @@ import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
 import PublicarTexto from "./texto-adjunto";
 import VideoVivo from "./video-vivo";
-import { TAMANOS_GALERIA, anchoMinimo, limpiarTamano, type TamanoGaleria } from "@/lib/galeria-vista";
+import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import FotoAdjunta from "./foto-adjunta";
 import { temaConFoto } from "@/lib/foto-contexto";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
@@ -839,6 +839,7 @@ function ImageStudio({
   const [refs, setRefs] = useState<string[]>([]);
   const [camara, setCamara] = useState(false);
   const [eligiendo, setEligiendo] = useState(false);
+  const miniaturas = useTamanoMiniaturas();
   const [urls, setUrls] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -1108,10 +1109,11 @@ function ImageStudio({
           </button>
         )}
       </div>
+      {eligiendo && refs.length < maxRefs && fotosGaleria.length > 0 && <div style={{ marginTop: 8 }}>{miniaturas.selector}</div>}
       {eligiendo && refs.length < maxRefs && (
-        <div className="picker" style={{ marginTop: 8 }}>
+        <div className="picker a-medida" style={{ marginTop: 8, ...miniaturas.columnas }}>
           {fotosGaleria.length === 0 && <span className="muted">Tu galería está vacía.</span>}
-          {fotosGaleria.slice(0, 36).map((g, k) => (
+          {fotosGaleria.slice(0, 60).map((g, k) => (
             <img key={g.url + k} src={g.url} alt={g.prompt} onClick={() => (void addRef(g.url), setEligiendo(false))} />
           ))}
         </div>
@@ -1306,8 +1308,8 @@ function Gallery({
 }) {
   const [filter, setFilter] = useState<"todo" | "imagen" | "video">("todo");
   // Tamaño de las miniaturas: chico (caben más), mediano o grande (lib/galeria-vista.ts)
-  const [guardado, setTamano] = usePersistentState<TamanoGaleria>("galeria:tamano", "mediano");
-  const tamano = limpiarTamano(guardado);
+  const miniaturas = useTamanoMiniaturas();
+  const tamano = miniaturas.tamano;
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
   // Cerrar la vista en grande cancela una subida a Drive en curso: se pregunta antes.
@@ -1359,19 +1361,12 @@ function Gallery({
         </button>
       </div>
 
-      <div className="gal-tamano" role="radiogroup" aria-label="Tamaño de las miniaturas">
-        <span className="muted">Tamaño</span>
-        {TAMANOS_GALERIA.map((t) => (
-          <button key={t} role="radio" aria-checked={tamano === t} className={tamano === t ? "active" : ""} onClick={() => setTamano(t)}>
-            {t === "chico" ? "Chico" : t === "mediano" ? "Mediano" : "Grande"}
-          </button>
-        ))}
-      </div>
+      {miniaturas.selector}
 
       {!ready && <div className="notice">Cargando galería…</div>}
       {ready && shown.length === 0 && <div className="notice">Aún no hay nada aquí. Lo que crees aparecerá automáticamente.</div>}
 
-      <div className={`gallery-grid ${tamano}`} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${anchoMinimo(tamano)}px, 1fr))` }}>
+      <div className={`gallery-grid ${tamano}`} style={miniaturas.columnas}>
         {shown.map((it) => (
           <div className="gallery-item" key={it.id || it.url}>
             <button className="gallery-thumb" onClick={() => setOpen(it)} aria-label="Ver en grande">
