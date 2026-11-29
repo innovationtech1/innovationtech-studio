@@ -1,6 +1,8 @@
 // «Editar con IA»: la persona le dice a NOVA qué cambiar de su foto con sus palabras.
 // Aquí vive lo que se puede probar sin pantalla: entender el pedido, elegir el tamaño y armar la instrucción.
-// Etapa 1: borrar, cambiar y extender con FLUX.2 klein de Cloudflare. «Mejorar la calidad» llega en la etapa 2.
+// Tres motores: «rapida» (FLUX.2 klein de Cloudflare, casi sin costo: borrar, cambiar y extender),
+// «fina» (el mismo tipo de edición en fal, viendo la foto más grande: respeta más los detalles)
+// y «calidad» (agrandar y limpiar con SeedVR2 de fal).
 
 export type TipoEdicion = "borrar" | "cambiar" | "extender" | "mejorar";
 export type FormatoExtension = "1:1" | "4:5" | "9:16" | "16:9";
@@ -8,7 +10,32 @@ export type FormatoExtension = "1:1" | "4:5" | "9:16" | "16:9";
 // El modelo solo acepta fotos de referencia de menos de 512×512.
 export const LADO_EDITAR = 511;
 const PEDIDO_MAXIMO = 300;
-const FOTO_MAXIMA = 1_200_000; // caracteres de la foto ya achicada; de sobra para 511 px
+export type Motor = "rapida" | "fina" | "calidad";
+
+// Lado mayor (px) con el que viaja la foto según quién la va a recibir
+const LADO: Record<Motor, number> = { rapida: LADO_EDITAR, fina: 1024, calidad: 1280 };
+export const ladoDeEnvio = (m: Motor): number => LADO[m];
+
+// Tope de caracteres de la foto ya achicada (de sobra para cada lado)
+const FOTO_MAXIMA: Record<Motor, number> = { rapida: 1_200_000, fina: 3_500_000, calidad: 3_500_000 };
+
+// Cuántas imágenes del plan cuesta: la edición fina le cuesta a Studio unas 15 veces más que la rápida.
+export const costoEnImagenes = (m: Motor): number => (m === "fina" ? 2 : 1);
+export const AVISO_FINA = "Respeta más los detalles de tu foto. Cuenta como 2 imágenes.";
+
+// «Mejorar la calidad» solo sirve en fotos chicas: una que ya mide esto o más no gana nada.
+const YA_GRANDE = 1800;
+const SALIDA_MEJORADA = 2048;
+export const MODELO_CALIDAD = "fal-ai/seedvr/upscale/image";
+export const MODELO_FINA = "fal-ai/flux-2/klein/4b/edit";
+
+// Cuánto agrandar: el doble, sin pasar de 2048 px en el lado largo (la foto viaja a 1280 como mucho).
+export function factorDeMejora(ancho: number, alto: number): number {
+  const largo = Math.max(ancho, alto);
+  if (!(largo > 0) || !Number.isFinite(largo)) return 2;
+  const enviado = Math.min(largo, LADO.calidad);
+  return Math.min(2, Math.round((SALIDA_MEJORADA / enviado) * 100) / 100);
+}
 
 export const TAMANOS_EXTENSION: Record<FormatoExtension, [number, number]> = {
   "1:1": [1024, 1024],
@@ -17,7 +44,7 @@ export const TAMANOS_EXTENSION: Record<FormatoExtension, [number, number]> = {
   "16:9": [1344, 768],
 };
 
-export const EJEMPLOS_EDICION = ["Quita la servilleta de la mesa", "Pon el fondo de una playa", "Hazla vertical para historia", "Cambia el fondo a blanco"];
+export const EJEMPLOS_EDICION = ["Quita la servilleta de la mesa", "Pon el fondo de una playa", "Hazla vertical para historia", "Mejora la calidad"];
 
 export function limpiarPedido(t: unknown): string {
   if (typeof t !== "string") return "";
@@ -77,39 +104,65 @@ export function instruccionEdicion(tipo: TipoEdicion, pedido: string): string {
 }
 
 export type EdicionValida =
-  | { ok: true; foto: string; pedido: string; plan: PlanEdicion }
-  | { ok: false; error: string; codigo?: "PRONTO" };
-
-export const AVISO_PRONTO = "Mejorar la calidad llega muy pronto. Por ahora puedo quitar algo, cambiar algo o extender la imagen.";
+  | { ok: true; foto: string; pedido: string; plan: PlanEdicion; motor: Motor }
+  | { ok: false; error: string; codigo?: "YA_BUENA" };
 
 export function validarEdicion(cuerpo: unknown): EdicionValida {
   const c = (cuerpo && typeof cuerpo === "object" ? cuerpo : {}) as Record<string, unknown>;
   const foto = typeof c.foto === "string" ? c.foto : "";
   if (!/^data:image\/(jpeg|png|webp);base64,/.test(foto)) return { ok: false, error: "Falta la foto que quieres editar." };
-  if (foto.length > FOTO_MAXIMA) return { ok: false, error: "La foto pesa demasiado para editarla. Prueba con otra." };
   const pedido = limpiarPedido(c.pedido);
   if (!pedido) return { ok: false, error: "Dime qué quieres cambiar de la foto." };
-  const plan = planDeEdicion(pedido, Number(c.ancho), Number(c.alto));
-  if (plan.tipo === "mejorar") return { ok: false, error: AVISO_PRONTO, codigo: "PRONTO" };
-  return { ok: true, foto, pedido, plan };
+  const ancho = Number(c.ancho);
+  const alto = Number(c.alto);
+  const plan = planDeEdicion(pedido, ancho, alto);
+  const motor: Motor = plan.tipo === "mejorar" ? "calidad" : c.fina === true ? "fina" : "rapida";
+  if (foto.length > FOTO_MAXIMA[motor]) return { ok: false, error: "La foto pesa demasiado para editarla. Prueba con otra." };
+  if (motor === "calidad" && Math.max(ancho, alto) >= YA_GRANDE)
+    return { ok: false, error: "Tu foto ya tiene buena calidad: mejorarla no cambiaría nada.", codigo: "YA_BUENA" };
+  return { ok: true, foto, pedido, plan, motor };
+}
+
+// Lo que se le manda a fal (motores «fina» y «calidad»).
+export function entradaFal(v: Extract<EdicionValida, { ok: true }>, ancho: number, alto: number): { modelo: string; input: Record<string, unknown> } {
+  if (v.motor === "calidad")
+    return { modelo: MODELO_CALIDAD, input: { image_url: v.foto, upscale_mode: "factor", upscale_factor: factorDeMejora(ancho, alto), output_format: "jpg" } };
+  return {
+    modelo: MODELO_FINA,
+    input: { prompt: instruccionEdicion(v.plan.tipo, v.pedido), image_urls: [v.foto], image_size: { width: v.plan.ancho, height: v.plan.alto }, num_images: 1, output_format: "jpeg" },
+  };
+}
+
+// La imagen de una respuesta de fal: { images: [{url}] } (edición) o { image: {url} } (agrandar).
+// «bloqueada» si el filtro de seguridad la marcó (fal la devuelve en negro). null si no trae imagen.
+export function imagenDeFal(payload: unknown): { url: string } | { bloqueada: true } | null {
+  const p = (payload && typeof payload === "object" ? payload : {}) as { images?: unknown; image?: unknown; has_nsfw_concepts?: unknown };
+  if (Array.isArray(p.has_nsfw_concepts) && p.has_nsfw_concepts[0] === true) return { bloqueada: true };
+  const una = Array.isArray(p.images) ? p.images[0] : p.image;
+  const url = (una as { url?: unknown } | null | undefined)?.url;
+  return typeof url === "string" && /^https:\/\//i.test(url) ? { url } : null;
 }
 
 export type MomentoEdicion =
   | { paso: "pedir" }
   | { paso: "trabajando"; tipo: TipoEdicion; lento?: boolean }
-  | { paso: "listo" }
-  | { paso: "pronto" }
+  | { paso: "listo"; motor: Motor }
+  | { paso: "aviso"; texto: string }
   | { paso: "error"; error: string };
 
 export function mensajeNovaEdicion(m: MomentoEdicion): string {
-  if (m.paso === "pedir") return "Dime con tus palabras qué quieres cambiar de la foto. Puedo quitar algo, cambiar algo o extenderla a otro formato.";
+  if (m.paso === "pedir") return "Dime con tus palabras qué quieres cambiar de la foto. Puedo quitar algo, cambiar algo, extenderla a otro formato o mejorar su calidad.";
   if (m.paso === "trabajando") {
     if (m.lento) return "Está tardando más de lo normal. Puedes esperar un poco más o volver a empezar.";
     if (m.tipo === "borrar") return "Estoy quitando eso de la foto…";
     if (m.tipo === "extender") return "Estoy extendiendo la imagen…";
+    if (m.tipo === "mejorar") return "Estoy mejorando la calidad…";
     return "Estoy haciendo el cambio…";
   }
-  if (m.paso === "listo") return "Listo. Desliza para comparar el antes y el después. Si te gusta, úsala; si no, pídemelo de otra forma.";
-  if (m.paso === "pronto") return AVISO_PRONTO;
+  if (m.paso === "listo") {
+    const base = "Listo. Compara el antes y el después.";
+    return m.motor === "rapida" ? `${base} Si cambió detalles que no pediste, prueba la «Edición fina».` : base;
+  }
+  if (m.paso === "aviso") return m.texto;
   return `${m.error} Puedes volver a intentarlo.`;
 }

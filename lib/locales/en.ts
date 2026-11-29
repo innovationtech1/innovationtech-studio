@@ -1755,6 +1755,16 @@ export const EN: Record<string, string> = {
   "Dime qué quieres cambiar de la foto.": "Tell me what you want to change in the photo.",
   "¿Qué quieres cambiar? Ej.: quita la servilleta de la mesa": "What do you want to change? E.g.: remove the napkin from the table",
   "Cerrar Editar con IA": "Close Edit with AI",
+  "Dime con tus palabras qué quieres cambiar de la foto. Puedo quitar algo, cambiar algo, extenderla a otro formato o mejorar su calidad.": "Tell me in your own words what you want to change in the photo. I can remove something, change something, extend it to another format or improve its quality.",
+  "Estoy mejorando la calidad…": "I'm improving the quality…",
+  "Listo. Compara el antes y el después.": "Done. Compare before and after.",
+  "Listo. Compara el antes y el después. Si cambió detalles que no pediste, prueba la «Edición fina».": "Done. Compare before and after. If it changed details you didn't ask for, try “Fine edit”.",
+  "Respeta más los detalles de tu foto. Cuenta como 2 imágenes.": "Keeps more of your photo's details. Counts as 2 images.",
+  "Edición fina": "Fine edit",
+  "Mejora la calidad": "Improve the quality",
+  "Tu foto ya tiene buena calidad: mejorarla no cambiaría nada.": "Your photo already has good quality: improving it wouldn't change anything.",
+  "Esta función todavía no está disponible.": "This feature isn't available yet.",
+  "Esta función necesita una cuenta de Studio.": "This feature needs a Studio account.",
 };
 
 // Textos con números u otras partes que cambian
