@@ -1,5 +1,6 @@
 "use client";
 
+import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand, brandAccent, brandContext, brandVisual } from "@/lib/brand";
 import { friendlyError } from "@/lib/errors";
@@ -371,6 +372,11 @@ export default function ReelStudio({
   const logo = brand.logo;
   const [useLogo, setUseLogo] = usePersistentState("reel:usar-logo", true);
   const [subtitlesOn, setSubtitlesOn] = usePersistentState("reel:subtitulos", true);
+  // Estilo y lugar de los subtítulos (lib/subtitulos-estilo.ts)
+  const [subEstiloGuardado, setSubEstilo] = usePersistentState<EstiloSub>("reel:subEstilo", "resaltado");
+  const [subPosGuardada, setSubPos] = usePersistentState<PosSub>("reel:subPos", "abajo");
+  const subEstilo = limpiarEstiloSub(subEstiloGuardado);
+  const subPos = limpiarPosSub(subPosGuardada);
   const [script, setScript] = usePersistentState("reel:guion", "");
   const [musicOn, setMusicOn] = usePersistentState("reel:musica", true);
   const [musicStyle, setMusicStyle] = usePersistentState<MusicStyleId>("reel:musica-estilo", "pop");
@@ -774,7 +780,7 @@ export default function ReelStudio({
       logo: (useLogo && logo) || undefined,
       font: brand.font || undefined,
       voice: voice || undefined,
-      subtitles: voice && subtitlesOn ? { script, highlight: accent } : null,
+      subtitles: voice && subtitlesOn ? { script, highlight: accent, estilo: subEstilo, pos: subPos } : null,
       // Con «Mi canción» elegida pero sin archivo, se usa la música compuesta por la app
       music: musicOn ? { style: musicStyle, seed: musicSeed, volume: musicVolume, song: musicSource === "library" ? songId : undefined, propia: conCancionPropia ? urlCancion : undefined } : null,
       efectos: efectosDe(lista),
@@ -2092,8 +2098,29 @@ export default function ReelStudio({
           </div>
           <label className="check">
             <input type="checkbox" checked={subtitlesOn} onChange={(e) => setSubtitlesOn(e.target.checked)} />
-            Subtítulos de la voz, palabra por palabra (estilo TikTok)<ProTag h="subtitulos" />
+            Subtítulos al ritmo de la voz (estilo TikTok)<ProTag h="subtitulos" />
           </label>
+          {subtitlesOn && (
+            <div className="sub-estilo">
+              <div className="seg" role="radiogroup" aria-label="Estilo de los subtítulos">
+                {ESTILOS_SUB.map((e) => (
+                  <button key={e} role="radio" aria-checked={subEstilo === e} className={subEstilo === e ? "active" : ""} onClick={() => setSubEstilo(e)}>
+                    <span className={`sub-muestra ${e}`} aria-hidden>
+                      Hola <b style={{ ["--acento" as string]: accent }}>hoy</b>
+                    </span>
+                    {nombreEstiloSub(e)}
+                  </button>
+                ))}
+              </div>
+              <div className="seg" role="radiogroup" aria-label="Lugar de los subtítulos">
+                {POSICIONES_SUB.map((p) => (
+                  <button key={p} role="radio" aria-checked={subPos === p} className={subPos === p ? "active" : ""} onClick={() => setSubPos(p)}>
+                    {nombrePosSub(p)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="hint" style={{ marginTop: 6 }}>
 Si la voz dura más que el video, te avisamos en el paso 2 para alargar las fotos. Si cambias el guion, vuelve a generar la voz para que los subtítulos coincidan.
           </p>

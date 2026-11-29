@@ -1,4 +1,5 @@
-import { cuesFromWords, drawCue, wordsFromScript } from "./captions";
+import { cuesFromWords, drawCue, wordsDeVoz } from "./captions";
+import { type EstiloSub, type PosSub, ajustesDeEstilo, centroDeSub, limpiarEstiloSub, limpiarPosSub } from "./subtitulos-estilo";
 import { renderMusic, MusicStyleId } from "./music";
 import { loadSong } from "./library";
 import { conLimite } from "./limite";
@@ -12,6 +13,9 @@ import { FPS_RAPIDO, MUESTRAS_AUDIO, codecDeVideo, cuadrosDe, momentoDe, sirvePa
 // Motor de reels: arma un video animado dentro del navegador, gratis y sin límite.
 // Dibuja cada escena en un <canvas> (zoom/movimiento suave + transiciones + textos)
 // y lo graba con MediaRecorder, incluyendo la voz en off si existe.
+
+// La voz arranca un instante después que el video; los subtítulos se recorren lo mismo.
+const RETRASO_VOZ = 0.3;
 
 export type ReelFormat = "9:16" | "1:1" | "16:9";
 
@@ -30,7 +34,7 @@ export type ReelOptions = {
   logo?: string; // data URL opcional
   font?: string; // letra de la marca para los textos
   voice?: string; // data URL de audio opcional
-  subtitles?: { script: string; highlight: string } | null; // subtítulos palabra por palabra de la voz en off
+  subtitles?: { script: string; highlight: string; estilo?: EstiloSub; pos?: PosSub } | null; // subtítulos de la voz en off, al ritmo de sus pausas reales
   music?: { style: MusicStyleId; seed: number; volume: number; song?: string; propia?: string } | null; // música de fondo (song: canción de la biblioteca; propia: enlace local de una canción subida)
   onStatus?: (msg: string) => void;
   onProgress?: (fraction: number) => void;
@@ -394,9 +398,10 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
   const starts: number[] = [];
   durs.reduce((a, d, i) => ((starts[i] = a), a + d), 0);
   const slidesTime = durs.reduce((a, d) => a + d, 0);
-  // Subtítulos de la voz: cada palabra se reparte a lo largo del audio
-  const subCues =
-    voiceBuffer && o.subtitles?.script.trim() ? cuesFromWords(wordsFromScript(o.subtitles.script, voiceBuffer.duration, 0.05)) : [];
+  // Subtítulos de la voz: las palabras siguen las pausas reales del audio (lib/captions.ts)
+  const subCues = voiceBuffer && o.subtitles?.script.trim() ? cuesFromWords(wordsDeVoz(o.subtitles.script, voiceBuffer, RETRASO_VOZ)) : [];
+  const subEstilo = ajustesDeEstilo(limpiarEstiloSub(o.subtitles?.estilo));
+  const subPos = limpiarPosSub(o.subtitles?.pos);
   const total = slidesTime + outro;
 
   // Música de fondo (se compone a la medida exacta del reel)
@@ -473,13 +478,13 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
       if (cue)
         drawCue(ctx, cue, time, {
           W,
-          centerY: H * (H > W ? 0.86 : 0.85),
+          centerY: H * centroDeSub(subPos, H > W),
           size: Math.round(Math.min(W, H) * 0.062),
           font: FONT_STACK,
           color: "#ffffff",
           highlight: o.subtitles!.highlight,
-          mode: "karaoke",
-          uppercase: true,
+          mode: subEstilo.mode,
+          uppercase: subEstilo.uppercase,
         });
     } else {
       const t = time - slidesTime;
@@ -568,7 +573,7 @@ function prepararAudio(m: Montaje, o: ReelOptions, salida: AudioNode, en?: BaseA
         musicGain.gain.linearRampToValueAtTime(0, now + total);
       }
     }
-    if (source) source.start(audioCtx.currentTime + 0.3);
+    if (source) source.start(audioCtx.currentTime + RETRASO_VOZ);
     if (efectos) efectos.start(audioCtx.currentTime);
   };
 }
