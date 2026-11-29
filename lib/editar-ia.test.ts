@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  AVISO_FINA,
   EJEMPLOS_EDICION,
+  costoEnImagenes,
+  entradaFal,
+  factorDeMejora,
+  imagenDeFal,
+  ladoDeEnvio,
   LADO_EDITAR,
   clasificarEdicion,
   formatoDeExtension,
@@ -137,10 +143,92 @@ test("validarEdicion: una foto demasiado pesada se rechaza antes de gastar", () 
   assert.equal(v.ok, false);
 });
 
-test("validarEdicion: «mejorar la calidad» todavía no se hace aquí y lo dice sin gastar", () => {
-  const v = validarEdicion({ foto: FOTO, pedido: "mejora la calidad", ancho: 800, alto: 800 });
+test("validarEdicion: «mejorar la calidad» se acepta en una foto chica", () => {
+  const v = validarEdicion({ foto: FOTO, pedido: "mejora la calidad", ancho: 800, alto: 600 });
+  assert.ok(v.ok);
+  if (v.ok) {
+    assert.equal(v.plan.tipo, "mejorar");
+    assert.equal(v.motor, "calidad");
+  }
+});
+
+test("validarEdicion: una foto que ya es grande no se manda a mejorar y lo dice sin gastar", () => {
+  const v = validarEdicion({ foto: FOTO, pedido: "mejora la calidad", ancho: 3000, alto: 2000 });
   assert.equal(v.ok, false);
-  if (!v.ok) assert.equal(v.codigo, "PRONTO");
+  if (!v.ok) {
+    assert.equal(v.codigo, "YA_BUENA");
+    assert.match(v.error, /buena/i);
+  }
+});
+
+test("validarEdicion: el motor es rápido salvo que se pida la edición fina", () => {
+  const r = validarEdicion({ foto: FOTO, pedido: "quita el vaso", ancho: 800, alto: 600 });
+  const f = validarEdicion({ foto: FOTO, pedido: "quita el vaso", ancho: 800, alto: 600, fina: true });
+  assert.ok(r.ok && f.ok);
+  if (r.ok && f.ok) {
+    assert.equal(r.motor, "rapida");
+    assert.equal(f.motor, "fina");
+  }
+});
+
+test("validarEdicion: la foto para fal puede pesar más que la de Cloudflare, pero también tiene tope", () => {
+  const mediana = "data:image/jpeg;base64," + "A".repeat(1_500_000);
+  assert.equal(validarEdicion({ foto: mediana, pedido: "quita el vaso", fina: true }).ok, true);
+  assert.equal(validarEdicion({ foto: mediana, pedido: "mejora la calidad", ancho: 900, alto: 900 }).ok, true);
+  assert.equal(validarEdicion({ foto: "data:image/jpeg;base64," + "A".repeat(3_600_000), pedido: "quita el vaso", fina: true }).ok, false);
+});
+
+test("ladoDeEnvio: chica para Cloudflare, mediana para la edición fina y más grande para mejorar", () => {
+  assert.equal(ladoDeEnvio("rapida"), LADO_EDITAR);
+  assert.equal(ladoDeEnvio("fina"), 1024);
+  assert.equal(ladoDeEnvio("calidad"), 1280);
+});
+
+test("costoEnImagenes: la edición fina cuenta doble", () => {
+  assert.equal(costoEnImagenes("rapida"), 1);
+  assert.equal(costoEnImagenes("calidad"), 1);
+  assert.equal(costoEnImagenes("fina"), 2);
+});
+
+test("factorDeMejora: duplica, sin pasar de 2048 px en el lado largo", () => {
+  assert.equal(factorDeMejora(800, 600), 2);
+  assert.equal(factorDeMejora(1024, 1024), 2);
+  assert.equal(factorDeMejora(1700, 900), 1.6); // viaja a 1280 → 2048
+  assert.equal(factorDeMejora(0, 0), 2);
+});
+
+test("entradaFal: mejorar la calidad usa el agrandador con el factor calculado", () => {
+  const v = validarEdicion({ foto: FOTO, pedido: "mejora la calidad", ancho: 800, alto: 600 });
+  assert.ok(v.ok);
+  if (!v.ok) return;
+  const e = entradaFal(v, 800, 600);
+  assert.equal(e.modelo, "fal-ai/seedvr/upscale/image");
+  assert.deepEqual(e.input, { image_url: FOTO, upscale_mode: "factor", upscale_factor: 2, output_format: "jpg" });
+});
+
+test("entradaFal: la edición fina manda la foto, la instrucción y el tamaño del plan", () => {
+  const v = validarEdicion({ foto: FOTO, pedido: "quita el vaso", ancho: 1600, alto: 1200, fina: true });
+  assert.ok(v.ok);
+  if (!v.ok) return;
+  const e = entradaFal(v, 1600, 1200);
+  assert.equal(e.modelo, "fal-ai/flux-2/klein/4b/edit");
+  assert.deepEqual(e.input.image_urls, [FOTO]);
+  assert.deepEqual(e.input.image_size, { width: v.plan.ancho, height: v.plan.alto });
+  assert.match(String(e.input.prompt), /quita el vaso/);
+  assert.equal(e.input.output_format, "jpeg");
+  assert.equal(e.input.num_images, 1);
+});
+
+test("imagenDeFal: encuentra la imagen en las dos formas de respuesta", () => {
+  assert.deepEqual(imagenDeFal({ images: [{ url: "https://v3.fal.media/a.jpg" }], has_nsfw_concepts: [false] }), { url: "https://v3.fal.media/a.jpg" });
+  assert.deepEqual(imagenDeFal({ image: { url: "https://v3.fal.media/b.jpg" } }), { url: "https://v3.fal.media/b.jpg" });
+});
+
+test("imagenDeFal: una imagen bloqueada por el filtro o una respuesta sin imagen no sirve", () => {
+  assert.deepEqual(imagenDeFal({ images: [{ url: "https://v3.fal.media/a.jpg" }], has_nsfw_concepts: [true] }), { bloqueada: true });
+  assert.equal(imagenDeFal({}), null);
+  assert.equal(imagenDeFal(null), null);
+  assert.equal(imagenDeFal({ image: { url: "http://sin-candado/a.jpg" } }), null);
 });
 
 test("validarEdicion: sin medidas usa un cuadrado", () => {
@@ -149,17 +237,25 @@ test("validarEdicion: sin medidas usa un cuadrado", () => {
   if (v.ok) assert.deepEqual([v.plan.ancho, v.plan.alto], [1024, 1024]);
 });
 
-test("EJEMPLOS_EDICION: pocos, y ninguno es de mejorar calidad", () => {
+test("EJEMPLOS_EDICION: pocos y uno de cada tipo", () => {
   assert.ok(EJEMPLOS_EDICION.length >= 3 && EJEMPLOS_EDICION.length <= 5);
-  for (const e of EJEMPLOS_EDICION) assert.notEqual(clasificarEdicion(e), "mejorar");
+  assert.deepEqual(new Set(EJEMPLOS_EDICION.map(clasificarEdicion)), new Set(["borrar", "cambiar", "extender", "mejorar"]));
 });
 
 test("mensajeNovaEdicion: guía cada momento", () => {
   assert.match(mensajeNovaEdicion({ paso: "pedir" }), /dime/i);
   assert.match(mensajeNovaEdicion({ paso: "trabajando", tipo: "borrar" }), /borr|quit/i);
   assert.match(mensajeNovaEdicion({ paso: "trabajando", tipo: "extender" }), /extend/i);
+  assert.match(mensajeNovaEdicion({ paso: "trabajando", tipo: "mejorar" }), /calidad/i);
   assert.match(mensajeNovaEdicion({ paso: "trabajando", tipo: "cambiar", lento: true }), /tard/i);
-  assert.match(mensajeNovaEdicion({ paso: "listo" }), /antes/i);
+  assert.match(mensajeNovaEdicion({ paso: "listo", motor: "rapida" }), /antes/i);
+  assert.match(mensajeNovaEdicion({ paso: "listo", motor: "rapida" }), /edición fina/i);
+  assert.doesNotMatch(mensajeNovaEdicion({ paso: "listo", motor: "fina" }), /edición fina/i);
+  assert.doesNotMatch(mensajeNovaEdicion({ paso: "listo", motor: "calidad" }), /edición fina/i);
   assert.match(mensajeNovaEdicion({ paso: "error", error: "Se acabaron tus imágenes." }), /Se acabaron tus imágenes/);
-  assert.match(mensajeNovaEdicion({ paso: "pronto" }), /pronto/i);
+  assert.equal(mensajeNovaEdicion({ paso: "aviso", texto: "Tu foto ya tiene buena calidad." }), "Tu foto ya tiene buena calidad.");
+});
+
+test("AVISO_FINA: dice que cuenta como 2 imágenes", () => {
+  assert.match(AVISO_FINA, /2 imágenes/);
 });

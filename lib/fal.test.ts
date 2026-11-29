@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { cancelarFal, entradaDeModelo, enviarAFal, esRechazoFal, estadoFal, resultadoFal, verificarFirmaFal } from "./fal";
+import { bajarImagenFal, correrFal } from "./fal";
 
 const AHORA = 1_800_000_000; // segundos
 const par = generateKeyPairSync("ed25519");
@@ -174,4 +175,48 @@ test("enviarAFal: rechazo claro solo con 4xx que no sea 429, o si ni se llegó a
   assert.equal(await motivo(pedir(con(200), "")), true);
   assert.equal(await motivo(pedir(con(200), "k", "../malo")), true);
   assert.equal(esRechazoFal(new Error("otra cosa")), false);
+});
+
+// —— Imágenes (Editar con IA): llamada directa, sin cola ——
+
+test("correrFal: llama al modelo con la clave y devuelve la respuesta", async () => {
+  const vistos: { url: string; init: RequestInit }[] = [];
+  const f = (async (url: string, init: RequestInit) => {
+    vistos.push({ url: String(url), init });
+    return new Response(JSON.stringify({ image: { url: "https://v3.fal.media/a.jpg" } }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const r = await correrFal("fal-ai/seedvr/upscale/image", { image_url: "data:image/jpeg;base64,AAAA" }, f, "clave-de-prueba");
+  assert.deepEqual(r, { image: { url: "https://v3.fal.media/a.jpg" } });
+  assert.equal(vistos[0].url, "https://fal.run/fal-ai/seedvr/upscale/image");
+  assert.equal((vistos[0].init.headers as Record<string, string>).Authorization, "Key clave-de-prueba");
+  assert.equal(JSON.parse(String(vistos[0].init.body)).image_url, "data:image/jpeg;base64,AAAA");
+});
+
+test("correrFal: sin clave o con un id raro no llama a nadie", async () => {
+  let llamadas = 0;
+  const f = (async () => (llamadas++, new Response("{}"))) as unknown as typeof fetch;
+  await assert.rejects(() => correrFal("fal-ai/x/y", {}, f, ""), /FAL_KEY/);
+  await assert.rejects(() => correrFal("https://otro.sitio/x", {}, f, "k"), /modelo/i);
+  assert.equal(llamadas, 0);
+});
+
+test("correrFal: un rechazo de fal trae el código y la pista, nunca la clave", async () => {
+  const f = (async () => new Response(JSON.stringify({ detail: "Exhausted balance" }), { status: 403 })) as unknown as typeof fetch;
+  await assert.rejects(
+    () => correrFal("fal-ai/x/y", {}, f, "clave-secreta"),
+    (e: Error) => /403/.test(e.message) && /saldo/.test(e.message) && !e.message.includes("clave-secreta"),
+  );
+});
+
+test("bajarImagenFal: devuelve la imagen como data URL", async () => {
+  const f = (async () => new Response(Buffer.from("foto"), { headers: { "content-type": "image/jpeg" } })) as unknown as typeof fetch;
+  assert.equal(await bajarImagenFal("https://v3.fal.media/a.jpg", f), "data:image/jpeg;base64," + Buffer.from("foto").toString("base64"));
+});
+
+test("bajarImagenFal: rechaza lo que no es https, lo que no es imagen y lo demasiado pesado", async () => {
+  const img = (async () => new Response(Buffer.alloc(10), { headers: { "content-type": "image/jpeg" } })) as unknown as typeof fetch;
+  const html = (async () => new Response("<html>", { headers: { "content-type": "text/html" } })) as unknown as typeof fetch;
+  await assert.rejects(() => bajarImagenFal("http://v3.fal.media/a.jpg", img));
+  await assert.rejects(() => bajarImagenFal("https://v3.fal.media/a.jpg", html));
+  await assert.rejects(() => bajarImagenFal("https://v3.fal.media/a.jpg", img, 5), /pesada/);
 });

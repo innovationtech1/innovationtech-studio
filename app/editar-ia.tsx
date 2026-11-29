@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, RotateCcw, Sparkles, X } from "lucide-react";
-import { EJEMPLOS_EDICION, type FormatoExtension, type TipoEdicion, clasificarEdicion, limpiarPedido, mensajeNovaEdicion } from "@/lib/editar-ia";
+import { Check, Gem, RotateCcw, Sparkles, X } from "lucide-react";
+import { AVISO_FINA, EJEMPLOS_EDICION, type FormatoExtension, type Motor, type TipoEdicion, clasificarEdicion, limpiarPedido, mensajeNovaEdicion } from "@/lib/editar-ia";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import MicButton from "./mic-button";
 import NovaAvatar from "./nova-avatar";
@@ -13,8 +13,8 @@ const AVISO_LENTO = 20_000;
 type Estado =
   | { paso: "pedir" }
   | { paso: "trabajando"; tipo: TipoEdicion; lento: boolean }
-  | { paso: "listo"; url: string; formato?: FormatoExtension }
-  | { paso: "pronto" }
+  | { paso: "listo"; url: string; motor: Motor; formato?: FormatoExtension }
+  | { paso: "aviso"; texto: string }
   | { paso: "error"; error: string };
 
 // «Editar con IA»: una barra pegada a la foto. La persona escribe (o dicta) qué cambiar y NOVA lo hace.
@@ -41,6 +41,7 @@ export default function EditarIA({
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const barra = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLInputElement>(null);
+  const ultimaFina = useRef(false);
 
   const soltar = () => {
     control.current?.abort();
@@ -63,24 +64,26 @@ export default function EditarIA({
     barra.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [paso, lienzo]);
 
-  async function editar(texto = pedido) {
-    const limpio = limpiarPedido(texto);
+  // `fina`: la misma edición con el motor que respeta más los detalles (cuenta como 2 imágenes)
+  async function editar(fina = false) {
+    const limpio = limpiarPedido(pedido);
     if (!limpio) return;
     const tipo = clasificarEdicion(limpio);
-    if (tipo === "mejorar") return setEstado({ paso: "pronto" });
+    ultimaFina.current = fina;
     soltar();
     const c = new AbortController();
     control.current = c;
     setEstado({ paso: "trabajando", tipo, lento: false });
     reloj.current = setTimeout(() => setEstado((e) => (e.paso === "trabajando" ? { ...e, lento: true } : e)), AVISO_LENTO);
-    const r = await pedirEdicion(src, limpio, cfHeaders, c.signal);
+    const r = await pedirEdicion(src, limpio, cfHeaders, c.signal, fina);
     if (c.signal.aborted) return;
     soltar();
     if (r.url) {
       setCorte(50);
       setMedida(null);
-      setEstado({ paso: "listo", url: r.url, formato: r.formato as FormatoExtension | undefined });
-    } else setEstado({ paso: "error", error: r.error || "No pude editar la foto en este momento." });
+      setEstado({ paso: "listo", url: r.url, motor: r.motor ?? "rapida", formato: r.formato as FormatoExtension | undefined });
+    } else if (r.codigo === "YA_BUENA" || r.codigo === "SIN_FAL") setEstado({ paso: "aviso", texto: r.error || "" });
+    else setEstado({ paso: "error", error: r.error || "No pude editar la foto en este momento." });
   }
 
   const volver = () => {
@@ -105,9 +108,14 @@ export default function EditarIA({
             <button className="btn small" onClick={() => onApply(estado.url, estado.formato)}>
               <Check size={16} aria-hidden /> Usar esta
             </button>
-            <button className="btn ghost small" onClick={() => editar()}>
+            <button className="btn ghost small" onClick={() => editar(estado.motor === "fina")}>
               <RotateCcw size={16} aria-hidden /> Probar otra vez
             </button>
+            {estado.motor === "rapida" && (
+              <button className="btn ghost small" onClick={() => editar(true)} title={AVISO_FINA}>
+                <Gem size={16} aria-hidden /> Edición fina
+              </button>
+            )}
             <button className="btn ghost small" onClick={volver}>
               Cancelar
             </button>
@@ -134,7 +142,7 @@ export default function EditarIA({
             {trabajando ? (
               <>
                 {estado.lento && (
-                  <button className="btn small" onClick={() => editar()}>
+                  <button className="btn small" onClick={() => editar(ultimaFina.current)}>
                     <RotateCcw size={16} aria-hidden /> Volver a empezar
                   </button>
                 )}
@@ -171,6 +179,7 @@ export default function EditarIA({
       ) : (
         <p className="editar-ia-estado" role="status" aria-live="polite">
           {mensajeNovaEdicion(estado)}
+          {estado.paso === "listo" && estado.motor === "rapida" && <span className="muted"> {AVISO_FINA}</span>}
         </p>
       )}
 
