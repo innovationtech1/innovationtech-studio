@@ -200,3 +200,37 @@ export async function verificarFirmaFal(
   }
   return false;
 }
+
+// —— Imágenes (Editar con IA): llamada directa a fal.run, que espera y responde con el resultado ——
+
+const ESPERA_IMAGEN = 50_000;
+
+export async function correrFal(
+  modelo: string,
+  input: Record<string, unknown>,
+  f: typeof fetch = fetch,
+  clave: string = claveDeEntorno(),
+): Promise<unknown> {
+  if (!clave) throw new Error("Falta FAL_KEY");
+  if (!MODELO_VALIDO.test(modelo) || modelo.includes("..")) throw new Error("Id de modelo de fal no válido");
+  const res = await f(`https://fal.run/${modelo}`, {
+    method: "POST",
+    headers: { Authorization: `Key ${clave}`, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(ESPERA_IMAGEN),
+  });
+  if (!res.ok) throw new Error(await errorDeFal(res));
+  return res.json().catch(() => null);
+}
+
+// Baja la imagen que entregó fal y la devuelve como data URL (sin mandar nuestra clave: es un archivo público).
+export async function bajarImagenFal(url: string, f: typeof fetch = fetch, maximo = 4_500_000): Promise<string> {
+  if (new URL(url).protocol !== "https:") throw new Error("URL de imagen no válida");
+  const res = await f(url, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`No se pudo bajar la imagen (${res.status})`);
+  const tipo = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp)$/.test(tipo)) throw new Error("fal no devolvió una imagen");
+  const datos = Buffer.from(await res.arrayBuffer());
+  if (datos.length > maximo) throw new Error("La imagen salió demasiado pesada");
+  return `data:${tipo};base64,${datos.toString("base64")}`;
+}
