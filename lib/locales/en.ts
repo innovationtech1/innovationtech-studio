@@ -1765,6 +1765,13 @@ export const EN: Record<string, string> = {
   "Tu foto ya tiene buena calidad: mejorarla no cambiaría nada.": "Your photo already has good quality: improving it wouldn't change anything.",
   "Esta función todavía no está disponible.": "This feature isn't available yet.",
   "Esta función necesita una cuenta de Studio.": "This feature needs a Studio account.",
+  "Subtítulos al ritmo de la voz (estilo TikTok)": "Subtitles in time with the voice (TikTok style)",
+  "Estilo de los subtítulos": "Subtitle style",
+  "Lugar de los subtítulos": "Subtitle position",
+  "Resaltado": "Highlighted",
+  "Una por una": "One by one",
+  "Clásico": "Classic",
+  "hoy": "today",
 };
 
 // Textos con números u otras partes que cambian
