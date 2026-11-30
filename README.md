@@ -139,6 +139,13 @@ lib/
 - Revisa los términos de uso comercial de cada modelo antes de vender el contenido.
 - Revisa siempre los textos antes de publicarlos.
 
+
+## Sugerencias y ayuda (chat con tus clientes)
+
+Con las cuentas encendidas, cada usuario ve el botón **Sugerencias y ayuda**: un chat privado con InnovationTECH donde deja una idea, avisa que algo no funciona o manda un mensaje, con una captura o una imagen de su galería. Tú lees y respondes desde `/admin` → **Sugerencias y ayuda**; la respuesta le aparece en la app con un aviso. Cada mensaje guarda en qué sección estaba, si usa la web o la app de Google Play, el tamaño de pantalla y el idioma. Los chats con NOVA no se envían. Todo se borra cuando el usuario borra su cuenta. Límite: 40 mensajes por día por negocio.
+
+**Ideas más pedidas.** En `/admin`, NOVA lee los mensajes de tipo «Idea para mejorar», junta los que piden lo mismo (con la IA de texto de Cloudflare del servidor: `CF_ACCOUNT_ID` y `CF_API_TOKEN`; solo viaja el texto, sin nombres ni correos) y muestra cuántos negocios pidieron cada una. Marcas **Construir**, tocas **Copiar encargo** y lo pegas en tu chat con Claude. Nada se construye ni se publica solo: cada función pasa por pruebas y por tu Merge.
+
 ## Contribuir
 
 ¡Las contribuciones son bienvenidas! Lee [CONTRIBUTING.md](CONTRIBUTING.md). Para reportar un problema usa el botón **Reportar un problema** de la app o abre un *issue* en GitHub.
