@@ -372,7 +372,7 @@ export function CrearNegocio({ fb, onListo }: { fb: FB; onListo: () => Promise<v
       <div className="acct-caja">
         <Logo />
         <h2>Crea tu negocio</h2>
-        <p className="muted acct-pitch">Empieza con 10 minutos de prueba Pro gratis, sin tarjeta.</p>
+        <p className="muted acct-pitch">Empieza con una prueba Pro gratis, sin tarjeta.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();

@@ -1809,6 +1809,7 @@ export const EN: Record<string, string> = {
   "NOVA está leyendo en voz alta. Toca para apagar.": "NOVA is reading aloud. Tap to turn off.",
   "Que NOVA lea en voz alta": "Have NOVA read aloud",
   "Apagar la voz de NOVA": "Turn off NOVA's voice",
+  "Empieza con una prueba Pro gratis, sin tarjeta.": "Start with a free Pro trial, no card needed.",
 };
 
 // Textos con números u otras partes que cambian
