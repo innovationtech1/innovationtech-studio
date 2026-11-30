@@ -1,5 +1,6 @@
 "use client";
 
+import BotonAvisos from "./boton-avisos";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Images, Lightbulb, LifeBuoy, MessageCircle, Send, TriangleAlert, X } from "lucide-react";
 import { getLang, tr } from "@/lib/i18n";
@@ -219,6 +220,7 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
               <Send size={16} aria-hidden /> {enviando ? "Enviando…" : "Enviar"}
             </button>
           </div>
+          <BotonAvisos para="cliente" />
           <p className="hint">Lo que escribas y las imágenes que mandes aquí las lee el equipo de InnovationTECH para ayudarte. Tus chats con NOVA no se envían.</p>
         </div>
       </aside>

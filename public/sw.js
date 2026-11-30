@@ -2,7 +2,7 @@
 // Permite instalar la app y que abra rápido; si no hay internet muestra una pantalla de aviso.
 // Nunca guarda en caché las llamadas a /api (claves y contenido generado).
 
-const VERSION = "its-v4";
+const VERSION = "its-v5";
 // Grabaciones de instrumentos y efectos: se guardan aparte y no se borran al actualizar la app
 // (cambia este nombre solo si cambian los archivos de /samples).
 const SAMPLES = "its-samples-v1";
@@ -91,4 +91,40 @@ self.addEventListener("fetch", (event) => {
       )
     );
   }
+});
+
+// Avisos de «Sugerencias y ayuda»: llegan aunque Studio esté cerrado.
+self.addEventListener("push", (event) => {
+  let a = {};
+  try {
+    a = event.data ? event.data.json() : {};
+  } catch {
+    /* aviso sin datos: se muestra el texto general */
+  }
+  event.waitUntil(
+    self.registration.showNotification(a.titulo || "InnovationTECH Studio", {
+      body: a.cuerpo || "Tienes un mensaje nuevo.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: a.etiqueta || "soporte",
+      renotify: true,
+      data: { url: typeof a.url === "string" && a.url.startsWith("/") ? a.url : "/" },
+    })
+  );
+});
+
+// Al tocar el aviso: abre Studio en el chat (o el panel, si eres el administrador).
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
+      const igual = ventanas.find((v) => new URL(v.url).pathname === destino.pathname);
+      if (igual) {
+        igual.postMessage({ tipo: "abrir-soporte" });
+        return igual.focus();
+      }
+      return self.clients.openWindow(destino.href);
+    })
+  );
 });

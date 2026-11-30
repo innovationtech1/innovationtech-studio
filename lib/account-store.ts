@@ -4,6 +4,7 @@ import { colecciones } from "./colecciones";
 import type { Cifrado } from "./cifrado";
 import type { HiloSoporte, MensajeSoporte } from "./soporte";
 import { quitarNegocio, type Idea } from "./ideas";
+import type { Suscripcion } from "./avisos";
 import { db } from "./firebase-server";
 import {
   CAMPOS_BORRABLES,
@@ -126,6 +127,16 @@ export interface AccountStore {
   ideasListar(): Promise<Idea[]>;
   ideasGuardar(ideas: Idea[]): Promise<void>; // crea o reemplaza cada una
   ideasBorrar(ids: string[]): Promise<void>;
+
+  // ---------- Avisos al teléfono (lib/avisos-api.ts) ----------
+  pushGuardar(s: Suscripcion): Promise<void>;
+  pushDeUsuario(uid: string): Promise<Suscripcion[]>;
+  pushDeNegocio(negocioId: string): Promise<Suscripcion[]>;
+  pushTodas(): Promise<Suscripcion[]>;
+  pushBorrar(ids: string[]): Promise<void>;
+  pushClaves(): Promise<{ publica: string; privada: string } | null>;
+  /** Guarda las llaves solo si no había; devuelve las que quedaron. */
+  pushGuardarClaves(c: { publica: string; privada: string }): Promise<{ publica: string; privada: string }>;
 }
 
 export type CuentaBorrada = {
@@ -480,7 +491,10 @@ export function firestoreStore(): AccountStore {
       const imgs = await db().collection(C.soporteImagenes).where("negocioId", "==", negocioId).get();
       for (const d of [...msgs.docs, ...imgs.docs]) lote.delete(d.ref);
       lote.delete(db().collection(C.soporteHilos).doc(negocioId));
-      // Y sus apoyos en «Ideas más pedidas»; una idea que solo pidió este negocio desaparece
+// Los aparatos que recibían avisos de este negocio
+      const aparatos = await db().collection(C.pushAparatos).where("negocioId", "==", negocioId).get();
+      for (const d of aparatos.docs) lote.delete(d.ref);
+            // Y sus apoyos en «Ideas más pedidas»; una idea que solo pidió este negocio desaparece
       const ideas = (await db().collection(C.ideas).get()).docs.map((d) => ({ ...(d.data() as Omit<Idea, "id">), id: d.id }) as Idea);
       const tocadas = ideas.filter((i) => i.apoyos?.some((x) => x.negocioId === negocioId));
       const quedan = new Map(quitarNegocio(tocadas, negocioId).map((i) => [i.id, i]));
@@ -560,6 +574,47 @@ export function firestoreStore(): AccountStore {
         for (const id of ids.slice(i, i + 400)) lote.delete(db().collection(C.ideas).doc(id));
         await lote.commit();
       }
+    },
+
+    async pushGuardar(x) {
+      const { id, ...datos } = x;
+      await db().collection(C.pushAparatos).doc(id).set(datos);
+    },
+
+    async pushDeUsuario(uid) {
+      const q = await db().collection(C.pushAparatos).where("uid", "==", uid).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<Suscripcion, "id">), id: d.id }) as Suscripcion);
+    },
+
+    async pushDeNegocio(negocioId) {
+      const q = await db().collection(C.pushAparatos).where("negocioId", "==", negocioId).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<Suscripcion, "id">), id: d.id }) as Suscripcion);
+    },
+
+    async pushTodas() {
+      const q = await db().collection(C.pushAparatos).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<Suscripcion, "id">), id: d.id }) as Suscripcion);
+    },
+
+    async pushBorrar(ids) {
+      const lote = db().batch();
+      for (const id of ids) lote.delete(db().collection(C.pushAparatos).doc(id));
+      await lote.commit();
+    },
+
+    async pushClaves() {
+      const x = (await db().collection(C.secretos).doc("avisos").get()).data() as { publica?: string; privada?: string } | undefined;
+      return x?.publica && x.privada ? { publica: x.publica, privada: x.privada } : null;
+    },
+
+    async pushGuardarClaves(c) {
+      const ref = db().collection(C.secretos).doc("avisos");
+      return db().runTransaction(async (t) => {
+        const x = (await t.get(ref)).data() as { publica?: string; privada?: string } | undefined;
+        if (x?.publica && x.privada) return { publica: x.publica, privada: x.privada };
+        t.set(ref, c);
+        return c;
+      });
     },
 
     async anotarBorrado(b) {

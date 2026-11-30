@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TEXTO_MAXIMO, type HiloSoporte, type MensajeSoporte, etiquetaTipo } from "@/lib/soporte";
 import { ImagenDeMensaje } from "../soporte";
+import BotonAvisos from "../boton-avisos";
 
 const CADA = 20_000; // la lista se revisa sola: así se ve casi en vivo cuando alguien escribe
 
@@ -82,9 +83,10 @@ export default function SoporteAdmin() {
   return (
     <div className="adm-soporte">
       <p className="adm-vacio">
-        Lo que tus clientes y probadores escriben en «Sugerencias y ayuda». Se actualiza solo cada 20 segundos.{" "}
+        Lo que tus clientes y probadores escriben en «Sugerencias y ayuda». Se actualiza solo cada 20 segundos; con los avisos activados, tu teléfono suena aunque Studio esté cerrado.{" "}
         {hilos && (sinLeer > 0 ? <strong className="adm-mal">{sinLeer} sin leer</strong> : <span className="adm-bien">Todo leído.</span>)}
       </p>
+      <BotonAvisos para="admin" />
       {hilos?.length === 0 && <p className="adm-vacio">Todavía nadie ha escrito.</p>}
       <ul className="adm-hilos">
         {(hilos ?? []).map((h) => (

@@ -1394,3 +1394,10 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .adm-idea-citas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .adm-idea-citas li { padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .adm-idea-citas em { display: block; font-style: normal; color: var(--fog); font-size: 12px; margin-bottom: 2px; }
+
+/* Avisos al teléfono («Sugerencias y ayuda») */
+.avisos { margin: 8px 0; }
+.avisos .btn { display: inline-flex; align-items: center; gap: 8px; margin: 0; text-align: left; }
+.avisos .hint { margin: 0; }
+.avisos-listo { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--go); font-size: 14px; flex-wrap: wrap; }
+.avisos-apagar { border: 0; background: none; color: var(--fog); text-decoration: underline; cursor: pointer; font: inherit; padding: 4px; }
