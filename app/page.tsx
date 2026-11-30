@@ -1,5 +1,6 @@
 "use client";
 
+import { type DestinoId, destinosDe } from "@/lib/usar-en";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Brand, brandAccent, brandContext, brandVisual, emptyBrand, normalizeBrand, textOn } from "@/lib/brand";
@@ -17,7 +18,7 @@ import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
 import { MAX_ORDEN } from "@/lib/orden";
-import { Bot, Undo2, CalendarDays, GalleryHorizontal, Clapperboard, Download, Eraser, Film, FolderOpen, ImageIcon, ImagePlus, Images, Palette, Pencil, PenLine, Plug, RefreshCw, Rocket, Scissors, Settings as SettingsIcon, Shapes, Sparkles, Trash2, type LucideIcon, Wand2 } from "lucide-react";
+import { Bot, CornerUpRight, Undo2, CalendarDays, GalleryHorizontal, Clapperboard, Download, Eraser, Film, FolderOpen, ImageIcon, ImagePlus, Images, Palette, Pencil, PenLine, Plug, RefreshCw, Rocket, Scissors, Settings as SettingsIcon, Shapes, Sparkles, Trash2, type LucideIcon, Wand2 } from "lucide-react";
 import { CheckList, CloudflareCuenta, CloudflareWizard, testCloudflare, Welcome } from "./setup-wizard";
 import { EVENTO_AJUSTES } from "@/lib/limpiar-dispositivo";
 import { formatBytes, storageUsage, toDataUrl } from "@/lib/media-store";
@@ -137,9 +138,32 @@ export default function Home() {
   const gallery = galleryStore.items;
   const [imagePrompt, setImagePrompt] = usePersistentState("imagen:prompt", "");
   // Imagen enviada con «Animar en video» desde la pestaña Imágenes
-  const [handoff, setHandoff] = useState<{ url: string; n: number } | null>(null);
+  const [handoff, setHandoff] = useState<{ url: string; n: number; videoId?: string } | null>(null);
+  // «Usar en…» desde la Galería: una foto que llega a Imágenes (como referencia) o a Textos (para que NOVA la vea)
+  const [refEntrante, setRefEntrante] = useState<{ url: string; n: number } | null>(null);
+  const [fotoTexto, setFotoTexto] = useState<{ url: string; n: number } | null>(null);
   // Imagen enviada al editor con «Editar»
   const [toEditor, setToEditor] = useState<EditorIncoming | null>(null);
+  // Lleva una foto o un video de la Galería a otra sección (lib/usar-en.ts)
+  const usarEn = async (it: Item, destino: DestinoId) => {
+    if (destino === "editor") return openInEditor(it.url);
+    if (destino === "video") {
+      if (it.kind === "video") setHandoff((h) => ({ url: "", videoId: it.id, n: (h?.n || 0) + 1 }));
+      else {
+        const url = await toDataUrl(it.url);
+        setHandoff((h) => ({ url, n: (h?.n || 0) + 1 }));
+      }
+      return setTab("video");
+    }
+    if (destino === "imagen") {
+      setRefEntrante((r) => ({ url: it.url, n: (r?.n || 0) + 1 }));
+      setImageMode("ia");
+      return setTab("imagen");
+    }
+    setFotoTexto((r) => ({ url: it.url, n: (r?.n || 0) + 1 }));
+    setTextMode("post");
+    setTab("texto");
+  };
   const openInEditor = async (src: string, returnTo?: ReturnTarget) => {
     const url = await toDataUrl(src); // los enlaces locales temporales se convierten para el borrador
     setToEditor((h) => ({ url, returnTo, n: (h?.n || 0) + 1 }));
@@ -350,6 +374,7 @@ export default function Home() {
         </div>
         <div hidden={textMode !== "post"}>
           <TextStudio
+            fotoEntrante={fotoTexto}
             gallery={gallery}
             settings={settings}
             brand={brand}
@@ -417,6 +442,7 @@ export default function Home() {
           gallery={gallery}
           prompt={imagePrompt}
           setPrompt={setImagePrompt}
+          refEntrante={refEntrante}
           onDone={addToGallery}
           onEdit={openInEditor}
           onAnimate={async (src, p) => {
@@ -517,6 +543,7 @@ export default function Home() {
           onRemove={galleryStore.remove}
           onClear={galleryStore.clear}
           onEdit={openInEditor}
+          onUsar={usarEn}
           visible={tab === "galeria"}
         />
       </div>
@@ -592,10 +619,12 @@ function TextStudio({
   onUseImage,
   onUseVideo,
   onToEditor,
+  fotoEntrante,
 }: {
   settings: Settings;
   brand: Brand;
   gallery: Item[];
+  fotoEntrante: { url: string; n: number } | null; // foto traída con «Usar en…» desde la Galería
   onUseImage: (p: string) => void;
   onUseVideo: (p: string) => void;
   onToEditor: (text: string) => void;
@@ -609,6 +638,17 @@ function TextStudio({
   // Foto adjunta: NOVA la ve y el texto se escribe sabiendo qué hay en ella (lib/foto-contexto.ts)
   const [foto, setFoto] = useState<string | null>(null);
   const [avisoFoto, setAvisoFoto] = useState("");
+  useEffect(() => {
+    if (!fotoEntrante) return;
+    let vigente = true;
+    toDataUrl(fotoEntrante.url)
+      .then((u) => dataUrlReducida(u, 1024))
+      .then((u) => vigente && (setFoto(u), setAvisoFoto("")))
+      .catch(() => vigente && setAvisoFoto(tr("No pude abrir esa foto de la galería.")));
+    return () => {
+      vigente = false;
+    };
+  }, [fotoEntrante]);
 
   const encabezados: Record<string, string> =
     settings.textProvider === "cloudflare"
@@ -817,12 +857,14 @@ function ImageStudio({
   onDone,
   onAnimate,
   onEdit,
+  refEntrante,
 }: {
   settings: Settings;
   brand: Brand;
   gallery: Item[];
   prompt: string;
   setPrompt: (p: string) => void;
+  refEntrante: { url: string; n: number } | null; // foto traída con «Usar en…» desde la Galería
   onDone: (items: Item[]) => void;
   onAnimate: (url: string, prompt: string) => void;
   onEdit: (url: string) => void;
@@ -873,6 +915,15 @@ function ImageStudio({
       setError((e as Error).message);
     }
   }
+
+  // Foto traída desde la Galería con «Usar en…»: entra como referencia (una vez por envío)
+  const refVista = useRef(0);
+  useEffect(() => {
+    if (!refEntrante || refEntrante.n === refVista.current) return;
+    refVista.current = refEntrante.n;
+    void addRef(refEntrante.url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refEntrante]);
 
   // Foto tomada con la cámara: se guarda en la galería (para usarla después) y entra como referencia
   async function fotoDeCamara(foto: string) {
@@ -1295,9 +1346,11 @@ function Gallery({
   onRemove,
   onClear,
   onEdit,
+  onUsar,
   visible,
 }: {
   items: Item[];
+  onUsar: (item: Item, destino: DestinoId) => void;
   ready: boolean;
   persistent: boolean;
   storeError: string;
@@ -1387,6 +1440,11 @@ function Gallery({
                     <Pencil size={17} aria-hidden />
                   </button>
                 )}
+                {destinosDe(it).length > 0 && (
+                  <button title="Usar en…" onClick={() => setOpen(it)}>
+                    <CornerUpRight size={17} aria-hidden />
+                  </button>
+                )}
                 <a title="Descargar" href={it.url} download={`innovationtech-${it.kind}.${ext(it)}`}>
                   <Download size={17} aria-hidden />
                 </a>
@@ -1418,12 +1476,19 @@ function Gallery({
           <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
             {open.kind === "imagen" ? <img src={open.url} alt={open.prompt} /> : <video src={open.url} controls autoPlay playsInline />}
             <p className="muted">{open.prompt}</p>
+            {destinosDe(open).length > 0 && (
+              <div className="usar-en" role="group" aria-label={tr("Usar en")}>
+                <span className="muted">
+                  <CornerUpRight size={15} aria-hidden /> Usar en
+                </span>
+                {destinosDe(open).map((d) => (
+                  <button key={d.id} className="btn small" title={tr(d.detalle)} onClick={() => cerrarVista() && onUsar(open, d.id)}>
+                    {d.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="actions">
-              {open.kind === "imagen" && (
-                <button className="btn small" onClick={() => cerrarVista() && onEdit(open.url)}>
-                  <Pencil size={16} aria-hidden /> Editar
-                </button>
-              )}
               <a className="btn ghost small" href={open.url} download={`innovationtech-${open.kind}.${ext(open)}`}>
                 <Download size={16} aria-hidden /> Descargar
               </a>

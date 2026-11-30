@@ -158,7 +158,7 @@ export default function ReelStudio({
   brand: Brand;
   gallery: Item[];
   onImages: (items: Item[]) => void;
-  handoff: { url: string; n: number } | null;
+  handoff: { url: string; n: number; videoId?: string } | null; // foto (url) o video de la galería (videoId) que llega de otra sección
 }) {
   // Todo lo que escribes se guarda: no se pierde al cambiar de pestaña ni al cerrar la app.
   const [topic, setTopic] = usePersistentState("reel:tema", "");
@@ -593,7 +593,15 @@ export default function ReelStudio({
   // Imagen enviada desde «Animar en video»: va al primer clip libre (o a uno nuevo al final).
   useEffect(() => {
     if (!handoff) return;
+    if (handoff.videoId) {
+      // Video de la galería («Usar en… Video»): un clip nuevo al final con ese video
+      const nuevo = nuevoClip();
+      setClips((s) => [...s, nuevo]);
+      void videoDeGaleria(nuevo.id, handoff.videoId);
+      return;
+    }
     setClips((s) => ponerEnLibre(s, handoff.url));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handoff, setClips]);
   useEffect(() => setBrandName((b) => b || brand.name), [brand.name]);
   // Al salir del Creador de Reels ya no hay demo a la vista
