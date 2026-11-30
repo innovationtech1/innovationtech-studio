@@ -160,3 +160,11 @@ test("limpiarGuion: quita comillas, Markdown, etiquetas e indicaciones de escena
   assert.equal(limpiarGuion("# Título\nPrimera frase.\nSegunda frase."), "Título Primera frase. Segunda frase.");
   assert.equal(limpiarGuion("   "), "");
 });
+
+test("promptGuion: con plantilla agrega el tono del giro; sin ella queda el tono de siempre", () => {
+  const base = { tema: "Promo", momentos: ["uno", "dos"], segundos: 15, english: false };
+  const con = promptGuion({ ...base, tono: "Antojable y cálido: que se antoje la comida." });
+  assert.match(con, /Antojable y cálido/);
+  assert.doesNotMatch(con, /Tono cálido y profesional/);
+  assert.match(promptGuion(base), /Tono cálido y profesional/);
+});

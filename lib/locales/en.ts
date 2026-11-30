@@ -1780,6 +1780,22 @@ export const EN: Record<string, string> = {
   "Listo: tus fotos ahora cambian al ritmo": "Done: your photos now change on the beat",
   "Si no te gusta, toca «Deshacer».": "If you don't like it, tap “Undo”.",
   "No pude escuchar la música. Inténtalo de nuevo.": "I couldn't listen to the music. Try again.",
+  "Restaurante o comida": "Restaurant or food",
+  "Barbería o belleza": "Barbershop or beauty",
+  "Tienda o productos": "Store or products",
+  "Servicios profesionales": "Professional services",
+  "Gimnasio o deporte": "Gym or sports",
+  "Evento o promoción": "Event or promotion",
+  "Nuestros platillos de la semana": "Our dishes of the week",
+  "Cortes y estilos nuevos de esta temporada": "New cuts and styles this season",
+  "Lo nuevo que llegó a la tienda": "What's new in the store",
+  "Cómo trabajamos con nuestros clientes": "How we work with our clients",
+  "Empieza tu cambio esta semana": "Start your change this week",
+  "Conoce esta casa por dentro": "See inside this house",
+  "Gran inauguración este sábado": "Grand opening this Saturday",
+  "Tipo de negocio (opcional)": "Type of business (optional)",
+  "Ejemplo:": "Example:",
+  "Tu video llegará con música, subtítulos y transiciones pensados para este tipo de negocio. Después puedes cambiarlos.": "Your video will arrive with music, subtitles and transitions chosen for this type of business. You can change them afterwards.",
 };
 
 // Textos con números u otras partes que cambian

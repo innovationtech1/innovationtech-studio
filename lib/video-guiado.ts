@@ -3,6 +3,7 @@
 // Al armar, el recorrido se entrega como una secuencia de fotos (lib/secuencia-video.ts): desde ahí
 // sigue el camino que ya existe (el editor carga las fotos y NOVA escribe el guion y graba la voz).
 
+import { limpiarGiro } from "./plantillas-video";
 import type { ReelFormat } from "./reel";
 import { MAX_FOTOS } from "./secuencia";
 import { MIN_FOTOS_VIDEO } from "./secuencia-pantalla";
@@ -16,6 +17,7 @@ export type EstadoGuiado = {
   formato: ReelFormat;
   lineas: Record<string, string>; // qué se ve en cada foto (por id)
   animar: string[]; // fotos que se animan con IA (ids)
+  giro: string; // tipo de negocio elegido (id de lib/plantillas-video.ts) o ""
 };
 
 export const MAX_TEMA_GUIADO = 200;
@@ -23,7 +25,7 @@ export const MAX_LINEA_GUIADA = 80; // lo mismo que un «momento» de la secuenc
 export const PASOS_GUIADO = 4;
 const FORMATOS: ReelFormat[] = ["9:16", "1:1", "16:9"];
 
-export const GUIADO_VACIO: EstadoGuiado = { paso: 1, fotos: [], tema: "", formato: "9:16", lineas: {}, animar: [] };
+export const GUIADO_VACIO: EstadoGuiado = { paso: 1, fotos: [], tema: "", formato: "9:16", lineas: {}, animar: [], giro: "" };
 
 // Fotos nuevas al final, sin repetir y hasta el máximo; `sobraron` son las que ya no cupieron
 export function agregarFotos(e: EstadoGuiado, nuevas: FotoGuiada[]): { estado: EstadoGuiado; sobraron: number } {
@@ -123,8 +125,10 @@ export function llenarLineas(e: EstadoGuiado, ids: string[], descripciones: (str
 const unaLinea = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 
 // El recorrido, listo para el editor: una línea por foto (la vacía viaja como «Foto N»)
-export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar: boolean[] } {
+export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar: boolean[]; plantilla?: string } {
+  const giro = limpiarGiro(e.giro);
   return {
+    ...(giro ? { plantilla: giro } : {}),
     tema: unaLinea(e.tema).slice(0, MAX_TEMA_GUIADO),
     momentos: e.fotos.map((f, i) => (unaLinea(e.lineas[f.id]) || `Foto ${i + 1}`).slice(0, MAX_LINEA_GUIADA)),
     fotos: e.fotos.map((f) => f.src),
@@ -134,10 +138,11 @@ export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[];
 }
 
 // Lo que se guarda en el aparato entre visitas (las fotos no: solo viven mientras la app está abierta)
-export function limpiarTextoGuiado(x: unknown): { tema: string; formato: ReelFormat } {
+export function limpiarTextoGuiado(x: unknown): { tema: string; formato: ReelFormat; giro: string } {
   const s = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   return {
     tema: typeof s.tema === "string" ? s.tema.slice(0, MAX_TEMA_GUIADO) : "",
     formato: FORMATOS.includes(s.formato as ReelFormat) ? (s.formato as ReelFormat) : "9:16",
+    giro: limpiarGiro(s.giro),
   };
 }

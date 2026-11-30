@@ -1,5 +1,6 @@
 "use client";
 
+import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
@@ -1454,7 +1455,7 @@ export default function ReelStudio({
   }, [alFinal, busy, viendo, cola, voice, vozSegundos]);
 
   // ---------- «Hacer el video con NOVA»: las fotos de la secuencia, el guion y la voz de NOVA ----------
-  const [secNova, setSecNova] = useState<{ tema: string; momentos: string[] } | null>(null);
+  const [secNova, setSecNova] = useState<{ tema: string; momentos: string[]; plantilla?: string } | null>(null);
   const [faseNova, setFaseNova] = useState<FaseNova>("escribiendo");
   const [segNova, setSegNova] = useState<DuracionSecuencia>(15);
   const [errorNova, setErrorNova] = useState("");
@@ -1467,7 +1468,7 @@ export default function ReelStudio({
   const quedanVoces = cuentasOn && cuenta && "limites" in cuenta ? quedanDe(cuenta, "voces") : undefined;
 
   const pedidoGuion = useRef(0); // un guion que llega tarde (tras «Empezar nuevo» u otro pedido) no se usa
-  async function escribirGuion(tema: string, momentos: string[], segundos: DuracionSecuencia) {
+  async function escribirGuion(tema: string, momentos: string[], segundos: DuracionSecuencia, plantilla?: string) {
     const pedido = ++pedidoGuion.current;
     setFaseNova("escribiendo");
     setErrorNova("");
@@ -1483,6 +1484,7 @@ export default function ReelStudio({
           prompt: (tema || momentos.join(", ")).slice(0, MAX_ORDEN),
           momentos,
           segundos,
+          ...(plantilla ? { plantilla } : {}), // tipo de negocio: le da el tono al guion
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
@@ -1511,7 +1513,20 @@ export default function ReelStudio({
     antesDeSecuencia.current = tieneContenido(viejos, script) ? { clips: viejos, ajustes: ajustesActuales(), voice } : null;
     setHayVolverSecuencia(!!antesDeSecuencia.current);
     const total = duracionParaFotos(s.fotos.length);
-    editar(() => clipsDeSecuencia(s.fotos, s.momentos, total, s.animar)); // se puede deshacer
+    // Plantilla del tipo de negocio: música, subtítulos, transiciones y fotos al ritmo ya puestos
+    const plantilla = plantillaDe(s.plantilla);
+    editar(() => {
+      const nuevos = clipsDeSecuencia(s.fotos, s.momentos, total, s.animar);
+      return plantilla ? aplicarPlantilla(nuevos, plantilla, ritmoDeBpm(bpmDeMusica(plantilla.musica, 1))) : nuevos;
+    }); // se puede deshacer
+    if (plantilla) {
+      setMusicSource("generated");
+      setMusicStyle(plantilla.musica);
+      setMusicSeed(1);
+      setSubtitlesOn(true);
+      setSubEstilo(plantilla.subEstilo);
+      setSubPos(plantilla.subPos);
+    }
     // Las fotos del video anterior se quitan del aparato (si se deshace, se vuelven a guardar solas)
     for (const c of viejos) if (c.imageId && !clipsRef.current.some((x) => x.imageId === c.imageId)) olvidarFoto(c.imageId);
     setElegido(-1);
@@ -1525,10 +1540,10 @@ export default function ReelStudio({
     setVozCambio(false);
     setAvisosVideo([]);
     setError("");
-    setSecNova({ tema: s.tema, momentos: s.momentos });
+    setSecNova({ tema: s.tema, momentos: s.momentos, ...(plantilla ? { plantilla: plantilla.id } : {}) });
     setSegNova(total);
     setTimeout(() => aLaVista(tarjetaNova.current), 50);
-    void escribirGuion(s.tema, s.momentos, total);
+    void escribirGuion(s.tema, s.momentos, total, plantilla?.id);
   }
 
   // Lo que llega de la secuencia se carga una sola vez, después de leer el borrador guardado (fotos y voz)
@@ -1611,7 +1626,7 @@ export default function ReelStudio({
       {faseNova === "error_guion" && <div className="error">{errorNova}</div>}
       {(faseNova === "error_guion" || (faseNova !== "escribiendo" && faseNova !== "voz" && !!script.trim())) && (
         <div className="actions">
-          <button className="btn ghost small" disabled={!!busy} onClick={() => void escribirGuion(secNova.tema, secNova.momentos, segNova)}>
+          <button className="btn ghost small" disabled={!!busy} onClick={() => void escribirGuion(secNova.tema, secNova.momentos, segNova, secNova.plantilla)}>
             {faseNova === "error_guion" ? "Intentar otra vez" : "Escribir el guion otra vez"}
           </button>
         </div>
