@@ -1,5 +1,9 @@
 "use client";
 
+import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
+import { type Ritmo, cortesAlRitmo, detectarRitmo, ritmoDeBpm } from "@/lib/ritmo";
+import { useTamanoMiniaturas } from "./tamano-miniaturas";
+import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand, brandAccent, brandContext, brandVisual } from "@/lib/brand";
 import { friendlyError } from "@/lib/errors";
@@ -18,7 +22,7 @@ const blobToDataUrl = (b: Blob) =>
     r.onerror = () => rej(r.error);
     r.readAsDataURL(b);
   });
-import { describeVersion, MUSIC_STYLES, MusicStyleId, renderMusic } from "@/lib/music";
+import { bpmDeMusica, describeVersion, MUSIC_STYLES, MusicStyleId, renderMusic } from "@/lib/music";
 import MusicPicker from "./music-picker";
 import LibraryPicker from "./library-picker";
 import { loadSong } from "@/lib/library";
@@ -37,7 +41,10 @@ import {
   clipDeVideo,
   dividir,
   duplicar,
+  duracionClip,
   duracionTotal,
+  MAX_FOTO,
+  MIN_FOTO,
   efectosDe,
   formatoTiempo,
   mover,
@@ -94,7 +101,7 @@ import {
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 
-import { Clapperboard, Dices, Download, Eye, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
+import { Clapperboard, Dices, Download, Drum, Eye, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
 // al cambiar de sección, editar, cerrar o recargar la app. El modelo está en lib/linea-tiempo.ts.
 
@@ -370,7 +377,13 @@ export default function ReelStudio({
   const accent = accentOverride || brandAccent(brand);
   const logo = brand.logo;
   const [useLogo, setUseLogo] = usePersistentState("reel:usar-logo", true);
+  const miniaturas = useTamanoMiniaturas();
   const [subtitlesOn, setSubtitlesOn] = usePersistentState("reel:subtitulos", true);
+  // Estilo y lugar de los subtítulos (lib/subtitulos-estilo.ts)
+  const [subEstiloGuardado, setSubEstilo] = usePersistentState<EstiloSub>("reel:subEstilo", "resaltado");
+  const [subPosGuardada, setSubPos] = usePersistentState<PosSub>("reel:subPos", "abajo");
+  const subEstilo = limpiarEstiloSub(subEstiloGuardado);
+  const subPos = limpiarPosSub(subPosGuardada);
   const [script, setScript] = usePersistentState("reel:guion", "");
   const [musicOn, setMusicOn] = usePersistentState("reel:musica", true);
   const [musicStyle, setMusicStyle] = usePersistentState<MusicStyleId>("reel:musica-estilo", "pop");
@@ -411,6 +424,37 @@ export default function ReelStudio({
       setMusicOn(true);
     });
   const conCancionPropia = musicSource === "propia" && !!urlCancion;
+  // «Fotos al ritmo de la música»: acomoda la duración de cada foto para que el cambio caiga en el golpe
+  const [midiendoRitmo, setMidiendoRitmo] = useState(false);
+  const [avisoRitmo, setAvisoRitmo] = useState("");
+  async function fotosAlRitmo() {
+    setAvisoRitmo("");
+    setMidiendoRitmo(true);
+    try {
+      let ritmo: Ritmo | null;
+      if (musicSource === "generated") ritmo = ritmoDeBpm(bpmDeMusica(musicStyle, musicSeed));
+      else {
+        // Canción grabada: se mide su pulso aquí mismo, en el dispositivo
+        let buf: AudioBuffer;
+        if (musicSource === "library") buf = await loadSong(songId);
+        else {
+          if (!urlCancion) return setAvisoRitmo(tr("Primero sube tu canción."));
+          const ctx = new OfflineAudioContext(1, 44100, 44100);
+          buf = await ctx.decodeAudioData(await (await fetch(urlCancion)).arrayBuffer());
+        }
+        ritmo = detectarRitmo(buf.getChannelData(0), buf.sampleRate);
+      }
+      if (!ritmo) return setAvisoRitmo(tr("No encontré un ritmo claro en esta canción. Prueba con otra o con la música compuesta por la app."));
+      const r = cortesAlRitmo(clips.map(duracionClip), clips.map((c) => c.tipo === "foto" && presente(c)), ritmo, { min: MIN_FOTO, max: MAX_FOTO });
+      if (r.cambiadas === 0) return setAvisoRitmo(tr("Tus fotos ya cambian al ritmo de la música."));
+      editar((c) => c.map((x, i) => (x.tipo === "foto" && presente(x) ? { ...x, segundos: r.segundos[i] } : x)));
+      setAvisoRitmo(`${tr("Listo: tus fotos ahora cambian al ritmo")} (${Math.round(ritmo.bpm)} BPM). ${tr("Si no te gusta, toca «Deshacer».")}`);
+    } catch {
+      setAvisoRitmo(tr("No pude escuchar la música. Inténtalo de nuevo."));
+    } finally {
+      setMidiendoRitmo(false);
+    }
+  }
   const [songId, setSongId] = usePersistentState("reel:cancion", "advertime");
   const listenNode = useRef<AudioBufferSourceNode | null>(null);
   const listenCtx = useRef<AudioContext | null>(null);
@@ -774,7 +818,7 @@ export default function ReelStudio({
       logo: (useLogo && logo) || undefined,
       font: brand.font || undefined,
       voice: voice || undefined,
-      subtitles: voice && subtitlesOn ? { script, highlight: accent } : null,
+      subtitles: voice && subtitlesOn ? { script, highlight: accent, estilo: subEstilo, pos: subPos } : null,
       // Con «Mi canción» elegida pero sin archivo, se usa la música compuesta por la app
       music: musicOn ? { style: musicStyle, seed: musicSeed, volume: musicVolume, song: musicSource === "library" ? songId : undefined, propia: conCancionPropia ? urlCancion : undefined } : null,
       efectos: efectosDe(lista),
@@ -1411,7 +1455,7 @@ export default function ReelStudio({
   }, [alFinal, busy, viendo, cola, voice, vozSegundos]);
 
   // ---------- «Hacer el video con NOVA»: las fotos de la secuencia, el guion y la voz de NOVA ----------
-  const [secNova, setSecNova] = useState<{ tema: string; momentos: string[] } | null>(null);
+  const [secNova, setSecNova] = useState<{ tema: string; momentos: string[]; plantilla?: string } | null>(null);
   const [faseNova, setFaseNova] = useState<FaseNova>("escribiendo");
   const [segNova, setSegNova] = useState<DuracionSecuencia>(15);
   const [errorNova, setErrorNova] = useState("");
@@ -1424,7 +1468,7 @@ export default function ReelStudio({
   const quedanVoces = cuentasOn && cuenta && "limites" in cuenta ? quedanDe(cuenta, "voces") : undefined;
 
   const pedidoGuion = useRef(0); // un guion que llega tarde (tras «Empezar nuevo» u otro pedido) no se usa
-  async function escribirGuion(tema: string, momentos: string[], segundos: DuracionSecuencia) {
+  async function escribirGuion(tema: string, momentos: string[], segundos: DuracionSecuencia, plantilla?: string) {
     const pedido = ++pedidoGuion.current;
     setFaseNova("escribiendo");
     setErrorNova("");
@@ -1440,6 +1484,7 @@ export default function ReelStudio({
           prompt: (tema || momentos.join(", ")).slice(0, MAX_ORDEN),
           momentos,
           segundos,
+          ...(plantilla ? { plantilla } : {}), // tipo de negocio: le da el tono al guion
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
@@ -1468,7 +1513,20 @@ export default function ReelStudio({
     antesDeSecuencia.current = tieneContenido(viejos, script) ? { clips: viejos, ajustes: ajustesActuales(), voice } : null;
     setHayVolverSecuencia(!!antesDeSecuencia.current);
     const total = duracionParaFotos(s.fotos.length);
-    editar(() => clipsDeSecuencia(s.fotos, s.momentos, total, s.animar)); // se puede deshacer
+    // Plantilla del tipo de negocio: música, subtítulos, transiciones y fotos al ritmo ya puestos
+    const plantilla = plantillaDe(s.plantilla);
+    editar(() => {
+      const nuevos = clipsDeSecuencia(s.fotos, s.momentos, total, s.animar);
+      return plantilla ? aplicarPlantilla(nuevos, plantilla, ritmoDeBpm(bpmDeMusica(plantilla.musica, 1))) : nuevos;
+    }); // se puede deshacer
+    if (plantilla) {
+      setMusicSource("generated");
+      setMusicStyle(plantilla.musica);
+      setMusicSeed(1);
+      setSubtitlesOn(true);
+      setSubEstilo(plantilla.subEstilo);
+      setSubPos(plantilla.subPos);
+    }
     // Las fotos del video anterior se quitan del aparato (si se deshace, se vuelven a guardar solas)
     for (const c of viejos) if (c.imageId && !clipsRef.current.some((x) => x.imageId === c.imageId)) olvidarFoto(c.imageId);
     setElegido(-1);
@@ -1482,10 +1540,10 @@ export default function ReelStudio({
     setVozCambio(false);
     setAvisosVideo([]);
     setError("");
-    setSecNova({ tema: s.tema, momentos: s.momentos });
+    setSecNova({ tema: s.tema, momentos: s.momentos, ...(plantilla ? { plantilla: plantilla.id } : {}) });
     setSegNova(total);
     setTimeout(() => aLaVista(tarjetaNova.current), 50);
-    void escribirGuion(s.tema, s.momentos, total);
+    void escribirGuion(s.tema, s.momentos, total, plantilla?.id);
   }
 
   // Lo que llega de la secuencia se carga una sola vez, después de leer el borrador guardado (fotos y voz)
@@ -1568,7 +1626,7 @@ export default function ReelStudio({
       {faseNova === "error_guion" && <div className="error">{errorNova}</div>}
       {(faseNova === "error_guion" || (faseNova !== "escribiendo" && faseNova !== "voz" && !!script.trim())) && (
         <div className="actions">
-          <button className="btn ghost small" disabled={!!busy} onClick={() => void escribirGuion(secNova.tema, secNova.momentos, segNova)}>
+          <button className="btn ghost small" disabled={!!busy} onClick={() => void escribirGuion(secNova.tema, secNova.momentos, segNova, secNova.plantilla)}>
             {faseNova === "error_guion" ? "Intentar otra vez" : "Escribir el guion otra vez"}
           </button>
         </div>
@@ -1704,10 +1762,11 @@ export default function ReelStudio({
           Video de mi galería
         </button>
       </div>
+      {eligiendoVideo === sc.id && galleryVideos.length > 0 && miniaturas.selector}
       {eligiendoVideo === sc.id && (
-        <div className="picker">
+        <div className="picker a-medida" style={miniaturas.columnas}>
           {galleryVideos.length === 0 && <span className="muted">No tienes videos en tu galería.</span>}
-          {galleryVideos.slice(0, 12).map((g) => (
+          {galleryVideos.slice(0, 30).map((g) => (
             <video key={g.id} src={g.url} muted playsInline preload="metadata" title={g.prompt} onClick={() => void videoDeGaleria(sc.id, g.id!)} />
           ))}
         </div>
@@ -1829,10 +1888,11 @@ export default function ReelStudio({
         </div>
         <p className="hint" style={{ margin: 0 }}>O usa un video en este clip:</p>
         {botonesVideo(sc)}
+        {picking === i && galleryImages.length > 0 && miniaturas.selector}
         {picking === i && (
-          <div className="picker">
+          <div className="picker a-medida" style={miniaturas.columnas}>
             {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
-            {galleryImages.slice(0, 24).map((g, k) => (
+            {galleryImages.slice(0, 60).map((g, k) => (
               <img
                 key={g.url + k}
                 src={g.url}
@@ -2092,8 +2152,29 @@ export default function ReelStudio({
           </div>
           <label className="check">
             <input type="checkbox" checked={subtitlesOn} onChange={(e) => setSubtitlesOn(e.target.checked)} />
-            Subtítulos de la voz, palabra por palabra (estilo TikTok)<ProTag h="subtitulos" />
+            Subtítulos al ritmo de la voz (estilo TikTok)<ProTag h="subtitulos" />
           </label>
+          {subtitlesOn && (
+            <div className="sub-estilo">
+              <div className="seg" role="radiogroup" aria-label="Estilo de los subtítulos">
+                {ESTILOS_SUB.map((e) => (
+                  <button key={e} role="radio" aria-checked={subEstilo === e} className={subEstilo === e ? "active" : ""} onClick={() => setSubEstilo(e)}>
+                    <span className={`sub-muestra ${e}`} aria-hidden>
+                      Hola <b style={{ ["--acento" as string]: accent }}>hoy</b>
+                    </span>
+                    {nombreEstiloSub(e)}
+                  </button>
+                ))}
+              </div>
+              <div className="seg" role="radiogroup" aria-label="Lugar de los subtítulos">
+                {POSICIONES_SUB.map((p) => (
+                  <button key={p} role="radio" aria-checked={subPos === p} className={subPos === p ? "active" : ""} onClick={() => setSubPos(p)}>
+                    {nombrePosSub(p)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="hint" style={{ marginTop: 6 }}>
 Si la voz dura más que el video, te avisamos en el paso 2 para alargar las fotos. Si cambias el guion, vuelve a generar la voz para que los subtítulos coincidan.
           </p>
@@ -2178,6 +2259,18 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
             </button>
           </div>
           {musicSource === "generated" && <p className="muted" style={{ margin: "6px 0 0" }}>{describeVersion(musicStyle, musicSeed)}</p>}
+          {clips.filter((c) => c.tipo === "foto" && presente(c)).length >= 2 && (
+            <div className="actions">
+              <button className="btn ghost small" disabled={!!busy || midiendoRitmo} onClick={() => void fotosAlRitmo()}>
+                <Drum size={15} aria-hidden /> {midiendoRitmo ? "Escuchando la música…" : "Fotos al ritmo de la música"}
+              </button>
+              {avisoRitmo && (
+                <span className="muted" role="status" aria-live="polite">
+                  {avisoRitmo}
+                </span>
+              )}
+            </div>
+          )}
           <div className="slider">
             <div className="slider-head">
               <span>Volumen de la música{voice ? " (baja sola mientras habla la voz)" : ""}</span>

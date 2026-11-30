@@ -2,6 +2,7 @@
 // (se prueban en Node): qué duración usar, los clips de foto en orden, si el video abierto ya tiene algo
 // (para preguntar antes de reemplazarlo) y el aviso antes de gastar la voz en off.
 
+import { limpiarGiro } from "./plantillas-video";
 import { MAX_FOTO, MIN_FOTO, nuevoClip, type Clip } from "./linea-tiempo";
 import { DURACIONES_SECUENCIA, MAX_FOTOS, MAX_MOMENTO } from "./secuencia";
 import type { ReelFormat } from "./reel";
@@ -9,7 +10,7 @@ import type { ReelFormat } from "./reel";
 export type DuracionSecuencia = (typeof DURACIONES_SECUENCIA)[number];
 // `animar`: las fotos que llegan marcadas para animarse con IA (del creador guiado), una por foto
 // `nuevo`: llega pidiendo su propio video (no reemplazar el abierto)
-export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; nuevo?: boolean };
+export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; nuevo?: boolean; plantilla?: string };
 
 export const DURACION_DEFECTO: DuracionSecuencia = 15;
 export const MIN_POR_FOTO = 2; // segundos: menos que eso no se alcanza a ver la foto
@@ -85,6 +86,7 @@ export function limpiarEntrante(x: unknown): SecuenciaEntrante | null {
     n: typeof s.n === "number" ? s.n : 0,
     ...(marcas ? { animar: fotos.map((_, i) => marcas[i] === true) } : {}),
     ...(s.nuevo === true ? { nuevo: true as const } : {}),
+    ...(limpiarGiro(s.plantilla) ? { plantilla: limpiarGiro(s.plantilla) } : {}),
   };
 }
 

@@ -108,9 +108,9 @@ test("aSecuencia: una línea por foto en orden; la vacía viaja como «Foto N» 
 });
 
 test("limpiarTextoGuiado: lo guardado que no sirve vuelve a lo de fábrica, sin romperse", () => {
-  assert.deepEqual(limpiarTextoGuiado(null), { tema: "", formato: "9:16" });
-  assert.deepEqual(limpiarTextoGuiado({ tema: 5, formato: "raro" }), { tema: "", formato: "9:16" });
-  assert.deepEqual(limpiarTextoGuiado({ tema: "Promo", formato: "16:9" }), { tema: "Promo", formato: "16:9" });
+  assert.deepEqual(limpiarTextoGuiado(null), { tema: "", formato: "9:16", giro: "" });
+  assert.deepEqual(limpiarTextoGuiado({ tema: 5, formato: "raro", giro: "inventado" }), { tema: "", formato: "9:16", giro: "" });
+  assert.deepEqual(limpiarTextoGuiado({ tema: "Promo", formato: "16:9", giro: "tienda" }), { tema: "Promo", formato: "16:9", giro: "tienda" });
   assert.equal(limpiarTextoGuiado({ tema: "x".repeat(500), formato: "1:1" }).tema.length, 200);
 });
 
@@ -144,4 +144,10 @@ test("mensajeNova: en el paso 3 cuenta cómo le fue viendo las fotos", () => {
   assert.equal(mensajeNova(e, { vision: "fallo" }), "No pude ver tus fotos. Escribe en pocas palabras qué se ve en cada una.");
   assert.match(mensajeNova(e, { vision: "lista", tomasQuedan: 0 }), /Hoy no te quedan animaciones con IA\.$/);
   assert.equal(mensajeNova(con(2, { paso: 2 }), { vision: "viendo" }), "Cuéntame en una frase de qué es el video.");
+});
+
+test("aSecuencia: lleva la plantilla del giro elegido, y no lleva nada si no se eligió", () => {
+  assert.equal(aSecuencia(con(2, { giro: "restaurante" })).plantilla, "restaurante");
+  assert.equal("plantilla" in aSecuencia(con(2)), false);
+  assert.equal("plantilla" in aSecuencia(con(2, { giro: "inventado" })), false);
 });
