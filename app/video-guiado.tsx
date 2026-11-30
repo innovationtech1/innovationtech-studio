@@ -7,8 +7,9 @@
 
 import { PLANTILLAS_VIDEO, plantillaDe } from "@/lib/plantillas-video";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
+import { useLeerEnVoz } from "./leer-en-voz";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react";
 import { tr } from "@/lib/i18n";
 import { deleteFile, getFile, putFile, toBlob } from "@/lib/media-store";
 import { usePersistentState } from "@/lib/persist";
@@ -91,6 +92,7 @@ export default function VideoGuiado({
   const [galeria, setGaleria] = useState(false);
   // Tamaño de las miniaturas al elegir de la galería: el mismo ajuste que en la pestaña Galería
   const miniaturas = useTamanoMiniaturas();
+  const voz = useLeerEnVoz("guiado:leer");
   const [intento, setIntento] = useState(false); // ya tocó «Siguiente»: se muestra lo que falta
 
   // NOVA ve las fotos al llegar al paso 3
@@ -273,11 +275,30 @@ export default function VideoGuiado({
     setGaleria(false);
   }
 
+  // Lo que dice NOVA en este momento; con la voz encendida también lo lee (la voz del aparato, gratis)
+  const dicho = mensajeNova(estado, { tomasQuedan, sobraron, vision });
+  const decir = voz.decir;
+  useEffect(() => {
+    decir(tr(dicho));
+  }, [dicho, decir]);
+
   return (
     <section className="card guiado">
       <div className="guiado-nova" role="status" aria-live="polite">
         <NovaAvatar estado={ocupado || vision === "viendo" ? "pensando" : "hablando"} tamano={44} />
-        <p>{mensajeNova(estado, { tomasQuedan, sobraron, vision })}</p>
+        <p>{dicho}</p>
+        {voz.disponible && (
+          <button
+            type="button"
+            className={`guiado-voz${voz.activo ? " activa" : ""}`}
+            aria-pressed={voz.activo}
+            title={voz.activo ? tr("NOVA está leyendo en voz alta. Toca para apagar.") : tr("Que NOVA lea en voz alta")}
+            aria-label={voz.activo ? tr("Apagar la voz de NOVA") : tr("Que NOVA lea en voz alta")}
+            onClick={() => voz.alternar(tr(dicho))}
+          >
+            {voz.activo ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
+          </button>
+        )}
       </div>
       <p className="guiado-paso">
         <span data-no-translate>

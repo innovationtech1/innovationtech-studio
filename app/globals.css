@@ -1333,3 +1333,9 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .usar-en { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
 .usar-en .muted { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
 .usar-en .btn { margin-top: 0; }
+
+/* Creador guiado: que NOVA lea en voz alta (voz del aparato) */
+.guiado-nova p { flex: 1; }
+.guiado-voz { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fog); cursor: pointer; }
+.guiado-voz:hover { border-color: var(--signal); color: var(--paper); }
+.guiado-voz.activa { background: var(--signal); border-color: var(--signal); color: #fff; }
