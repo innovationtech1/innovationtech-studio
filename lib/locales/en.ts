@@ -1804,6 +1804,8 @@ export const EN: Record<string, string> = {
   "Que la IA cree una imagen nueva a partir de esta": "Have the AI create a new image from this one",
   "Que NOVA escriba una publicación sobre esta foto": "Have NOVA write a post about this photo",
   "No pude abrir esa foto de la galería.": "I couldn't open that photo from the gallery.",
+  "Aquí está tu video como lo dejaste.": "Here is your video as you left it.",
+  "NOVA ve tus fotos para escribir el guion. Solo se guardan en tu dispositivo.": "NOVA looks at your photos to write the script. They are only saved on your device.",
 };
 
 // Textos con números u otras partes que cambian
