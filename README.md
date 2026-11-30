@@ -122,6 +122,7 @@ lib/
   carousel.ts             Diseño de las diapositivas del carrusel
   captions.ts             Subtítulos al ritmo de la voz: mide las pausas reales del audio en el dispositivo (sin costo) y dibuja 4 estilos
   plantillas-video.ts     Plantillas de video por tipo de negocio (restaurante, barbería, tienda…): música, subtítulos, transiciones y tono del guion
+  usar-en.ts              «Usar en…» de la Galería: a qué secciones se puede llevar una foto o un video (Editor, Video, Imágenes, Textos)
   ritmo.ts                «Fotos al ritmo de la música»: encuentra el pulso de una canción en el dispositivo y acomoda los cambios de foto al golpe
   subtitulos-estilo.ts    Estilos (Resaltado, Color, Una por una, Clásico) y lugar (abajo, centro, arriba) de los subtítulos
   reel.ts, music.ts       Reels y música generada

@@ -1328,3 +1328,8 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
   .guiado-giros { display: grid; grid-template-columns: 1fr 1fr; }
   .guiado-giros button { padding: 6px 10px; font-size: 13px; text-align: left; line-height: 1.2; }
 }
+
+/* Galería: «Usar en…» (llevar una foto o un video a otra sección) */
+.usar-en { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.usar-en .muted { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
+.usar-en .btn { margin-top: 0; }
