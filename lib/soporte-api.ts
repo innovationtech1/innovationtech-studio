@@ -3,6 +3,7 @@
 // el administrador (STUDIO_ADMIN_EMAILS) ve todas. Al cliente nunca se le muestra el correo del administrador.
 
 import { esCorreoAdmin } from "./account-api";
+import { debeResponderNova, limpiarRespuesta, promptSoporte } from "./soporte-nova";
 import type { AccountStore } from "./account-store";
 import { type HiloSoporte, type MensajeSoporte, MENSAJES_POR_DIA, resumenDe, validarMensaje, validarRespuesta } from "./soporte";
 
@@ -55,6 +56,38 @@ export async function hiloCliente(store: AccountStore, q: Quien, o: { leer?: boo
 export async function sinLeerDeCliente(store: AccountStore, q: Quien): Promise<number> {
   const usuario = await store.getUsuario(q.uid);
   return usuario ? ((await store.soporteHilo(usuario.negocioId))?.sinLeerCliente ?? 0) : 0;
+}
+
+/** La IA de texto: recibe las instrucciones y la conversación, devuelve lo que contestó. */
+export type IaSoporte = (p: { system: string; user: string }) => Promise<string>;
+
+/**
+ * NOVA contesta el último mensaje del cliente. Devuelve `mensaje: null` cuando no le toca
+ * (ya contestó, hay una persona atendiendo, pasó su tope) o cuando la IA falló: el chat sigue
+ * funcionando igual y el equipo ve el mensaje.
+ */
+export async function responderNova(
+  store: AccountStore,
+  q: Quien,
+  ia: IaSoporte,
+  manual: string,
+  ahora: number = Date.now(),
+  id: string = crypto.randomUUID(),
+): Promise<{ ok: true; mensaje: MensajeSoporte | null } | Falla> {
+  const usuario = await store.getUsuario(q.uid);
+  if (!usuario) return SIN_NEGOCIO;
+  const mensajes = await store.soporteMensajes(usuario.negocioId);
+  if (!debeResponderNova(mensajes, ahora)) return { ok: true, mensaje: null };
+  const texto = limpiarRespuesta(await ia(promptSoporte(mensajes, manual)).catch(() => ""));
+  if (!texto) return { ok: true, mensaje: null };
+  // Mientras la IA pensaba pudo llegar otra respuesta: no se contesta dos veces
+  const ahoraHay = await store.soporteMensajes(usuario.negocioId);
+  if (ahoraHay[ahoraHay.length - 1]?.de !== "cliente") return { ok: true, mensaje: null };
+  const mensaje: MensajeSoporte = { id, negocioId: usuario.negocioId, de: "nova", autor: "NOVA", texto, tipo: "mensaje", conImagen: false, fecha: ahora };
+  await store.soporteAgregar(mensaje);
+  const h = await store.soporteHilo(usuario.negocioId);
+  if (h) await store.soporteGuardarHilo({ ...h, actualizado: ahora, ultimo: `NOVA: ${resumenDe(mensaje)}` });
+  return { ok: true, mensaje };
 }
 
 // ---------- Administrador ----------

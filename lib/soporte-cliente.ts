@@ -53,3 +53,6 @@ export function contextoActual(seccion: string, app: string, idioma: string): Co
   const w = typeof window !== "undefined" ? window : undefined;
   return { seccion, app, idioma, pantalla: w ? `${w.innerWidth}x${w.innerHeight}` : "", navegador: w ? w.navigator.userAgent : "" };
 }
+
+/** Le pide a NOVA que conteste lo último que escribí. `mensaje` llega vacío si no le tocaba o no pudo. */
+export const pedirNova = () => pedir<{ mensaje: MensajeSoporte | null }>("/api/soporte/nova", { method: "POST" });

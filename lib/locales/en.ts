@@ -1852,6 +1852,9 @@ export const EN: Record<string, string> = {
   "No pude activar los avisos. Revisa tu internet e inténtalo otra vez.": "I couldn't turn on notifications. Check your internet and try again.",
   "Este aparato no pudo activar los avisos. Inténtalo de nuevo.": "This device couldn't turn on notifications. Try again.",
   "Necesitas una cuenta de Studio para activar los avisos.": "You need a Studio account to turn on notifications.",
+  "Cuéntanos tus ideas para mejorar Studio o qué no te funcionó. Puedes mandar una captura. NOVA te contesta al momento y el equipo de InnovationTECH lo revisa.": "Tell us your ideas to improve Studio or what didn't work. You can send a screenshot. NOVA answers right away and the InnovationTECH team reviews it.",
+  "Lo que escribas y las imágenes que mandes aquí las lee el equipo de InnovationTECH para ayudarte, y NOVA lee el texto para contestarte. Tus otros chats con NOVA no se envían.": "What you write and the images you send here are read by the InnovationTECH team to help you, and NOVA reads the text to answer you. Your other chats with NOVA are not sent.",
+  "NOVA está escribiendo…": "NOVA is typing…",
 };
 
 // Textos con números u otras partes que cambian
