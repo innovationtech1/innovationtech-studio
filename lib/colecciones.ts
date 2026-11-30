@@ -38,5 +38,8 @@ export function colecciones() {
     gastoVideo: `${p}gasto_video`,
     candados: `${p}candados`,
     tomasDia: `${p}tomas_dia`,
+    soporteMensajes: `${p}soporte_mensajes`,
+    soporteImagenes: `${p}soporte_imagenes`,
+    soporteHilos: `${p}soporte_hilos`,
   };
 }

@@ -1,5 +1,6 @@
 // Versión falsa del AccountStore, guardada en memoria. Solo para pruebas.
 import type { Cifrado } from "./cifrado";
+import type { HiloSoporte, MensajeSoporte } from "./soporte";
 import type {
   AccountStore,
   ConfigParcial,
@@ -49,6 +50,9 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
   const claves = new Map<string, Cifrado>();
   const borrados: CuentaBorrada[] = [];
   const huellas = new Set<string>();
+  const mensajes: MensajeSoporte[] = [];
+  const imagenes = new Map<string, { negocioId: string; imagen: string }>();
+  const hilos = new Map<string, HiloSoporte>();
   let contador = 0;
 
   const fila = (negocioId: string, mes: string) => {
@@ -221,6 +225,33 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
       for (const [e, i] of [...invitaciones]) if (i.negocioId === negocioId) invitaciones.delete(e);
       claves.delete(negocioId);
       negocios.delete(negocioId);
+      for (const m of [...mensajes]) {
+        if (m.negocioId !== negocioId) continue;
+        mensajes.splice(mensajes.indexOf(m), 1);
+        imagenes.delete(m.id);
+      }
+      hilos.delete(negocioId);
+    },
+    async soporteAgregar(m, imagen) {
+      mensajes.push(copia(m));
+      if (imagen) imagenes.set(m.id, { negocioId: m.negocioId, imagen });
+    },
+    async soporteMensajes(negocioId) {
+      return mensajes.filter((m) => m.negocioId === negocioId).map(copia).sort((a, b) => a.fecha - b.fecha);
+    },
+    async soporteImagen(id) {
+      const x = imagenes.get(id);
+      return x ? { ...x } : null;
+    },
+    async soporteHilo(negocioId) {
+      const h = hilos.get(negocioId);
+      return h ? copia(h) : null;
+    },
+    async soporteGuardarHilo(h) {
+      hilos.set(h.negocioId, copia(h));
+    },
+    async soporteHilos() {
+      return [...hilos.values()].map(copia).sort((a, b) => b.actualizado - a.actualizado);
     },
     async borrarUsuario(uid, negocioId) {
       if (usuarios.get(uid)?.negocioId === negocioId) usuarios.delete(uid);

@@ -1339,3 +1339,40 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .guiado-voz { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fog); cursor: pointer; }
 .guiado-voz:hover { border-color: var(--signal); color: var(--paper); }
 .guiado-voz.activa { background: var(--signal); border-color: var(--signal); color: #fff; }
+
+/* Sugerencias y ayuda: la conversación del negocio con soporte (app/soporte.tsx) y su vista en /admin */
+.sop-panel .card { display: flex; flex-direction: column; gap: 10px; }
+.sop-titulo { display: inline-flex; align-items: center; gap: 6px; }
+.sop-lista { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; min-height: 90px; overflow-y: auto; padding: 4px 2px; }
+.sop-msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; background: var(--console); border: 1px solid var(--line-soft); align-self: flex-start; overflow-wrap: anywhere; }
+.sop-msg.cliente { align-self: flex-end; background: color-mix(in srgb, var(--signal) 16%, var(--console)); border-color: color-mix(in srgb, var(--signal) 40%, transparent); }
+.sop-msg p { margin: 4px 0 0; white-space: pre-wrap; font-size: 14.5px; line-height: 1.45; }
+.sop-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--fog); }
+.sop-contexto { display: block; margin-top: 6px; font-size: 11.5px; color: var(--fog); }
+.sop-imagen { display: block; margin-top: 6px; padding: 0; border: 0; background: var(--ink); border-radius: 10px; overflow: hidden; cursor: zoom-in; line-height: 0; }
+.sop-imagen img { display: block; max-width: 100%; max-height: 220px; }
+.sop-imagen.cargando { width: 160px; height: 110px; cursor: default; background: linear-gradient(100deg, var(--console) 30%, var(--deck) 50%, var(--console) 70%); background-size: 220% 100%; animation: editar-ia-brillo 1.4s linear infinite; }
+.sop-tipos button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; }
+.sop-panel textarea { margin: 0; min-height: 76px; resize: vertical; }
+.sop-adjunta { display: flex; align-items: center; gap: 10px; }
+.sop-adjunta img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.sop-acciones { align-items: center; }
+.sop-acciones .btn:last-child { margin-left: auto; }
+.sop-punto { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--signal); color: #fff; font: 700 11px/1 var(--body); }
+.sop-entrada { position: relative; }
+.sop-aviso { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--signal); background: color-mix(in srgb, var(--signal) 14%, var(--deck)); color: var(--paper); font: 600 14px var(--body); text-align: left; cursor: pointer; }
+@media (max-width: 760px) {
+  .rail-link.sop-entrada { display: inline-flex; } /* en el teléfono se ve solo el ícono (y el aviso de respuesta) */
+  .sop-lista { max-height: 34vh; }
+  .sop-acciones .btn:last-child { margin-left: 0; flex: 1 1 100%; }
+}
+.adm-hilos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adm-hilos li { border: 1px solid var(--line-soft); border-radius: 12px; background: var(--console); }
+.adm-hilos li.abierto { border-color: var(--signal); }
+.adm-hilo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; width: 100%; padding: 10px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adm-hilo em { font-style: normal; color: var(--fog); font-size: 13px; overflow-wrap: anywhere; }
+.adm-hilo-ultimo { color: var(--fog); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-hilo-fin { display: inline-flex; align-items: center; gap: 8px; color: var(--fog); white-space: nowrap; }
+.adm-conversacion { display: grid; gap: 8px; padding: 0 12px 12px; }
+.adm-conversacion textarea { margin: 0; }
+@media (max-width: 700px) { .adm-hilo { grid-template-columns: 1fr; gap: 4px; } }
