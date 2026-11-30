@@ -21,3 +21,18 @@ export function diasDePrueba(minutos: number): DiasPrueba | null {
 // ni a comprar, solo se le dice qué pasó (lib/app-play.ts).
 export const TITULO_SIN_PLAN_PLAY = "Tu prueba terminó";
 export const TEXTO_SIN_PLAN_PLAY = "Esta cuenta no tiene un plan activo. Desde esta app no se contratan ni se cambian planes.";
+
+// Lo que falta de la prueba, dicho como lo diría una persona: días mientras falten días, horas el último día
+// y minutos:segundos la última hora (ahí sí conviene ver correr el reloj).
+export function restoDePrueba(ms: number, english: boolean): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  let cuanto: string;
+  let uno = false;
+  if (s > 86400) cuanto = `${Math.ceil(s / 86400)} ${english ? "days" : "días"}`;
+  else if (s >= 3600) {
+    const h = Math.floor(s / 3600);
+    cuanto = `${h} h ${Math.floor((s % 3600) / 60)} min`;
+    uno = h === 1;
+  } else cuanto = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  return english ? `${cuanto} left` : `${uno ? "te queda" : "te quedan"} ${cuanto}`;
+}

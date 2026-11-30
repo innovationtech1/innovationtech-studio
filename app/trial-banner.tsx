@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Clock, CirclePause, Gauge, X } from "lucide-react";
+import { getLang } from "@/lib/i18n";
+import { restoDePrueba } from "@/lib/prueba-gratis";
 
 // Mientras se muestra un aviso fijo arriba, el resto de la app baja un poco para no quedar tapada.
 // Con `medir`, el aviso puede crecer (su texto ocupa 2 o más renglones en un celular angosto):
@@ -24,11 +26,6 @@ function useEspacioArriba(medir?: RefObject<HTMLElement | null>) {
     };
   }, [medir]);
 }
-
-const mmss = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
 
 // Cuenta regresiva de la prueba Pro. Al llegar a 0 avisa (onFin) para volver a leer la cuenta.
 export default function TrialBanner({
@@ -63,7 +60,7 @@ export default function TrialBanner({
   return (
     <div className="acct-aviso" role="status">
       <span>
-        <Clock size={16} aria-hidden /> <strong>Prueba Pro:</strong> te quedan <span data-no-translate>{mmss(resta)}</span>
+        <Clock size={16} aria-hidden /> <strong>Prueba Pro:</strong> <span data-no-translate>{restoDePrueba(resta, getLang() === "en")}</span>
       </span>
       <button className="btn small" onClick={onElegir}>
         Elegir plan
