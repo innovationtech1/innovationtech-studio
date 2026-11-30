@@ -1,5 +1,6 @@
 "use client";
 
+import { type Ritmo, cortesAlRitmo, detectarRitmo, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,7 +21,7 @@ const blobToDataUrl = (b: Blob) =>
     r.onerror = () => rej(r.error);
     r.readAsDataURL(b);
   });
-import { describeVersion, MUSIC_STYLES, MusicStyleId, renderMusic } from "@/lib/music";
+import { bpmDeMusica, describeVersion, MUSIC_STYLES, MusicStyleId, renderMusic } from "@/lib/music";
 import MusicPicker from "./music-picker";
 import LibraryPicker from "./library-picker";
 import { loadSong } from "@/lib/library";
@@ -39,7 +40,10 @@ import {
   clipDeVideo,
   dividir,
   duplicar,
+  duracionClip,
   duracionTotal,
+  MAX_FOTO,
+  MIN_FOTO,
   efectosDe,
   formatoTiempo,
   mover,
@@ -96,7 +100,7 @@ import {
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 
-import { Clapperboard, Dices, Download, Eye, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
+import { Clapperboard, Dices, Download, Drum, Eye, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
 // al cambiar de sección, editar, cerrar o recargar la app. El modelo está en lib/linea-tiempo.ts.
 
@@ -419,6 +423,37 @@ export default function ReelStudio({
       setMusicOn(true);
     });
   const conCancionPropia = musicSource === "propia" && !!urlCancion;
+  // «Fotos al ritmo de la música»: acomoda la duración de cada foto para que el cambio caiga en el golpe
+  const [midiendoRitmo, setMidiendoRitmo] = useState(false);
+  const [avisoRitmo, setAvisoRitmo] = useState("");
+  async function fotosAlRitmo() {
+    setAvisoRitmo("");
+    setMidiendoRitmo(true);
+    try {
+      let ritmo: Ritmo | null;
+      if (musicSource === "generated") ritmo = ritmoDeBpm(bpmDeMusica(musicStyle, musicSeed));
+      else {
+        // Canción grabada: se mide su pulso aquí mismo, en el dispositivo
+        let buf: AudioBuffer;
+        if (musicSource === "library") buf = await loadSong(songId);
+        else {
+          if (!urlCancion) return setAvisoRitmo(tr("Primero sube tu canción."));
+          const ctx = new OfflineAudioContext(1, 44100, 44100);
+          buf = await ctx.decodeAudioData(await (await fetch(urlCancion)).arrayBuffer());
+        }
+        ritmo = detectarRitmo(buf.getChannelData(0), buf.sampleRate);
+      }
+      if (!ritmo) return setAvisoRitmo(tr("No encontré un ritmo claro en esta canción. Prueba con otra o con la música compuesta por la app."));
+      const r = cortesAlRitmo(clips.map(duracionClip), clips.map((c) => c.tipo === "foto" && presente(c)), ritmo, { min: MIN_FOTO, max: MAX_FOTO });
+      if (r.cambiadas === 0) return setAvisoRitmo(tr("Tus fotos ya cambian al ritmo de la música."));
+      editar((c) => c.map((x, i) => (x.tipo === "foto" && presente(x) ? { ...x, segundos: r.segundos[i] } : x)));
+      setAvisoRitmo(`${tr("Listo: tus fotos ahora cambian al ritmo")} (${Math.round(ritmo.bpm)} BPM). ${tr("Si no te gusta, toca «Deshacer».")}`);
+    } catch {
+      setAvisoRitmo(tr("No pude escuchar la música. Inténtalo de nuevo."));
+    } finally {
+      setMidiendoRitmo(false);
+    }
+  }
   const [songId, setSongId] = usePersistentState("reel:cancion", "advertime");
   const listenNode = useRef<AudioBufferSourceNode | null>(null);
   const listenCtx = useRef<AudioContext | null>(null);
@@ -2209,6 +2244,18 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
             </button>
           </div>
           {musicSource === "generated" && <p className="muted" style={{ margin: "6px 0 0" }}>{describeVersion(musicStyle, musicSeed)}</p>}
+          {clips.filter((c) => c.tipo === "foto" && presente(c)).length >= 2 && (
+            <div className="actions">
+              <button className="btn ghost small" disabled={!!busy || midiendoRitmo} onClick={() => void fotosAlRitmo()}>
+                <Drum size={15} aria-hidden /> {midiendoRitmo ? "Escuchando la música…" : "Fotos al ritmo de la música"}
+              </button>
+              {avisoRitmo && (
+                <span className="muted" role="status" aria-live="polite">
+                  {avisoRitmo}
+                </span>
+              )}
+            </div>
+          )}
           <div className="slider">
             <div className="slider-head">
               <span>Volumen de la música{voice ? " (baja sola mientras habla la voz)" : ""}</span>
