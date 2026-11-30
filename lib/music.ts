@@ -497,6 +497,9 @@ const INST_NAME: Record<Inst | Lead, string> = {
   whistle: "silbido", trumpet: "trompeta", xylo: "xilófono", glock: "glockenspiel", eguitar: "guitarra eléctrica", strings: "cuerdas",
 };
 
+// El tempo de una versión (para acomodar los cambios de foto al golpe: lib/ritmo.ts).
+export const bpmDeMusica = (style: MusicStyleId, seed: number): number => choose(style, seed).bpm;
+
 // Descripción corta de la versión para mostrarla («Versión 3 · 104 BPM · piano y flauta»).
 export function describeVersion(style: MusicStyleId, seed: number): string {
   const c = choose(style, seed);

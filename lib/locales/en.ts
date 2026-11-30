@@ -1772,6 +1772,14 @@ export const EN: Record<string, string> = {
   "Una por una": "One by one",
   "Clásico": "Classic",
   "hoy": "today",
+  "Fotos al ritmo de la música": "Photos in time with the music",
+  "Escuchando la música…": "Listening to the music…",
+  "Primero sube tu canción.": "Upload your song first.",
+  "No encontré un ritmo claro en esta canción. Prueba con otra o con la música compuesta por la app.": "I couldn't find a clear beat in this song. Try another one or the music composed by the app.",
+  "Tus fotos ya cambian al ritmo de la música.": "Your photos already change in time with the music.",
+  "Listo: tus fotos ahora cambian al ritmo": "Done: your photos now change on the beat",
+  "Si no te gusta, toca «Deshacer».": "If you don't like it, tap “Undo”.",
+  "No pude escuchar la música. Inténtalo de nuevo.": "I couldn't listen to the music. Try again.",
 };
 
 // Textos con números u otras partes que cambian
@@ -1920,4 +1928,5 @@ export const EN_PATTERNS: [RegExp, string][] = [
   [/^No pude leer (\d+) fotos\. Las demás ya están\.$/, "I couldn't read $1 photos. The rest are in."],
   [/^Esa imagen pesa más de (\d+) MB\.$/, "That image is larger than $1 MB."],
   [/^(.+) Puedes volver a intentarlo\.$/, "$1 You can try again."],
+  [/^Listo: tus fotos ahora cambian al ritmo \((\d+) BPM\)\. Si no te gusta, toca «Deshacer»\.$/, "Done: your photos now change on the beat ($1 BPM). If you don't like it, tap “Undo”."],
 ];
