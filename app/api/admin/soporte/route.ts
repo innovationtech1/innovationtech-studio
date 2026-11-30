@@ -1,6 +1,7 @@
 import { firestoreStore } from "@/lib/account-store";
 import { cuerpoJson, errorJson, json, sesionDe, sinSesion } from "@/lib/cuenta-ruta";
 import { hiloAdmin, listarHilos, responder } from "@/lib/soporte-api";
+import { avisar } from "@/lib/avisos-envio";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,6 +24,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const s = await sesionDe(req);
   if (!s) return sinSesion();
-  const r = await responder(firestoreStore(), s, await cuerpoJson(req));
+  const store = firestoreStore();
+  const r = await responder(store, s, await cuerpoJson(req));
+  // Aviso al teléfono del negocio: «InnovationTECH te respondió»
+  if (r.ok) await avisar(store, r.mensaje, "");
   return r.ok ? json({ mensaje: r.mensaje }) : errorJson(r);
 }

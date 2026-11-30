@@ -258,6 +258,19 @@ export default function Home() {
       clearInterval(id);
     };
   }, [conSoporte]);
+  // Al tocar un aviso del teléfono se abre el chat: por la dirección (?soporte=1) o, si Studio ya estaba abierto, por un mensaje.
+  useEffect(() => {
+    if (!conSoporte) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("soporte") === "1") {
+      setSoporteAbierto(true);
+      url.searchParams.delete("soporte");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    const alMensaje = (e: MessageEvent) => e.data?.tipo === "abrir-soporte" && setSoporteAbierto(true);
+    navigator.serviceWorker?.addEventListener("message", alMensaje);
+    return () => navigator.serviceWorker?.removeEventListener("message", alMensaje);
+  }, [conSoporte]);
   const demoActive = !!demo?.demo && usesCf && !hasOwnCf;
   // Con cuentas encendidas no hay modo demo ni avisos de «conecta Cloudflare»: el plan de cada negocio los reemplaza
   const missingKeys =

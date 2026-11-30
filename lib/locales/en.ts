@@ -1843,6 +1843,15 @@ export const EN: Record<string, string> = {
   "Escribe tu mensaje…": "Write your message…",
   "InnovationTECH te respondió en «Sugerencias y ayuda».": "InnovationTECH replied in “Suggestions and help”.",
   "Esa imagen no se puede enviar. Prueba con otra.": "That image can't be sent. Try another one.",
+  "Avisarme en este aparato cuando me respondan": "Notify me on this device when you reply",
+  "Avisarme en este aparato cuando alguien escriba": "Notify me on this device when someone writes",
+  "Avisos activados en este aparato.": "Notifications are on for this device.",
+  "Apagar": "Turn off",
+  "Los avisos están bloqueados en este navegador. Para activarlos, toca el candado junto a la dirección y permite las notificaciones.": "Notifications are blocked in this browser. To turn them on, tap the lock next to the address and allow notifications.",
+  "En iPhone: agrega Studio a tu pantalla de inicio y ábrelo desde ahí para poder recibir avisos.": "On iPhone: add Studio to your home screen and open it from there to receive notifications.",
+  "No pude activar los avisos. Revisa tu internet e inténtalo otra vez.": "I couldn't turn on notifications. Check your internet and try again.",
+  "Este aparato no pudo activar los avisos. Inténtalo de nuevo.": "This device couldn't turn on notifications. Try again.",
+  "Necesitas una cuenta de Studio para activar los avisos.": "You need a Studio account to turn on notifications.",
 };
 
 // Textos con números u otras partes que cambian
