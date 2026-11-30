@@ -1,0 +1,28 @@
+import { firestoreStore } from "@/lib/account-store";
+import { cuerpoJson, errorJson, json, sesionDe, sinSesion } from "@/lib/cuenta-ruta";
+import { hiloAdmin, listarHilos, responder } from "@/lib/soporte-api";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+// Panel del administrador: todas las conversaciones de «Sugerencias y ayuda».
+// Sin parámetros → la lista. ?negocio=ID → los mensajes de ese negocio (y quedan como leídos).
+export async function GET(req: Request) {
+  const s = await sesionDe(req);
+  if (!s) return sinSesion();
+  const negocio = new URL(req.url).searchParams.get("negocio");
+  if (negocio) {
+    const r = await hiloAdmin(firestoreStore(), s, negocio);
+    return r.ok ? json({ mensajes: r.mensajes }) : errorJson(r);
+  }
+  const r = await listarHilos(firestoreStore(), s);
+  return r.ok ? json({ hilos: r.hilos }) : errorJson(r);
+}
+
+// Responderle a un negocio.
+export async function POST(req: Request) {
+  const s = await sesionDe(req);
+  if (!s) return sinSesion();
+  const r = await responder(firestoreStore(), s, await cuerpoJson(req));
+  return r.ok ? json({ mensaje: r.mensaje }) : errorJson(r);
+}

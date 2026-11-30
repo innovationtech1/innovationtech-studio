@@ -2,6 +2,7 @@ import "server-only";
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { colecciones } from "./colecciones";
 import type { Cifrado } from "./cifrado";
+import type { HiloSoporte, MensajeSoporte } from "./soporte";
 import { db } from "./firebase-server";
 import {
   CAMPOS_BORRABLES,
@@ -109,6 +110,15 @@ export interface AccountStore {
   // Huella del correo de quien ya usó su prueba gratis y borró su cuenta (no es el correo).
   guardarHuella(huella: string, fecha: number): Promise<void>;
   tieneHuella(huella: string): Promise<boolean>;
+
+  // ---------- Sugerencias y ayuda (lib/soporte-api.ts) ----------
+  // La imagen (data URL) se guarda aparte del mensaje: solo se lee cuando alguien la abre.
+  soporteAgregar(m: MensajeSoporte, imagen?: string): Promise<void>;
+  soporteMensajes(negocioId: string): Promise<MensajeSoporte[]>; // del más viejo al más nuevo
+  soporteImagen(id: string): Promise<{ negocioId: string; imagen: string } | null>;
+  soporteHilo(negocioId: string): Promise<HiloSoporte | null>;
+  soporteGuardarHilo(h: HiloSoporte): Promise<void>;
+  soporteHilos(): Promise<HiloSoporte[]>; // el más reciente primero
 }
 
 export type CuentaBorrada = {
@@ -458,6 +468,11 @@ export function firestoreStore(): AccountStore {
       for (const d of [...usos.docs, ...invs.docs]) lote.delete(d.ref);
       lote.delete(db().collection(COL_CLAVES_IA).doc(negocioId));
       lote.delete(db().collection(COL_NEGOCIOS).doc(negocioId));
+      // Su conversación con soporte (mensajes, imágenes y resumen) se va con la cuenta
+      const msgs = await db().collection(C.soporteMensajes).where("negocioId", "==", negocioId).get();
+      const imgs = await db().collection(C.soporteImagenes).where("negocioId", "==", negocioId).get();
+      for (const d of [...msgs.docs, ...imgs.docs]) lote.delete(d.ref);
+      lote.delete(db().collection(C.soporteHilos).doc(negocioId));
       await lote.commit();
     },
 
@@ -467,6 +482,41 @@ export function firestoreStore(): AccountStore {
         const u = await t.get(ref);
         if (u.exists && u.data()?.negocioId === negocioId) t.delete(ref);
       });
+    },
+
+    async soporteAgregar(m, imagen) {
+      const { id, ...datos } = m;
+      const limpio = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== undefined));
+      const lote = db().batch();
+      lote.set(db().collection(C.soporteMensajes).doc(id), limpio);
+      if (imagen) lote.set(db().collection(C.soporteImagenes).doc(id), { negocioId: m.negocioId, imagen, fecha: m.fecha });
+      await lote.commit();
+    },
+
+    async soporteMensajes(negocioId) {
+      const q = await db().collection(C.soporteMensajes).where("negocioId", "==", negocioId).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<MensajeSoporte, "id">), id: d.id }) as MensajeSoporte).sort((a, b) => a.fecha - b.fecha);
+    },
+
+    async soporteImagen(id) {
+      const d = await db().collection(C.soporteImagenes).doc(id).get();
+      const x = d.data() as { negocioId?: string; imagen?: string } | undefined;
+      return x?.negocioId && x.imagen ? { negocioId: x.negocioId, imagen: x.imagen } : null;
+    },
+
+    async soporteHilo(negocioId) {
+      const d = await db().collection(C.soporteHilos).doc(negocioId).get();
+      return d.exists ? ({ ...(d.data() as Omit<HiloSoporte, "negocioId">), negocioId } as HiloSoporte) : null;
+    },
+
+    async soporteGuardarHilo(h) {
+      const { negocioId, ...datos } = h;
+      await db().collection(C.soporteHilos).doc(negocioId).set(datos);
+    },
+
+    async soporteHilos() {
+      const q = await db().collection(C.soporteHilos).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<HiloSoporte, "negocioId">), negocioId: d.id }) as HiloSoporte).sort((a, b) => b.actualizado - a.actualizado);
     },
 
     async anotarBorrado(b) {

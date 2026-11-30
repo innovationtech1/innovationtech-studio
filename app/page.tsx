@@ -1,5 +1,8 @@
 "use client";
 
+import Soporte from "./soporte";
+import { traerSinLeer } from "@/lib/soporte-cliente";
+import { marcadaAppPlay } from "@/lib/app-play";
 import { type DestinoId, destinosDe } from "@/lib/usar-en";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -13,7 +16,7 @@ import { usePersistentState } from "@/lib/persist";
 import { useGallery } from "@/lib/use-gallery";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { Bug, Languages, MessagesSquare, X } from "lucide-react";
+import { Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -238,6 +241,23 @@ export default function Home() {
   // Con cuentas: la clave de Cloudflare guardada en la cuenta del negocio también cuenta como «conectada».
   const { cuenta: cuentaRail } = useCuenta();
   const cfEnCuenta = CUENTAS_ON && !!(cuentaRail && cuentaRail.usuario && cuentaRail.iaPropia?.legible);
+  // «Sugerencias y ayuda»: la conversación con soporte (solo con cuenta). Cada minuto y medio se revisa si contestaron.
+  const conSoporte = CUENTAS_ON && !!cuentaRail?.usuario;
+  const [soporteAbierto, setSoporteAbierto] = useState(false);
+  const [sinLeerSoporte, setSinLeerSoporte] = useState(0);
+  useEffect(() => {
+    if (!conSoporte) return;
+    let vigente = true;
+    const revisar = () =>
+      document.visibilityState === "visible" &&
+      void traerSinLeer().then((r) => vigente && r.ok && setSinLeerSoporte(Number(r.datos.sinLeer) || 0));
+    revisar();
+    const id = setInterval(revisar, 90_000);
+    return () => {
+      vigente = false;
+      clearInterval(id);
+    };
+  }, [conSoporte]);
   const demoActive = !!demo?.demo && usesCf && !hasOwnCf;
   // Con cuentas encendidas no hay modo demo ni avisos de «conecta Cloudflare»: el plan de cada negocio los reemplaza
   const missingKeys =
@@ -322,14 +342,31 @@ export default function Home() {
             <Languages size={16} aria-hidden />
             <span>{lang === "es" ? "English" : "Español"}</span>
           </button>
-          <a className="rail-link" href={reportUrl()} target="_blank" rel="noreferrer">
-            <Bug size={16} aria-hidden />
-            <span>Reportar un problema</span>
-          </a>
+          {conSoporte ? (
+            <button className="rail-link sop-entrada" onClick={() => setSoporteAbierto(true)} title="Sugerencias y ayuda">
+              <LifeBuoy size={16} aria-hidden />
+              <span>Sugerencias y ayuda</span>
+              {sinLeerSoporte > 0 && (
+                <b className="sop-punto" aria-label={tr("Tienes una respuesta nueva")}>
+                  {sinLeerSoporte}
+                </b>
+              )}
+            </button>
+          ) : (
+            <a className="rail-link" href={reportUrl()} target="_blank" rel="noreferrer">
+              <Bug size={16} aria-hidden />
+              <span>Reportar un problema</span>
+            </a>
+          )}
         </div>
       </aside>
 
       <main className="shell">
+      {conSoporte && sinLeerSoporte > 0 && !soporteAbierto && (
+        <button className="sop-aviso" onClick={() => setSoporteAbierto(true)}>
+          <LifeBuoy size={16} aria-hidden /> InnovationTECH te respondió en «Sugerencias y ayuda». <u>Ver</u>
+        </button>
+      )}
 
       {!CUENTAS_ON && demoActive && tab !== "config" && (
         <div className="demo-banner">
@@ -397,6 +434,9 @@ export default function Home() {
       </div>
       {/* NOVA: un solo chat. Va en su sitio (Textos → Asistente) o flota sobre la sección abierta (lib/nova-flotante.ts) */}
       {nova.chat === "panel" && <div className="nova-velo" onClick={() => setNovaPanel(false)} aria-hidden />}
+      {conSoporte && soporteAbierto && (
+        <Soporte seccion={tab} app={marcadaAppPlay() ? "play" : "web"} gallery={gallery} onCerrar={() => setSoporteAbierto(false)} onLeido={() => setSinLeerSoporte(0)} />
+      )}
       <div className={nova.chat === "panel" ? "nova-panel" : undefined} hidden={nova.chat === "oculto"} role={nova.chat === "panel" ? "dialog" : undefined} aria-label={nova.chat === "panel" ? "NOVA" : undefined}>
         {nova.chat === "panel" && (
           <button className="btn ghost small nova-cerrar" onClick={() => setNovaPanel(false)}>
@@ -588,9 +628,21 @@ export default function Home() {
             <a href="https://github.com/innovationtech1/innovationtech-studio" target="_blank" rel="noreferrer">
               GitHub
             </a>
-            <a href={reportUrl()} target="_blank" rel="noreferrer">
-              Reportar un problema
-            </a>
+            {conSoporte ? (
+              <a
+                href="#soporte"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setSoporteAbierto(true);
+                }}
+              >
+                Sugerencias y ayuda
+              </a>
+            ) : (
+              <a href={reportUrl()} target="_blank" rel="noreferrer">
+                Reportar un problema
+              </a>
+            )}
             <a href="https://github.com/innovationtech1/innovationtech-studio/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">
               Cómo contribuir
             </a>

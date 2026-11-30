@@ -79,3 +79,8 @@ test("PRIVACIDAD explica «Guardar en Drive»: tu propio Drive, permiso limitado
 test("VERSION_LEGAL subió con el aviso de Google Drive", () => {
   assert.ok(VERSION_LEGAL >= "2026-11-15", VERSION_LEGAL);
 });
+
+test("PRIVACIDAD dice que los mensajes e imágenes de «Sugerencias y ayuda» se guardan, en es y en", () => {
+  assert.match(JSON.stringify(PRIVACIDAD.es), /Sugerencias y ayuda/);
+  assert.match(JSON.stringify(PRIVACIDAD.en), /Suggestions and help/);
+});

@@ -139,6 +139,11 @@ lib/
 - Revisa los términos de uso comercial de cada modelo antes de vender el contenido.
 - Revisa siempre los textos antes de publicarlos.
 
+
+## Sugerencias y ayuda (chat con tus clientes)
+
+Con las cuentas encendidas, cada usuario ve el botón **Sugerencias y ayuda**: un chat privado con InnovationTECH donde deja una idea, avisa que algo no funciona o manda un mensaje, con una captura o una imagen de su galería. Tú lees y respondes desde `/admin` → **Sugerencias y ayuda**; la respuesta le aparece en la app con un aviso. Cada mensaje guarda en qué sección estaba, si usa la web o la app de Google Play, el tamaño de pantalla y el idioma. Los chats con NOVA no se envían. Todo se borra cuando el usuario borra su cuenta. Límite: 40 mensajes por día por negocio.
+
 ## Contribuir
 
 ¡Las contribuciones son bienvenidas! Lee [CONTRIBUTING.md](CONTRIBUTING.md). Para reportar un problema usa el botón **Reportar un problema** de la app o abre un *issue* en GitHub.

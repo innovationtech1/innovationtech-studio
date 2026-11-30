@@ -28,6 +28,9 @@ test("colecciones: sin prefijo, los nombres de siempre", () => {
     gastoVideo: "studio_gasto_video",
     candados: "studio_candados",
     tomasDia: "studio_tomas_dia",
+    soporteMensajes: "studio_soporte_mensajes",
+    soporteImagenes: "studio_soporte_imagenes",
+    soporteHilos: "studio_soporte_hilos",
   });
 });
 

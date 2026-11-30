@@ -108,3 +108,73 @@ fue la prueba y qué cambiaste. Después de aprobarlo, publica la versión en **
 - Solo se sube un paquete nuevo si cambian el nombre, el ícono o el Package ID, o si Google exige una
   versión más nueva de Android.
 - Si se cambia el dominio del sitio, hay que generar otro paquete y actualizar `assetlinks.json`.
+
+## Cómo sacar una versión nueva del paquete (lo que ya se hizo y funciona)
+
+Datos de la app publicada: **Package ID** `com.innovationtech.studio`; en la prueba cerrada están la versión
+`2 (1.0.1)` y, enviada el 29 de noviembre de 2026, la `3 (1.0.2)` (sin permiso de ubicación).
+
+### 1. Generar el paquete en PWABuilder
+
+En https://www.pwabuilder.com → `https://innovationtech-studio.netlify.app` → **Package For Stores** →
+Android → **Generate Package**, pestaña **Google Play**:
+
+| Campo | Valor |
+| --- | --- |
+| Package ID | `com.innovationtech.studio` (idéntico siempre; si cambia, Google lo toma por otra app) |
+| App name / Short name | `InnovationTECH Studio` / `Studio` |
+| Host | `innovationtech-studio.netlify.app` |
+| Start URL | `/?app=play` |
+| Version | la siguiente (`1.0.3`, `1.0.4`…) |
+| Version code | **uno más que el último subido** (el próximo es `4`); Google rechaza uno igual o menor |
+| Location delegation, Google Play billing, ChromeOS only, Meta Quest compatible | **apagados** |
+| Display mode / Fallback behavior | `Standalone` / `Custom Tabs` |
+| Signing key | **Use mine** (ver abajo) |
+
+Con «Meta Quest compatible» o «ChromeOS only» encendidos, la app queda disponible en muy pocos dispositivos
+(pasó con la versión 1: 72 dispositivos en lugar de más de 12,000).
+
+### 2. La firma: siempre la misma llave
+
+El primer paquete que generó PWABuilder trajo dos archivos: **`signing.keystore`** (la llave) y
+**`signing-key-info.txt`** (el alias y las dos contraseñas). Todas las versiones se firman con esa llave:
+
+- En **Signing key** elegir **Use mine**, subir ese `signing.keystore` y copiar del `.txt` el alias, la
+  contraseña de la llave y la del almacén (con copiar y pegar).
+- Con **New** (o con otro archivo), al subir el `.aab` Google responde *«Your Android App Bundle is signed
+  with the wrong key»*. No se daña nada: se genera otra vez con **Use mine**. El número de versión no se
+  gasta por un intento rechazado.
+- Guarda una copia de los dos archivos fuera de la carpeta de Descargas. No se suben al repositorio ni se
+  comparten por chat. Si se pierden, en la Play Console (App integrity) se puede pedir a Google que acepte
+  una llave de subida nueva; tarda unos días.
+
+### 3. Subirlo a la prueba cerrada
+
+1. Extraer el `.zip`. El archivo que se sube es el `.aab` (Windows esconde la terminación: en la vista
+   «Detalles» es el de tipo **AAB**, no el APK).
+2. Play Console → **Test and release → Closed testing** → la pista → **Create new release** → **Upload**.
+   Debe aparecer el renglón con el número nuevo, sin avisos rojos.
+3. **Release notes** en los dos idiomas de la ficha, con sus etiquetas: `<es-419>…</es-419>` y
+   `<en-US>…</en-US>`.
+4. **Next** → **Save** → en **Publishing overview**, enviar a revisión. Google corre primero unas pruebas
+   automáticas de unos minutos.
+5. Está encendido **Managed publishing**: cuando Google aprueba, el cambio espera en **Changes ready to
+   publish** hasta tocar **Publish changes**.
+
+Los probadores siguen con la versión anterior mientras tanto, y los 14 días de la prueba no se reinician.
+
+### 4. La cuenta de prueba para los revisores
+
+En **Policy and programs → App content → Sign in details** está declarado que la app pide iniciar sesión
+(«Yes») y están el correo y la contraseña de una cuenta de Studio creada solo para eso.
+
+- Google **no puede usar pruebas gratis** para revisar: esa cuenta tiene que estar como **Pro · Activo** en
+  el panel de administrador (`/admin` → Activar plan). La activación a mano dura un mes: **hay que
+  renovarla antes de que venza** mientras haya una revisión en curso.
+- Si se cambia la contraseña de esa cuenta, hay que cambiarla también en la consola.
+
+### 5. Los fingerprints del sitio
+
+`ANDROID_SHA256` en Netlify lleva **dos** huellas separadas por coma (la de la llave de subida y la que usa
+Google al firmar). Se copian del bloque **Digital Asset Links JSON** de la consola (App integrity), no se
+calculan a mano. Si se cambian, hay que volver a desplegar el sitio en Netlify para que tomen efecto.

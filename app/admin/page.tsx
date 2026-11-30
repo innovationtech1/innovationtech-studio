@@ -1,5 +1,6 @@
 "use client";
 
+import SoporteAdmin from "./soporte-admin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CUENTAS_ON, useCuenta } from "../account-context";
 import type { FilaNegocio } from "@/lib/admin-api";
@@ -126,6 +127,11 @@ function Lista() {
         <a className="btn small ghost" href="/">← Volver a Studio</a>
       </div>
       {filas && <Resumen filas={filas} />}
+
+      <section className="adm-tarjeta">
+        <h2>Sugerencias y ayuda</h2>
+        <SoporteAdmin />
+      </section>
 
       <section className="adm-tarjeta">
         <h2>Cobros con Stripe</h2>
