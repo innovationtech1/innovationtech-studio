@@ -10,6 +10,7 @@ import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { tr } from "@/lib/i18n";
+import { deleteFile, getFile, putFile, toBlob } from "@/lib/media-store";
 import { usePersistentState } from "@/lib/persist";
 import type { ReelFormat } from "@/lib/reel";
 import { dataUrlReducida, fileToResizedDataUrl } from "@/lib/resize";
@@ -18,6 +19,10 @@ import { quedanDe } from "@/lib/secuencia-pantalla";
 import type { Item, Settings } from "@/lib/types";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
 import {
+  archivoDeFoto,
+  avanceDe,
+  limpiarAvance,
+  retomar,
   GUIADO_VACIO,
   MAX_LINEA_GUIADA,
   MAX_TEMA_GUIADO,
@@ -54,6 +59,14 @@ const AVISO_LENTO = 12_000; // a partir de aquí se ofrece volver a intentar o e
 
 let cuenta = 0;
 const idFoto = () => `g${Date.now().toString(36)}-${++cuenta}`;
+const LLAVE_AVANCE = "its-draft:guiado:avance";
+const aDataUrl = (b: Blob) =>
+  new Promise<string>((res, rej) => {
+    const l = new FileReader();
+    l.onload = () => res(String(l.result));
+    l.onerror = () => rej(l.error);
+    l.readAsDataURL(b);
+  });
 
 type Resto = Omit<EstadoGuiado, "tema" | "formato" | "giro">;
 const RESTO_VACIO: Resto = { paso: 1, fotos: [], lineas: {}, animar: [] };
@@ -88,6 +101,64 @@ export default function VideoGuiado({
 
   const estado: EstadoGuiado = { ...resto, ...limpiarTextoGuiado(texto) };
   const plantilla = plantillaDe(estado.giro);
+
+  // —— Retomar donde se quedó: el avance en localStorage y las fotos como archivos del dispositivo ——
+  const retomado = useRef(false); // hasta revisar lo guardado no se escribe nada (no pisar el avance con el estado vacío)
+  const guardadas = useRef(new Set<string>()); // fotos que ya tienen su archivo
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      let avance: ReturnType<typeof limpiarAvance> = null;
+      try {
+        avance = limpiarAvance(JSON.parse(localStorage.getItem(LLAVE_AVANCE) || "null"));
+      } catch {
+        /* sin almacenamiento o dato roto: se empieza de cero */
+      }
+      if (avance) {
+        const fotos: FotoGuiada[] = [];
+        for (const id of avance.fotos) {
+          const blob = await getFile(archivoDeFoto(id));
+          const src = blob ? await aDataUrl(blob).catch(() => "") : "";
+          if (src) fotos.push({ id, src });
+        }
+        if (!vigente) return;
+        for (const id of avance.fotos) guardadas.current.add(id); // las que falten se limpian al guardar
+        const r = retomar(avance, fotos);
+        if (r.fotos.length) {
+          setResto(r);
+          setAviso("Aquí está tu video como lo dejaste.");
+        }
+      }
+      retomado.current = true;
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!retomado.current) return;
+    const avance = avanceDe(estado);
+    try {
+      if (avance) localStorage.setItem(LLAVE_AVANCE, JSON.stringify(avance));
+      else localStorage.removeItem(LLAVE_AVANCE);
+    } catch {
+      /* sin almacenamiento: el avance vive solo mientras la app esté abierta */
+    }
+    const quedan = new Set(avance?.fotos ?? []);
+    for (const id of [...guardadas.current]) {
+      if (quedan.has(id)) continue;
+      guardadas.current.delete(id);
+      void deleteFile(archivoDeFoto(id));
+    }
+    for (const f of avance ? estado.fotos : []) {
+      if (guardadas.current.has(f.id)) continue;
+      guardadas.current.add(f.id);
+      void toBlob(f.src)
+        .then((b) => (b ? putFile(archivoDeFoto(f.id), b) : Promise.reject(new Error("sin foto"))))
+        .catch(() => guardadas.current.delete(f.id)); // no se pudo: se intenta en el siguiente cambio
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resto]);
   const ultimo = useRef(estado); // lo más reciente, para cuando NOVA termina de ver
   ultimo.current = estado;
   const cambiar = (fn: (e: EstadoGuiado) => EstadoGuiado) => {
@@ -342,7 +413,7 @@ export default function VideoGuiado({
           </div>
         </div>
       )}
-      {estado.paso === 3 && <p className="muted guiado-privado">NOVA ve tus fotos para escribir el guion. No se guardan.</p>}
+      {estado.paso === 3 && <p className="muted guiado-privado">NOVA ve tus fotos para escribir el guion. Solo se guardan en tu dispositivo.</p>}
       {estado.paso === 3 && (
         <ol className="guiado-lineas">
           {estado.fotos.map((f, i) => (

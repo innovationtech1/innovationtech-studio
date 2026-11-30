@@ -146,3 +146,48 @@ export function limpiarTextoGuiado(x: unknown): { tema: string; formato: ReelFor
     giro: limpiarGiro(s.giro),
   };
 }
+
+// ---------- Retomar el video donde se quedó ----------
+// Lo escrito (tema, formato, giro) ya se guarda aparte. Aquí va el resto: en qué paso iba, el orden de las fotos,
+// sus líneas y cuáles se animan. Las fotos mismas se guardan como archivos en el dispositivo (archivoDeFoto).
+
+export type AvanceGuiado = { paso: PasoGuiado; fotos: string[]; lineas: Record<string, string>; animar: string[] };
+export const archivoDeFoto = (id: string) => `guiado-${id}`;
+
+// Lo que hay que guardar. null = nada que retomar (sin fotos, o el video ya se entregó al editor).
+export function avanceDe(e: EstadoGuiado): AvanceGuiado | null {
+  if (!e.fotos.length || e.paso === 4) return null;
+  const ids = e.fotos.map((f) => f.id);
+  return {
+    paso: e.paso,
+    fotos: ids,
+    lineas: Object.fromEntries(ids.filter((id) => e.lineas[id]?.trim()).map((id) => [id, e.lineas[id]])),
+    animar: e.animar.filter((id) => ids.includes(id)),
+  };
+}
+
+export function limpiarAvance(x: unknown): AvanceGuiado | null {
+  const s = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  if (!Array.isArray(s.fotos)) return null;
+  const fotos = [...new Set(s.fotos.filter((f): f is string => typeof f === "string" && !!f))].slice(0, MAX_FOTOS);
+  if (!fotos.length) return null;
+  const crudas = (s.lineas && typeof s.lineas === "object" ? s.lineas : {}) as Record<string, unknown>;
+  return {
+    paso: s.paso === 2 || s.paso === 3 ? s.paso : 1,
+    fotos,
+    lineas: Object.fromEntries(fotos.filter((id) => typeof crudas[id] === "string" && crudas[id]).map((id) => [id, (crudas[id] as string).slice(0, MAX_LINEA_GUIADA)])),
+    animar: (Array.isArray(s.animar) ? s.animar : []).filter((id): id is string => typeof id === "string" && fotos.includes(id)),
+  };
+}
+
+// Arma el recorrido con las fotos que sí siguen en el dispositivo (en su orden).
+export function retomar(a: AvanceGuiado, disponibles: FotoGuiada[]): Pick<EstadoGuiado, "paso" | "fotos" | "lineas" | "animar"> {
+  const fotos = a.fotos.map((id) => disponibles.find((f) => f.id === id)).filter((f): f is FotoGuiada => !!f);
+  const ids = fotos.map((f) => f.id);
+  return {
+    paso: fotos.length >= 2 ? a.paso : 1,
+    fotos,
+    lineas: Object.fromEntries(ids.filter((id) => a.lineas[id]).map((id) => [id, a.lineas[id]])),
+    animar: a.animar.filter((id) => ids.includes(id)),
+  };
+}
