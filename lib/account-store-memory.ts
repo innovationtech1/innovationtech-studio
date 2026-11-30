@@ -262,6 +262,14 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
     async soporteHilos() {
       return [...hilos.values()].map(copia).sort((a, b) => b.actualizado - a.actualizado);
     },
+    async soporteBorrarHilo(negocioId) {
+      for (const m of [...mensajes]) {
+        if (m.negocioId !== negocioId) continue;
+        mensajes.splice(mensajes.indexOf(m), 1);
+        imagenes.delete(m.id);
+      }
+      hilos.delete(negocioId);
+    },
     async soporteIdeasEscritas() {
       return mensajes.filter((m) => m.tipo === "idea" && m.de === "cliente").map(copia).sort((a, b) => a.fecha - b.fecha);
     },

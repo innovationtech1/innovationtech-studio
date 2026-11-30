@@ -121,6 +121,7 @@ export interface AccountStore {
   soporteHilo(negocioId: string): Promise<HiloSoporte | null>;
   soporteGuardarHilo(h: HiloSoporte): Promise<void>;
   soporteHilos(): Promise<HiloSoporte[]>; // el más reciente primero
+  soporteBorrarHilo(negocioId: string): Promise<void>; // mensajes, imágenes y resumen de ese negocio
   soporteIdeasEscritas(): Promise<MensajeSoporte[]>; // todos los mensajes de tipo «idea» de los clientes
 
   // ---------- Ideas más pedidas (lib/ideas-api.ts) ----------
@@ -550,7 +551,19 @@ export function firestoreStore(): AccountStore {
       return q.docs.map((d) => ({ ...(d.data() as Omit<HiloSoporte, "negocioId">), negocioId: d.id }) as HiloSoporte).sort((a, b) => b.actualizado - a.actualizado);
     },
 
-    async soporteIdeasEscritas() {
+async soporteBorrarHilo(negocioId) {
+      const msgs = await db().collection(C.soporteMensajes).where("negocioId", "==", negocioId).get();
+      const imgs = await db().collection(C.soporteImagenes).where("negocioId", "==", negocioId).get();
+      const refs = [...msgs.docs, ...imgs.docs].map((d) => d.ref);
+      refs.push(db().collection(C.soporteHilos).doc(negocioId));
+      for (let i = 0; i < refs.length; i += 400) {
+        const lote = db().batch();
+        for (const r of refs.slice(i, i + 400)) lote.delete(r);
+        await lote.commit();
+      }
+    },
+
+        async soporteIdeasEscritas() {
       const q = await db().collection(C.soporteMensajes).where("tipo", "==", "idea").get();
       return q.docs.map((d) => ({ ...(d.data() as Omit<MensajeSoporte, "id">), id: d.id }) as MensajeSoporte).filter((m) => m.de === "cliente").sort((x, y) => x.fecha - y.fecha);
     },

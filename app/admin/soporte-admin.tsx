@@ -26,6 +26,7 @@ export default function SoporteAdmin() {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [porBorrar, setPorBorrar] = useState(false); // se pidió eliminar: falta confirmar
   const fin = useRef<HTMLDivElement>(null);
   const abiertoRef = useRef(abierto);
   abiertoRef.current = abierto;
@@ -60,6 +61,7 @@ export default function SoporteAdmin() {
     setMensajes([]);
     setTexto("");
     setError("");
+    setPorBorrar(false);
     if (nuevo) {
       abiertoRef.current = nuevo;
       void cargarMensajes(nuevo).then(cargarHilos); // al abrirla queda como leída
@@ -75,6 +77,19 @@ export default function SoporteAdmin() {
     if (!r.ok) return setError(String(r.datos.error ?? "No se pudo enviar."));
     setMensajes((m) => [...m, r.datos.mensaje as MensajeSoporte]);
     setTexto("");
+    void cargarHilos();
+  }
+
+  async function eliminar() {
+    if (!abierto || enviando) return;
+    setEnviando(true);
+    setError("");
+    const r = await pedir(`/api/admin/soporte?negocio=${encodeURIComponent(abierto)}`, { method: "DELETE" });
+    setEnviando(false);
+    setPorBorrar(false);
+    if (!r.ok) return setError(String(r.datos.error ?? "No se pudo eliminar."));
+    setAbierto("");
+    setMensajes([]);
     void cargarHilos();
   }
 
@@ -129,7 +144,27 @@ export default function SoporteAdmin() {
                   <button className="btn" disabled={enviando || !texto.trim()} onClick={() => void responder()}>
                     {enviando ? "Enviando…" : "Responder"}
                   </button>
+                  {!porBorrar && (
+                    <button className="btn ghost adm-borrar" disabled={enviando} onClick={() => setPorBorrar(true)}>
+                      Eliminar conversación
+                    </button>
+                  )}
                 </div>
+                {porBorrar && (
+                  <div className="adm-confirmar" role="alertdialog" aria-label="Confirmar eliminación">
+                    <p>
+                      ¿Eliminar toda la conversación con <strong>{h.negocio || "este negocio"}</strong>? Se borran sus mensajes e imágenes, también para el cliente, y <strong>no se puede deshacer</strong>. Las ideas que NOVA ya anotó se conservan.
+                    </p>
+                    <div className="adm-acciones">
+                      <button className="btn" disabled={enviando} onClick={() => void eliminar()}>
+                        Sí, eliminar
+                      </button>
+                      <button className="btn ghost" disabled={enviando} onClick={() => setPorBorrar(false)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </li>

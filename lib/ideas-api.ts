@@ -12,7 +12,7 @@ const SIN_PERMISO: Falla = { ok: false, status: 403, error: "No tienes permiso p
 export type IaTexto = (p: { system: string; user: string }) => Promise<string>;
 
 export type Cita = { negocio: string; texto: string; fecha: number };
-export type IdeaVista = { id: string; titulo: string; resumen: string; estado: EstadoIdea; negocios: number; mensajes: number; actualizada: number; citas: Cita[]; encargo: string };
+export type IdeaVista = { id: string; titulo: string; resumen: string; estado: EstadoIdea; negocios: number; mensajes: number; actualizada: number; citas: Cita[]; encargo: string; porNova: boolean };
 
 async function estado(store: AccountStore) {
   const [ideas, escritas, hilos] = await Promise.all([store.ideasListar(), store.soporteIdeasEscritas(), store.soporteHilos()]);
@@ -31,7 +31,7 @@ export async function listarIdeas(store: AccountStore, q: Quien): Promise<{ ok: 
       const m = porId.get(a.mensajeId);
       return m ? [{ negocio: nombre.get(a.negocioId) || "Negocio", texto: m.texto, fecha: m.fecha }] : [];
     });
-    return { id: i.id, titulo: i.titulo, resumen: i.resumen, estado: i.estado, negocios: negociosDe(i), mensajes: i.apoyos.length, actualizada: i.actualizada, citas, encargo: encargoDe(i, citas.map((c) => c.texto)) };
+    return { id: i.id, titulo: i.titulo, resumen: i.resumen, estado: i.estado, negocios: negociosDe(i), mensajes: i.apoyos.length, actualizada: i.actualizada, citas, encargo: encargoDe(i, citas.map((c) => c.texto)), porNova: !!i.porNova };
   });
   return { ok: true, ideas: vista, pendientes: pendientes.length };
 }
@@ -62,7 +62,8 @@ export async function marcarIdea(store: AccountStore, q: Quien, cuerpo: unknown,
   if (!v.ok) return { ok: false, status: 400, error: v.error };
   const i = (await store.ideasListar()).find((x) => x.id === v.id);
   if (!i) return { ok: false, status: 404, error: "Esa idea ya no existe." };
-  const idea = { ...i, estado: v.estado, actualizada: ahora };
+  const { porNova: _porNova, ...resto } = i;
+  const idea = { ...resto, estado: v.estado, actualizada: ahora };
   await store.ideasGuardar([idea]);
   return { ok: true, idea };
 }

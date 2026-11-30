@@ -75,3 +75,21 @@ test("encargoDe arma el texto para pedir la función, con lo que dijeron y sin c
   assert.match(t, /2 negocios/);
   assert.match(t, /«Quiero plantillas»/);
 });
+
+test("leerAgrupacion entiende cuando NOVA dice que un mensaje no es una idea", () => {
+  const r = leerAgrupacion('[{"m":1,"basura":true},{"m":2,"nueva":"Plantillas"}]', 2, 0);
+  assert.deepEqual(r.get(1), { basura: true });
+});
+
+test("lo que NOVA descarta no entra a la lista: queda aparte, descartado por NOVA, y se puede rescatar", () => {
+  const r = aplicarAgrupacion([], [{ id: "mx", negocioId: "n1", texto: "Hola estoy haciendo pruebas" }, P[0]], new Map<number, never>([[1, { basura: true } as never], [2, { titulo: "Plantillas", resumen: "" } as never]]), 5, (() => { let k = 0; return () => `z${++k}`; })());
+  const basura = r.find((i) => i.apoyos[0].mensajeId === "mx")!;
+  assert.equal(basura.estado, "descartada");
+  assert.equal(basura.porNova, true);
+  assert.equal(basura.titulo, "Hola estoy haciendo pruebas");
+  assert.equal(r.find((i) => i.titulo === "Plantillas")!.estado, "nueva");
+});
+
+test("promptAgrupar le pide a NOVA separar saludos, pruebas y quejas sin propuesta", () => {
+  assert.match(promptAgrupar([], P).system, /"basura": true/);
+});
