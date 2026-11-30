@@ -3,6 +3,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { colecciones } from "./colecciones";
 import type { Cifrado } from "./cifrado";
 import type { HiloSoporte, MensajeSoporte } from "./soporte";
+import { quitarNegocio, type Idea } from "./ideas";
 import { db } from "./firebase-server";
 import {
   CAMPOS_BORRABLES,
@@ -119,6 +120,12 @@ export interface AccountStore {
   soporteHilo(negocioId: string): Promise<HiloSoporte | null>;
   soporteGuardarHilo(h: HiloSoporte): Promise<void>;
   soporteHilos(): Promise<HiloSoporte[]>; // el más reciente primero
+  soporteIdeasEscritas(): Promise<MensajeSoporte[]>; // todos los mensajes de tipo «idea» de los clientes
+
+  // ---------- Ideas más pedidas (lib/ideas-api.ts) ----------
+  ideasListar(): Promise<Idea[]>;
+  ideasGuardar(ideas: Idea[]): Promise<void>; // crea o reemplaza cada una
+  ideasBorrar(ids: string[]): Promise<void>;
 }
 
 export type CuentaBorrada = {
@@ -473,6 +480,16 @@ export function firestoreStore(): AccountStore {
       const imgs = await db().collection(C.soporteImagenes).where("negocioId", "==", negocioId).get();
       for (const d of [...msgs.docs, ...imgs.docs]) lote.delete(d.ref);
       lote.delete(db().collection(C.soporteHilos).doc(negocioId));
+      // Y sus apoyos en «Ideas más pedidas»; una idea que solo pidió este negocio desaparece
+      const ideas = (await db().collection(C.ideas).get()).docs.map((d) => ({ ...(d.data() as Omit<Idea, "id">), id: d.id }) as Idea);
+      const tocadas = ideas.filter((i) => i.apoyos?.some((x) => x.negocioId === negocioId));
+      const quedan = new Map(quitarNegocio(tocadas, negocioId).map((i) => [i.id, i]));
+      for (const i of tocadas) {
+        const ref = db().collection(C.ideas).doc(i.id);
+        const q = quedan.get(i.id);
+        if (q) lote.update(ref, { apoyos: q.apoyos });
+        else lote.delete(ref);
+      }
       await lote.commit();
     },
 
@@ -517,6 +534,32 @@ export function firestoreStore(): AccountStore {
     async soporteHilos() {
       const q = await db().collection(C.soporteHilos).get();
       return q.docs.map((d) => ({ ...(d.data() as Omit<HiloSoporte, "negocioId">), negocioId: d.id }) as HiloSoporte).sort((a, b) => b.actualizado - a.actualizado);
+    },
+
+    async soporteIdeasEscritas() {
+      const q = await db().collection(C.soporteMensajes).where("tipo", "==", "idea").get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<MensajeSoporte, "id">), id: d.id }) as MensajeSoporte).filter((m) => m.de === "cliente").sort((x, y) => x.fecha - y.fecha);
+    },
+
+    async ideasListar() {
+      const q = await db().collection(C.ideas).get();
+      return q.docs.map((d) => ({ ...(d.data() as Omit<Idea, "id">), id: d.id }) as Idea);
+    },
+
+    async ideasGuardar(ideas) {
+      for (let i = 0; i < ideas.length; i += 400) {
+        const lote = db().batch();
+        for (const { id, ...datos } of ideas.slice(i, i + 400)) lote.set(db().collection(C.ideas).doc(id), datos);
+        await lote.commit();
+      }
+    },
+
+    async ideasBorrar(ids) {
+      for (let i = 0; i < ids.length; i += 400) {
+        const lote = db().batch();
+        for (const id of ids.slice(i, i + 400)) lote.delete(db().collection(C.ideas).doc(id));
+        await lote.commit();
+      }
     },
 
     async anotarBorrado(b) {

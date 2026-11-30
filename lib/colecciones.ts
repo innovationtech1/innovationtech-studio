@@ -41,5 +41,6 @@ export function colecciones() {
     soporteMensajes: `${p}soporte_mensajes`,
     soporteImagenes: `${p}soporte_imagenes`,
     soporteHilos: `${p}soporte_hilos`,
+    ideas: `${p}ideas`,
   };
 }
