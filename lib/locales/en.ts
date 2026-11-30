@@ -1796,6 +1796,14 @@ export const EN: Record<string, string> = {
   "Tipo de negocio (opcional)": "Type of business (optional)",
   "Ejemplo:": "Example:",
   "Tu video llegará con música, subtítulos y transiciones pensados para este tipo de negocio. Después puedes cambiarlos.": "Your video will arrive with music, subtitles and transitions chosen for this type of business. You can change them afterwards.",
+  "Usar en": "Use in",
+  "Usar en…": "Use in…",
+  "Agregarle texto, tu logo o editarla con IA": "Add text, your logo or edit it with AI",
+  "Ponerla como un clip de tu video": "Put it as a clip in your video",
+  "Ponerlo como un clip de tu video": "Put it as a clip in your video",
+  "Que la IA cree una imagen nueva a partir de esta": "Have the AI create a new image from this one",
+  "Que NOVA escriba una publicación sobre esta foto": "Have NOVA write a post about this photo",
+  "No pude abrir esa foto de la galería.": "I couldn't open that photo from the gallery.",
 };
 
 // Textos con números u otras partes que cambian
