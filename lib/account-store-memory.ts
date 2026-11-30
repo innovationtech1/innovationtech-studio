@@ -1,6 +1,7 @@
 // Versión falsa del AccountStore, guardada en memoria. Solo para pruebas.
 import type { Cifrado } from "./cifrado";
 import type { HiloSoporte, MensajeSoporte } from "./soporte";
+import { quitarNegocio, type Idea } from "./ideas";
 import type {
   AccountStore,
   ConfigParcial,
@@ -53,6 +54,7 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
   const mensajes: MensajeSoporte[] = [];
   const imagenes = new Map<string, { negocioId: string; imagen: string }>();
   const hilos = new Map<string, HiloSoporte>();
+  const ideas = new Map<string, Idea>();
   let contador = 0;
 
   const fila = (negocioId: string, mes: string) => {
@@ -231,6 +233,9 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
         imagenes.delete(m.id);
       }
       hilos.delete(negocioId);
+      const quedan = quitarNegocio([...ideas.values()], negocioId);
+      ideas.clear();
+      for (const i of quedan) ideas.set(i.id, i);
     },
     async soporteAgregar(m, imagen) {
       mensajes.push(copia(m));
@@ -252,6 +257,18 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
     },
     async soporteHilos() {
       return [...hilos.values()].map(copia).sort((a, b) => b.actualizado - a.actualizado);
+    },
+    async soporteIdeasEscritas() {
+      return mensajes.filter((m) => m.tipo === "idea" && m.de === "cliente").map(copia).sort((a, b) => a.fecha - b.fecha);
+    },
+    async ideasListar() {
+      return [...ideas.values()].map(copia);
+    },
+    async ideasGuardar(lista) {
+      for (const i of lista) ideas.set(i.id, copia(i));
+    },
+    async ideasBorrar(ids) {
+      for (const id of ids) ideas.delete(id);
     },
     async borrarUsuario(uid, negocioId) {
       if (usuarios.get(uid)?.negocioId === negocioId) usuarios.delete(uid);

@@ -1,6 +1,7 @@
 "use client";
 
 import SoporteAdmin from "./soporte-admin";
+import IdeasAdmin from "./ideas-admin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CUENTAS_ON, useCuenta } from "../account-context";
 import type { FilaNegocio } from "@/lib/admin-api";
@@ -131,6 +132,11 @@ function Lista() {
       <section className="adm-tarjeta">
         <h2>Sugerencias y ayuda</h2>
         <SoporteAdmin />
+      </section>
+
+      <section className="adm-tarjeta">
+        <h2>Ideas más pedidas</h2>
+        <IdeasAdmin />
       </section>
 
       <section className="adm-tarjeta">

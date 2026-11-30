@@ -1376,3 +1376,21 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .adm-conversacion { display: grid; gap: 8px; padding: 0 12px 12px; }
 .adm-conversacion textarea { margin: 0; }
 @media (max-width: 700px) { .adm-hilo { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Panel de administrador: «Ideas más pedidas» */
+.adm-idea-lista { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.adm-idea { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: rgba(255, 255, 255, 0.02); }
+.adm-idea.construir { border-color: var(--brand, #e11d48); }
+.adm-idea.hecha, .adm-idea.descartada { opacity: 0.7; }
+.adm-idea-cab { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; margin-bottom: 8px; }
+.adm-idea-votos { min-width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-size: 18px; }
+.adm-idea-cab strong { font-size: 16px; overflow-wrap: anywhere; }
+.adm-idea-cab p { margin: 4px 0 0; color: var(--fog); font-size: 14px; }
+.adm-idea-cab em { font-style: normal; font-size: 13px; }
+.adm-idea-estado { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
+.adm-idea-estado.construir { background: rgba(225, 29, 72, 0.25); color: #ffd0d8; }
+.adm-idea-estado.hecha { color: var(--go); }
+.adm-idea .adm-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.adm-idea-citas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.adm-idea-citas li { padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.adm-idea-citas em { display: block; font-style: normal; color: var(--fog); font-size: 12px; margin-bottom: 2px; }
