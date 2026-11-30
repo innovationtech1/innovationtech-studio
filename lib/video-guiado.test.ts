@@ -4,6 +4,10 @@ import {
   GUIADO_VACIO,
   MAX_LINEA_GUIADA,
   aSecuencia,
+  archivoDeFoto,
+  avanceDe,
+  limpiarAvance,
+  retomar,
   agregarFotos,
   alternarAnimar,
   avanzar,
@@ -150,4 +154,48 @@ test("aSecuencia: lleva la plantilla del giro elegido, y no lleva nada si no se 
   assert.equal(aSecuencia(con(2, { giro: "restaurante" })).plantilla, "restaurante");
   assert.equal("plantilla" in aSecuencia(con(2)), false);
   assert.equal("plantilla" in aSecuencia(con(2, { giro: "inventado" })), false);
+});
+
+// —— Retomar el video donde se quedó ——
+
+test("avanceDe: guarda el paso, el orden de las fotos, sus líneas y cuáles se animan (las fotos van aparte)", () => {
+  const a = avanceDe(con(3, { paso: 3, lineas: { f1: "torta", f3: "local" }, animar: ["f2"] }));
+  assert.deepEqual(a, { paso: 3, fotos: ["f1", "f2", "f3"], lineas: { f1: "torta", f3: "local" }, animar: ["f2"] });
+});
+
+test("avanceDe: sin fotos, o con el video ya entregado al editor, no hay nada que retomar", () => {
+  assert.equal(avanceDe(con(0)), null);
+  assert.equal(avanceDe(con(3, { paso: 4 })), null);
+});
+
+test("limpiarAvance: lo guardado que no sirve se descarta sin romperse", () => {
+  assert.equal(limpiarAvance(null), null);
+  assert.equal(limpiarAvance({ paso: 2, fotos: "x" }), null);
+  assert.equal(limpiarAvance({ paso: 2, fotos: [] }), null);
+  const a = limpiarAvance({ paso: 9, fotos: ["f1", 5, "f2", "f1"], lineas: { f1: "a".repeat(300), f9: 3 }, animar: ["f2", "zz", 1] });
+  assert.deepEqual(a, { paso: 1, fotos: ["f1", "f2"], lineas: { f1: "a".repeat(80) }, animar: ["f2"] });
+});
+
+test("retomar: vuelve con las fotos en su orden, sus líneas y el paso donde iba", () => {
+  const a = { paso: 3 as const, fotos: ["f1", "f2", "f3"], lineas: { f1: "torta", f2: "agua" }, animar: ["f3"] };
+  const r = retomar(a, [{ id: "f3", src: "c" }, { id: "f1", src: "a" }, { id: "f2", src: "b" }]);
+  assert.deepEqual(r.fotos.map((f) => f.id), ["f1", "f2", "f3"]);
+  assert.equal(r.paso, 3);
+  assert.deepEqual(r.lineas, { f1: "torta", f2: "agua" });
+  assert.deepEqual(r.animar, ["f3"]);
+});
+
+test("retomar: una foto que ya no está en el dispositivo se quita con su línea; si quedan menos de 2, se vuelve al paso 1", () => {
+  const a = { paso: 3 as const, fotos: ["f1", "f2", "f3"], lineas: { f1: "torta", f2: "agua" }, animar: ["f2"] };
+  const r = retomar(a, [{ id: "f1", src: "a" }, { id: "f3", src: "c" }]);
+  assert.deepEqual(r.fotos.map((f) => f.id), ["f1", "f3"]);
+  assert.deepEqual(r.lineas, { f1: "torta" });
+  assert.deepEqual(r.animar, []);
+  assert.equal(r.paso, 3);
+  assert.equal(retomar(a, [{ id: "f1", src: "a" }]).paso, 1);
+  assert.deepEqual(retomar(a, []), { paso: 1, fotos: [], lineas: {}, animar: [] });
+});
+
+test("archivoDeFoto: cada foto guardada tiene un nombre propio que la limpieza de videos no toca", () => {
+  assert.equal(archivoDeFoto("g1"), "guiado-g1");
 });

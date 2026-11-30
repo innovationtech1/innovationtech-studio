@@ -2,6 +2,7 @@
 // grande del navegador (cientos de MB, frente a ~5 MB de localStorage).
 // Todo se queda en el dispositivo de cada persona.
 
+import { conReintento } from "./reintento-base";
 import type { Item } from "./types";
 
 const DB = "innovationtech-studio";
@@ -18,9 +19,23 @@ export type StoredItem = {
 };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let conexion: IDBDatabase | null = null;
+
+// Suelta la conexión para que la siguiente operación abra una nueva.
+function soltar() {
+  const vieja = conexion;
+  conexion = null;
+  dbPromise = null;
+  try {
+    vieja?.close();
+  } catch {
+    /* ya estaba cerrada */
+  }
+}
+
 function db(): Promise<IDBDatabase> {
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
+    const promesa = new Promise<IDBDatabase>((resolve, reject) => {
       if (typeof indexedDB === "undefined") return reject(new Error("Sin almacenamiento"));
       const req = indexedDB.open(DB, 2);
       req.onupgradeneeded = () => {
@@ -29,26 +44,40 @@ function db(): Promise<IDBDatabase> {
         // Archivos de los proyectos de video (para que no se pierdan al cerrar la app)
         if (!d.objectStoreNames.contains(FILES)) d.createObjectStore(FILES);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const d = req.result;
+        conexion = d;
+        // El navegador puede cerrar la conexión por su cuenta, y otra pestaña puede pedir que se suelte:
+        // en los dos casos la siguiente operación abre una nueva en lugar de fallar.
+        d.onclose = () => conexion === d && soltar();
+        d.onversionchange = () => conexion === d && soltar();
+        resolve(d);
+      };
       req.onerror = () => reject(req.error);
     });
-    dbPromise.catch(() => (dbPromise = null));
+    dbPromise = promesa;
+    promesa.catch(() => dbPromise === promesa && (dbPromise = null));
   }
   return dbPromise;
 }
 
-function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  return db().then(
-    (d) =>
+// Una operación en un almacén. Si la conexión estaba muerta, se abre otra y se repite una vez (lib/reintento-base.ts).
+function enAlmacen<T>(almacen: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+  return conReintento({
+    abrir: db,
+    soltar,
+    hacer: (d) =>
       new Promise<T>((resolve, reject) => {
-        const t = d.transaction(STORE, mode);
-        const r = fn(t.objectStore(STORE));
+        const t = d.transaction(almacen, mode); // si la conexión se cerró, esto lanza y se reintenta
+        const r = fn(t.objectStore(almacen));
         t.oncomplete = () => resolve(r ? (r as IDBRequest<T>).result : (undefined as T));
         t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error || new Error("No hay espacio suficiente en el dispositivo."));
-      })
-  );
+        t.onabort = () => reject(t.error || Object.assign(new Error("El dispositivo no dejó guardar."), { name: "AbortError" }));
+      }),
+  });
 }
+
+const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void) => enAlmacen<T>(STORE, mode, fn);
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -82,40 +111,21 @@ export async function deleteItem(id: string) {
 
 // ---------- Archivos de proyectos ----------
 export async function putFile(id: string, blob: Blob) {
-  const d = await db();
-  await new Promise<void>((res, rej) => {
-    const t = d.transaction(FILES, "readwrite");
-    t.objectStore(FILES).put(blob, id);
-    t.oncomplete = () => res();
-    t.onerror = () => rej(t.error);
-    t.onabort = () => rej(t.error || new Error("Sin espacio en el dispositivo."));
-  });
+  await enAlmacen(FILES, "readwrite", (st) => st.put(blob, id));
 }
 export async function getFile(id: string): Promise<Blob | null> {
-  const d = await db();
-  return new Promise((res) => {
-    const r = d.transaction(FILES, "readonly").objectStore(FILES).get(id);
-    r.onsuccess = () => res((r.result as Blob) || null);
-    r.onerror = () => res(null);
-  });
+  return enAlmacen<Blob | undefined>(FILES, "readonly", (st) => st.get(id))
+    .then((b) => b || null)
+    .catch(() => null);
 }
 // Los ids de todos los archivos guardados (para limpiar los que ya no se usan)
 export async function listFileIds(): Promise<string[]> {
-  const d = await db();
-  return new Promise((res) => {
-    const r = d.transaction(FILES, "readonly").objectStore(FILES).getAllKeys();
-    r.onsuccess = () => res((r.result as IDBValidKey[]).map(String));
-    r.onerror = () => res([]);
-  });
+  return enAlmacen<IDBValidKey[]>(FILES, "readonly", (st) => st.getAllKeys())
+    .then((k) => (k || []).map(String))
+    .catch(() => []);
 }
 export async function deleteFile(id: string) {
-  const d = await db();
-  await new Promise<void>((res) => {
-    const t = d.transaction(FILES, "readwrite");
-    t.objectStore(FILES).delete(id);
-    t.oncomplete = () => res();
-    t.onerror = () => res();
-  });
+  await enAlmacen(FILES, "readwrite", (st) => st.delete(id)).catch(() => {});
 }
 
 export async function clearItems() {
