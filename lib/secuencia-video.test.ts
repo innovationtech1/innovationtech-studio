@@ -173,3 +173,10 @@ test("limpiarEntrante: conserva la intención de video nuevo solo si viene como 
   assert.equal(limpiarEntrante({ ...base, nuevo: "si" })?.nuevo, undefined);
   assert.equal(limpiarEntrante(base)?.nuevo, undefined);
 });
+
+test("limpiarEntrante: la plantilla solo pasa si es un giro que existe", () => {
+  const base = { fotos: ["a", "b"], momentos: ["uno", "dos"], formato: "9:16", tema: "x" };
+  assert.equal(limpiarEntrante({ ...base, plantilla: "gimnasio" })?.plantilla, "gimnasio");
+  assert.equal("plantilla" in (limpiarEntrante({ ...base, plantilla: "raro" }) ?? {}), false);
+  assert.equal("plantilla" in (limpiarEntrante(base) ?? {}), false);
+});

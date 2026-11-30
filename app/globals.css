@@ -1318,3 +1318,13 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .sub-muestra.color b { color: var(--acento, var(--red)); }
 .sub-muestra.aparece b { color: var(--acento, var(--red)); opacity: 0.55; font-size: 10px; }
 .sub-muestra.clasico { text-transform: none; }
+
+/* Creador guiado: tipo de negocio (plantillas de video) */
+.guiado-giros { display: flex; flex-wrap: wrap; gap: 6px; }
+.guiado-giros button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fog); font: 600 13.5px var(--body, inherit); cursor: pointer; }
+.guiado-giros button:hover { border-color: var(--signal); }
+.guiado-giros button.active { background: var(--console); color: var(--paper); border-color: var(--signal); }
+@media (max-width: 600px) {
+  .guiado-giros { display: grid; grid-template-columns: 1fr 1fr; }
+  .guiado-giros button { padding: 6px 10px; font-size: 13px; text-align: left; line-height: 1.2; }
+}

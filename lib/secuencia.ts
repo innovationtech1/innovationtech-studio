@@ -115,7 +115,7 @@ export function leerSecuencia(texto: string, n: number, estilo: string): { titul
 
 export const palabrasGuion = (segundos: number): number => Math.round(segundos * 2.4);
 
-export function promptGuion(o: { tema: string; momentos: string[]; segundos: number; marca?: string; english: boolean }): string {
+export function promptGuion(o: { tema: string; momentos: string[]; segundos: number; marca?: string; english: boolean; tono?: string }): string {
   const palabras = palabrasGuion(o.segundos);
   return [
     PERSONA_NOVA,
@@ -124,7 +124,7 @@ export function promptGuion(o: { tema: string; momentos: string[]; segundos: num
     `Fotos del video, en orden:\n${o.momentos.map((m, i) => `${i + 1}. ${m}`).join("\n")}`,
     "- Cuenta la historia siguiendo los momentos en orden, como si narraras lo que se ve en cada foto.",
     `- Unas ${palabras} palabras (entre ${Math.round(palabras * 0.85)} y ${Math.round(palabras * 1.15)}), para que se lea en ${o.segundos} segundos.`,
-    "- Tono cálido y profesional, natural para leerse en voz alta.",
+    o.tono ? `- Tono: ${o.tono} Natural para leerse en voz alta.` : "- Tono cálido y profesional, natural para leerse en voz alta.",
     "- Termina con una llamada a la acción corta.",
     "- Solo el texto que se lee: sin título, sin comillas, sin emojis, sin hashtags y sin indicaciones de escena ni de música.",
     "- No inventes precios, cifras ni testimonios.",

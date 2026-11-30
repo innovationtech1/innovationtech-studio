@@ -1,3 +1,4 @@
+import { plantillaDe } from "@/lib/plantillas-video";
 import { MAX_TEXTO_AJUSTE, instruccionesAjuste, instruccionesImagen, validarAjuste, validarImagen } from "@/lib/director-secciones";
 import { jsonError } from "@/lib/replicate";
 import { clavePropiaCF, getCreds, refund } from "@/lib/cf-auth";
@@ -98,7 +99,7 @@ function parseJson(text: string): Record<string, unknown> | null {
 }
 
 export async function POST(req: Request) {
-  const { prompt, platform, brand, model, provider, mode, scenes, dates, previous, estado, catalogo, texto, actual, n: nFotos, estilo, momentos, segundos } = await req.json().catch(() => ({}));
+  const { prompt, platform, brand, model, provider, mode, scenes, dates, previous, estado, catalogo, texto, actual, n: nFotos, estilo, momentos, segundos, plantilla } = await req.json().catch(() => ({}));
   if (!prompt || typeof prompt !== "string") return jsonError("Escribe qué quieres crear.");
   if ((mode === "director" || mode === "ajustar" || mode === "director_imagen") && prompt.length > MAX_ORDEN) return jsonError(`La orden es muy larga (máximo ${MAX_ORDEN} caracteres).`);
   if ((mode === "secuencia" || mode === "guion_secuencia") && prompt.length > MAX_ORDEN) return jsonError(`La historia es muy larga (máximo ${MAX_ORDEN} caracteres).`);
@@ -286,7 +287,7 @@ export async function POST(req: Request) {
     // Modo guion de la secuencia: NOVA escribe la voz en off que sigue los momentos en orden.
     if (mode === "guion_secuencia") {
       const lista = (momentos as string[]).map((m) => m.replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
-      const system = promptGuion({ tema: prompt, momentos: lista, segundos, marca: typeof brand === "string" ? brand : undefined, english });
+      const system = promptGuion({ tema: prompt, momentos: lista, segundos, marca: typeof brand === "string" ? brand : undefined, english, tono: plantillaDe(plantilla)?.tono });
       const salida = await generate(req, acceso, provider, model, { system, user: `Escribe el guion de: ${prompt}`, maxTokens: 120 + palabrasGuion(segundos) * 4, temperatura: 0.7 });
       const guion = limpiarGuion(salida);
       if (!guion) {

@@ -5,6 +5,7 @@
 // lib/video-guiado.ts; aquí solo se pinta. Al armar, las fotos entran al editor por el mismo camino que
 // «Secuencia de fotos», y ahí NOVA escribe el guion y graba la voz (tarjeta «Video de NOVA»).
 
+import { PLANTILLAS_VIDEO, plantillaDe } from "@/lib/plantillas-video";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2 } from "lucide-react";
@@ -54,7 +55,7 @@ const AVISO_LENTO = 12_000; // a partir de aquí se ofrece volver a intentar o e
 let cuenta = 0;
 const idFoto = () => `g${Date.now().toString(36)}-${++cuenta}`;
 
-type Resto = Omit<EstadoGuiado, "tema" | "formato">;
+type Resto = Omit<EstadoGuiado, "tema" | "formato" | "giro">;
 const RESTO_VACIO: Resto = { paso: 1, fotos: [], lineas: {}, animar: [] };
 
 export default function VideoGuiado({
@@ -69,7 +70,7 @@ export default function VideoGuiado({
   onEditor: () => void; // abre el editor avanzado sin armar nada
 }) {
   // El tema y el formato se guardan en el aparato; las fotos solo viven mientras la app está abierta
-  const [texto, setTexto] = usePersistentState<{ tema: string; formato: ReelFormat }>("guiado:texto", { tema: "", formato: "9:16" });
+  const [texto, setTexto] = usePersistentState<{ tema: string; formato: ReelFormat; giro?: string }>("guiado:texto", { tema: "", formato: "9:16", giro: "" });
   const [resto, setResto] = useState<Resto>(RESTO_VACIO);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -86,12 +87,13 @@ export default function VideoGuiado({
   const viendo = useRef<AbortController | null>(null);
 
   const estado: EstadoGuiado = { ...resto, ...limpiarTextoGuiado(texto) };
+  const plantilla = plantillaDe(estado.giro);
   const ultimo = useRef(estado); // lo más reciente, para cuando NOVA termina de ver
   ultimo.current = estado;
   const cambiar = (fn: (e: EstadoGuiado) => EstadoGuiado) => {
-    const { tema, formato, ...r } = fn(estado);
+    const { tema, formato, giro, ...r } = fn(estado);
     setResto(r);
-    if (tema !== estado.tema || formato !== estado.formato) setTexto({ tema, formato });
+    if (tema !== estado.tema || formato !== estado.formato || giro !== estado.giro) setTexto({ tema, formato, giro });
   };
 
   const { activo, cuenta: datos } = useCuenta();
@@ -193,7 +195,7 @@ export default function VideoGuiado({
     if (hay && !confirm(tr("¿Empezar de nuevo? Se quitan las fotos y lo que escribiste."))) return;
     escribirlasYo();
     setResto(RESTO_VACIO);
-    setTexto({ tema: "", formato: estado.formato });
+    setTexto({ tema: "", formato: estado.formato, giro: "" });
     setAviso("");
     setSobraron(0);
     setIntento(false);
@@ -283,6 +285,25 @@ export default function VideoGuiado({
 
       {estado.paso === 2 && (
         <>
+          <label id="guiado-giro">Tipo de negocio (opcional)</label>
+          <div className="guiado-giros" role="radiogroup" aria-labelledby="guiado-giro">
+            {PLANTILLAS_VIDEO.map((p) => (
+              <button
+                key={p.id}
+                role="radio"
+                aria-checked={estado.giro === p.id}
+                className={estado.giro === p.id ? "active" : ""}
+                onClick={() => cambiar((x) => ({ ...x, giro: x.giro === p.id ? "" : p.id }))}
+              >
+                <span aria-hidden>{p.emoji}</span> {p.nombre}
+              </button>
+            ))}
+          </div>
+          {plantilla && (
+            <p className="hint" style={{ margin: 0 }}>
+              {tr("Tu video llegará con música, subtítulos y transiciones pensados para este tipo de negocio. Después puedes cambiarlos.")}
+            </p>
+          )}
           <label htmlFor="guiado-tema">De qué trata tu video</label>
           <div className="guiado-tema">
             <textarea
@@ -290,7 +311,7 @@ export default function VideoGuiado({
               rows={3}
               maxLength={MAX_TEMA_GUIADO}
               value={estado.tema}
-              placeholder={tr("Ejemplo: promoción de tortas 2x1 todos los martes")}
+              placeholder={plantilla ? `${tr("Ejemplo:")} ${tr(plantilla.ejemplo)}` : tr("Ejemplo: promoción de tortas 2x1 todos los martes")}
               onChange={(e) => cambiar((x) => ({ ...x, tema: e.target.value }))}
             />
             <MicButton cfHeaders={cfHeaders} onText={(t) => cambiar((x) => ({ ...x, tema: `${x.tema} ${t}`.trim().slice(0, MAX_TEMA_GUIADO) }))} />
