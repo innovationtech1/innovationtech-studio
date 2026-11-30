@@ -7,7 +7,11 @@ export type TipoSoporte = (typeof TIPOS_SOPORTE)[number];
 
 export const TEXTO_MAXIMO = 1000;
 export const IMAGEN_MAXIMA = 450_000; // caracteres de la imagen ya achicada (unos 330 KB)
-export const MENSAJES_POR_DIA = 40; // por negocio: de sobra para conversar, corta un envío en bucle
+export const MENSAJES_POR_DIA = 40;
+/** Cuántas veces al día le contesta NOVA a un negocio (tope de gasto). */
+export const NOVA_POR_DIA = 30;
+/** Si una persona de InnovationTECH contestó, NOVA guarda silencio este tiempo. */
+export const PAUSA_POR_PERSONA = 30 * 60_000; // por negocio: de sobra para conversar, corta un envío en bucle
 
 const ETIQUETA: Record<TipoSoporte, string> = { idea: "Idea para mejorar", problema: "Algo no funciona", mensaje: "Mensaje" };
 export const etiquetaTipo = (t: TipoSoporte) => ETIQUETA[t];
@@ -17,7 +21,7 @@ export type ContextoSoporte = { seccion?: string; pantalla?: string; app?: strin
 export type MensajeSoporte = {
   id: string;
   negocioId: string;
-  de: "cliente" | "soporte";
+  de: "cliente" | "soporte" | "nova"; // «nova» = respuesta automática de NOVA
   autor: string; // correo de quien escribió
   texto: string;
   tipo: TipoSoporte;

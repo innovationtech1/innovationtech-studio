@@ -121,9 +121,9 @@ export default function SoporteAdmin() {
                 <div className="sop-lista">
                   {mensajes.length === 0 && <p className="adm-vacio">Cargando…</p>}
                   {mensajes.map((m) => (
-                    <div key={m.id} className={`sop-msg ${m.de === "soporte" ? "cliente" : "soporte"}`}>
+                    <div key={m.id} className={`sop-msg ${m.de === "soporte" ? "cliente" : m.de === "nova" ? "nova" : "soporte"}`}>
                       <span className="sop-meta">
-                        {m.de === "soporte" ? <strong>Tú</strong> : <>{etiquetaTipo(m.tipo)} · {m.autor}</>} · {fecha(m.fecha)}
+                        {m.de === "soporte" ? <strong>Tú</strong> : m.de === "nova" ? <strong>NOVA</strong> : <>{etiquetaTipo(m.tipo)} · {m.autor}</>} · {fecha(m.fecha)}
                       </span>
                       {m.conImagen && <ImagenDeMensaje id={m.id} />}
                       {m.texto && <p>{m.texto}</p>}

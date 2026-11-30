@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Images, Lightbulb, LifeBuoy, MessageCircle, Send, TriangleAlert, X } from "lucide-react";
 import { getLang, tr } from "@/lib/i18n";
 import { TEXTO_MAXIMO, TIPOS_SOPORTE, type MensajeSoporte, type TipoSoporte, etiquetaTipo } from "@/lib/soporte";
-import { contextoActual, enviarMensaje, imagenParaEnviar, traerConversacion, traerImagen } from "@/lib/soporte-cliente";
+import { contextoActual, enviarMensaje, imagenParaEnviar, traerConversacion, traerImagen, pedirNova } from "@/lib/soporte-cliente";
 import type { Item } from "@/lib/types";
 import NovaAvatar from "./nova-avatar";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
@@ -53,6 +53,7 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
   const [imagen, setImagen] = useState("");
   const [eligiendo, setEligiendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [escribiendo, setEscribiendo] = useState(false); // NOVA está preparando su respuesta
   const fin = useRef<HTMLDivElement>(null);
   const archivo = useRef<HTMLInputElement>(null);
   const miniaturas = useTamanoMiniaturas();
@@ -75,7 +76,7 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
     return () => clearInterval(id);
   }, [cargar]);
   // Al llegar algo nuevo, la conversación baja hasta el final
-  const cuantos = mensajes?.length ?? 0;
+  const cuantos = (mensajes?.length ?? 0) + (escribiendo ? 1 : 0);
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end" });
   }, [cuantos]);
@@ -104,6 +105,12 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
     setMensajes((m) => [...(m ?? []), r.datos.mensaje]);
     setTexto("");
     setImagen("");
+    // NOVA contesta al momento; si no puede, el mensaje ya quedó guardado para el equipo
+    setEscribiendo(true);
+    const n = await pedirNova();
+    setEscribiendo(false);
+    const respuesta = n.ok ? n.datos.mensaje : null;
+    if (respuesta) setMensajes((m) => ((m ?? []).some((x) => x.id === respuesta.id) ? m : [...(m ?? []), respuesta]));
   }
 
   return (
@@ -122,7 +129,7 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
 
           <div className="guiado-nova">
             <NovaAvatar estado="hablando" tamano={40} />
-            <p>Cuéntanos tus ideas para mejorar Studio o qué no te funcionó. Puedes mandar una captura. Te contestamos aquí mismo.</p>
+            <p>Cuéntanos tus ideas para mejorar Studio o qué no te funcionó. Puedes mandar una captura. NOVA te contesta al momento y el equipo de InnovationTECH lo revisa.</p>
           </div>
 
           <div className="sop-lista" aria-live="polite">
@@ -135,6 +142,8 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
                   <span className="sop-meta">
                     {m.de === "soporte" ? (
                       <strong>InnovationTECH</strong>
+                    ) : m.de === "nova" ? (
+                      <strong>NOVA</strong>
                     ) : (
                       <>
                         <Icono size={13} aria-hidden /> {etiquetaTipo(m.tipo)}
@@ -147,6 +156,11 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
                 </div>
               );
             })}
+            {escribiendo && (
+              <p className="sop-msg nova sop-escribiendo" role="status">
+                NOVA está escribiendo…
+              </p>
+            )}
             <div ref={fin} />
           </div>
 
@@ -221,7 +235,7 @@ export default function Soporte({ seccion, app, gallery, onCerrar, onLeido }: { 
             </button>
           </div>
           <BotonAvisos para="cliente" />
-          <p className="hint">Lo que escribas y las imágenes que mandes aquí las lee el equipo de InnovationTECH para ayudarte. Tus chats con NOVA no se envían.</p>
+          <p className="hint">Lo que escribas y las imágenes que mandes aquí las lee el equipo de InnovationTECH para ayudarte, y NOVA lee el texto para contestarte. Tus otros chats con NOVA no se envían.</p>
         </div>
       </aside>
     </>
