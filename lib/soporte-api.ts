@@ -90,6 +90,14 @@ export async function responder(
   return { ok: true, mensaje };
 }
 
+/** Elimina para siempre la conversación de un negocio (mensajes, imágenes y resumen). Solo el administrador. */
+export async function borrarHilo(store: AccountStore, q: Quien, negocioId: string): Promise<{ ok: true } | Falla> {
+  if (!esCorreoAdmin(q.email, q.emailVerified)) return SIN_PERMISO;
+  if (!negocioId) return { ok: false, status: 400, error: "Falta cuál conversación." };
+  await store.soporteBorrarHilo(negocioId);
+  return { ok: true };
+}
+
 // La imagen de un mensaje: solo para el negocio que la mandó o para el administrador.
 export async function imagenDe(store: AccountStore, q: Quien, id: string): Promise<{ ok: true; imagen: string } | Falla> {
   const NO: Falla = { ok: false, status: 404, error: "Esa imagen ya no está." };

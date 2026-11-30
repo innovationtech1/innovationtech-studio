@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore } from "./account-store-memory";
 import { MENSAJES_POR_DIA } from "./soporte";
-import { enviarCliente, hiloAdmin, hiloCliente, imagenDe, listarHilos, responder, sinLeerDeCliente } from "./soporte-api";
+import { borrarHilo, enviarCliente, hiloAdmin, hiloCliente, imagenDe, listarHilos, responder, sinLeerDeCliente } from "./soporte-api";
 
 const ADMIN = { uid: "adm", email: "dueno@ejemplo.com", emailVerified: true };
 const ANA = { uid: "u1", email: "ana@tortas.com", emailVerified: true };
@@ -115,4 +115,19 @@ test("al borrar la cuenta de un negocio se borra también su conversación con s
   assert.deepEqual(await s.soporteMensajes("n1"), []);
   assert.equal(await s.soporteImagen("m1"), null);
   assert.equal(await s.soporteHilo("n1"), null);
+});
+
+test("el administrador puede eliminar una conversación completa: mensajes, imágenes y resumen", async () => {
+  const s = tienda();
+  await conAdmin(async () => {
+    const e = await enviarCliente(s, ANA, { tipo: "problema", texto: "Mira", imagen: IMG }, 100, "m-img");
+    assert.ok(e.ok);
+    await enviarCliente(s, LUIS, { tipo: "mensaje", texto: "Hola" }, 200);
+    assert.equal((await borrarHilo(s, ANA, "n1")).ok, false);
+    assert.ok((await borrarHilo(s, ADMIN, "n1")).ok);
+    assert.equal((await s.soporteMensajes("n1")).length, 0);
+    assert.equal(await s.soporteImagen("m-img"), null);
+    const l = await listarHilos(s, ADMIN);
+    assert.ok(l.ok && l.hilos.length === 1 && l.hilos[0].negocioId === "n2");
+  });
 });
