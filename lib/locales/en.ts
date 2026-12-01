@@ -1855,6 +1855,10 @@ export const EN: Record<string, string> = {
   "Cuéntanos tus ideas para mejorar Studio o qué no te funcionó. Puedes mandar una captura. NOVA te contesta al momento y el equipo de InnovationTECH lo revisa.": "Tell us your ideas to improve Studio or what didn't work. You can send a screenshot. NOVA answers right away and the InnovationTECH team reviews it.",
   "Lo que escribas y las imágenes que mandes aquí las lee el equipo de InnovationTECH para ayudarte, y NOVA lee el texto para contestarte. Tus otros chats con NOVA no se envían.": "What you write and the images you send here are read by the InnovationTECH team to help you, and NOVA reads the text to answer you. Your other chats with NOVA are not sent.",
   "NOVA está escribiendo…": "NOVA is typing…",
+  "Narrador de historias": "Storyteller narrator",
+  "Cuentacuentos": "Storytelling",
+  "Pausada, grave y clara, como la voz que cuenta un documental.": "Unhurried, deep and clear, like the voice that narrates a documentary.",
+  "Cálida y lenta, con un poco de sala, para contar la historia de tu negocio.": "Warm and slow, with a little room sound, to tell the story of your business.",
 };
 
 // Textos con números u otras partes que cambian
