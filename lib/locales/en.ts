@@ -1859,6 +1859,8 @@ export const EN: Record<string, string> = {
   "Cuentacuentos": "Storytelling",
   "Pausada, grave y clara, como la voz que cuenta un documental.": "Unhurried, deep and clear, like the voice that narrates a documentary.",
   "Cálida y lenta, con un poco de sala, para contar la historia de tu negocio.": "Warm and slow, with a little room sound, to tell the story of your business.",
+  "Muy grave y pausada, como la voz que cuenta un documental.": "Very deep and unhurried, like the voice that narrates a documentary.",
+  "Cálida, a ritmo normal y con eco de sala, como quien cuenta una historia en voz alta.": "Warm, at a normal pace and with room echo, like someone telling a story out loud.",
 };
 
 // Textos con números u otras partes que cambian

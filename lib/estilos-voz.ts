@@ -11,8 +11,8 @@ export const ESTILOS_VOZ: { id: EstiloVoz; nombre: string; descripcion: string }
     nombre: "Voz grave de presentador de comerciales",
     descripcion: "Más grave, más lenta y con más cuerpo, como un anuncio de radio.",
   },
-  { id: "narrador", nombre: "Narrador de historias", descripcion: "Pausada, grave y clara, como la voz que cuenta un documental." },
-  { id: "cuento", nombre: "Cuentacuentos", descripcion: "Cálida y lenta, con un poco de sala, para contar la historia de tu negocio." },
+  { id: "narrador", nombre: "Narrador de historias", descripcion: "Muy grave y pausada, como la voz que cuenta un documental." },
+  { id: "cuento", nombre: "Cuentacuentos", descripcion: "Cálida, a ritmo normal y con eco de sala, como quien cuenta una historia en voz alta." },
   { id: "suave", nombre: "Suave", descripcion: "Más cálida y tranquila, con un poco de ambiente." },
 ];
 
@@ -44,23 +44,23 @@ export function parametrosEstilo(id: EstiloVoz): ParametrosEstilo {
     };
   if (id === "narrador")
     return {
-      velocidad: 0.94,
-      graves: { hz: 180, db: 4 },
-      presencia: { hz: 3000, db: 2 },
+      velocidad: 0.87,
+      graves: { hz: 150, db: 8 },
+      presencia: { hz: 2800, db: 4 },
       agudos: null,
       pasaBajos: null,
       compresor: true,
-      ambiente: 0.06,
+      ambiente: 0.08,
     };
   if (id === "cuento")
     return {
-      velocidad: 0.95,
-      graves: { hz: 220, db: 2 },
+      velocidad: 0.96,
+      graves: { hz: 250, db: 3 },
       presencia: null,
-      agudos: { hz: 5000, db: -3 },
+      agudos: { hz: 4500, db: -4 },
       pasaBajos: null,
       compresor: false,
-      ambiente: 0.12,
+      ambiente: 0.32,
     };
   if (id === "suave")
     return {
