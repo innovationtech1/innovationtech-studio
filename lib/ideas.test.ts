@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aplicarAgrupacion, encargoDe, leerAgrupacion, ordenarIdeas, promptAgrupar, quitarNegocio, type Idea } from "./ideas";
+import { aplicarAgrupacion, continuaciones, encargoDe, leerAgrupacion, ordenarIdeas, promptAgrupar, quitarNegocio, sumarContinuaciones, type Idea } from "./ideas";
 
 const idea = (id: string, titulo: string, negocios: string[], estado: Idea["estado"] = "nueva"): Idea => ({
   id, titulo, resumen: "", estado, creada: 1, actualizada: 1,
@@ -92,4 +92,31 @@ test("lo que NOVA descarta no entra a la lista: queda aparte, descartado por NOV
 
 test("promptAgrupar le pide a NOVA separar saludos, pruebas y quejas sin propuesta", () => {
   assert.match(promptAgrupar([], P).system, /"basura": true/);
+});
+
+// ---------- Respuestas a la pregunta de NOVA ----------
+const hilo = (...x: [de: "cliente" | "nova" | "soporte", texto: string, tipo?: "idea" | "problema" | "mensaje"][]) =>
+  x.map(([de, texto, tipo], i) => ({ id: `h${i}`, negocioId: "n1", de, autor: de, texto, tipo: tipo ?? (de === "cliente" ? "idea" : "mensaje"), conImagen: false, fecha: i }) as never);
+
+test("continuaciones: lo que el cliente contesta a una pregunta de NOVA es parte de la misma idea", () => {
+  const c = continuaciones(hilo(["cliente", "Quiero programar un mes"], ["nova", "¡Excelente! ¿Para qué redes?"], ["cliente", "Facebook, Instagram y YouTube"]));
+  assert.deepEqual([...c], [["h2", "h0"]]);
+});
+
+test("continuaciones: si NOVA ya no preguntó nada, lo siguiente es una idea nueva", () => {
+  const c = continuaciones(hilo(["cliente", "Quiero programar"], ["nova", "¿Para qué redes?"], ["cliente", "Facebook"], ["nova", "Entendido, queda anotada."], ["cliente", "También quiero modo claro"]));
+  assert.deepEqual([...c], [["h2", "h0"]]);
+});
+
+test("continuaciones: un problema en medio corta el tema, y sin NOVA no hay continuación", () => {
+  assert.equal(continuaciones(hilo(["cliente", "Idea A"], ["nova", "¿Para qué?"], ["cliente", "No guarda", "problema"], ["nova", "¿Qué mensaje viste?"], ["cliente", "Idea B"])).size, 0);
+  assert.equal(continuaciones(hilo(["cliente", "Idea A"], ["cliente", "Idea B"])).size, 0);
+});
+
+test("sumarContinuaciones: la respuesta se suma a la idea de su mensaje original y no cuenta como otro negocio", () => {
+  const antes = [idea("a", "Programar", ["n1"])];
+  antes[0].apoyos[0].mensajeId = "h0";
+  const r = sumarContinuaciones(antes, [{ id: "h2", negocioId: "n1", raizId: "h0" }, { id: "x", negocioId: "n2", raizId: "no-esta" }], 9);
+  assert.deepEqual(r[0].apoyos.map((x) => x.mensajeId), ["h0", "h2"]);
+  assert.equal(r[0].actualizada, 9);
 });

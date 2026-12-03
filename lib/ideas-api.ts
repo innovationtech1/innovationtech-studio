@@ -2,7 +2,7 @@
 // Recibe el almacén y la IA por parámetro para poder probarlo sin red.
 import type { AccountStore } from "./account-store";
 import { esCorreoAdmin } from "./account-api";
-import { LOTE_IDEAS, abiertas, aplicarAgrupacion, encargoDe, leerAgrupacion, negociosDe, ordenarIdeas, promptAgrupar, validarMarca, type EstadoIdea, type Idea, type Pendiente } from "./ideas";
+import { LOTE_IDEAS, abiertas, aplicarAgrupacion, continuaciones, encargoDe, leerAgrupacion, negociosDe, ordenarIdeas, promptAgrupar, sumarContinuaciones, validarMarca, type EstadoIdea, type Idea, type Pendiente } from "./ideas";
 import type { Quien } from "./soporte-api";
 
 type Falla = { ok: false; status: number; error: string };
@@ -40,20 +40,37 @@ export async function listarIdeas(store: AccountStore, q: Quien): Promise<{ ok: 
 export async function agruparIdeas(store: AccountStore, q: Quien, ia: IaTexto, ahora: number = Date.now()): Promise<{ ok: true; acomodadas: number; faltan: number } | Falla> {
   if (!esCorreoAdmin(q.email, q.emailVerified)) return SIN_PERMISO;
   const { ideas, pendientes } = await estado(store);
-  const lote = pendientes.slice(0, LOTE_IDEAS);
-  if (!lote.length) return { ok: true, acomodadas: 0, faltan: 0 };
-  const visibles = abiertas(ideas);
-  let texto: string;
-  try {
-    texto = await ia(promptAgrupar(visibles, lote));
-  } catch {
-    return { ok: false, status: 502, error: "NOVA no pudo leer las ideas ahora. Intenta de nuevo en un momento." };
+  if (!pendientes.length) return { ok: true, acomodadas: 0, faltan: 0 };
+
+  // Lo que el cliente contestó a una pregunta de NOVA es parte de su idea original, no otra idea
+  const raizDe = new Map<string, string>();
+  for (const negocioId of new Set(pendientes.map((p) => p.negocioId))) for (const [id, raiz] of continuaciones(await store.soporteMensajes(negocioId))) raizDe.set(id, raiz);
+  const anotados = new Set(ideas.flatMap((i) => i.apoyos.map((a) => a.mensajeId)));
+  const esPendiente = new Set(pendientes.map((p) => p.id));
+  const respuestas = pendientes.filter((p) => raizDe.has(p.id) && (anotados.has(raizDe.get(p.id)!) || esPendiente.has(raizDe.get(p.id)!))).map((p) => ({ ...p, raizId: raizDe.get(p.id)! }));
+  const deRespuesta = new Set(respuestas.map((r) => r.id));
+
+  // A la IA va cada idea completa: el mensaje original con lo que el cliente explicó después
+  const lote = pendientes.filter((p) => !deRespuesta.has(p.id)).slice(0, LOTE_IDEAS);
+  const completos = lote.map((p) => ({ ...p, texto: [p.texto, ...respuestas.filter((r) => r.raizId === p.id).map((r) => r.texto)].join(" — ") }));
+  let despues = ideas;
+  if (lote.length) {
+    const visibles = abiertas(ideas);
+    let texto: string;
+    try {
+      texto = await ia(promptAgrupar(visibles, completos));
+    } catch {
+      return { ok: false, status: 502, error: "NOVA no pudo leer las ideas ahora. Intenta de nuevo en un momento." };
+    }
+    despues = aplicarAgrupacion(ideas, lote, leerAgrupacion(texto, lote.length, visibles.length), ahora, () => crypto.randomUUID());
   }
-  const despues = aplicarAgrupacion(ideas, lote, leerAgrupacion(texto, lote.length, visibles.length), ahora, () => crypto.randomUUID());
+  despues = sumarContinuaciones(despues, respuestas, ahora);
   const antes = new Map(ideas.map((i) => [i.id, i]));
   const cambiadas = despues.filter((i) => antes.get(i.id)?.apoyos.length !== i.apoyos.length);
   await store.ideasGuardar(cambiadas);
-  return { ok: true, acomodadas: lote.length, faltan: pendientes.length - lote.length };
+  const acomodados = new Set(cambiadas.flatMap((i) => i.apoyos.map((a) => a.mensajeId)));
+  const hechas = pendientes.filter((p) => acomodados.has(p.id)).length;
+  return { ok: true, acomodadas: hechas, faltan: pendientes.length - hechas };
 }
 
 export async function marcarIdea(store: AccountStore, q: Quien, cuerpo: unknown, ahora: number = Date.now()): Promise<{ ok: true; idea: Idea } | Falla> {

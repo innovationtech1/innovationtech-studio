@@ -2,6 +2,8 @@
 // junta las que piden lo mismo y el administrador decide cuál se construye.
 // Aquí van solo las reglas (sin red ni base de datos) para poder probarlas.
 
+import type { MensajeSoporte } from "./soporte";
+
 export const ESTADOS_IDEA = ["nueva", "construir", "hecha", "descartada"] as const;
 export type EstadoIdea = (typeof ESTADOS_IDEA)[number];
 
@@ -119,6 +121,38 @@ export function aplicarAgrupacion(ideas: Idea[], pendientes: Pendiente[], asigna
     porTitulo.set(k, i);
     sumar(i, p);
   });
+  return todas;
+}
+
+/**
+ * En la conversación de un negocio, qué mensajes son la respuesta del cliente a una pregunta de NOVA
+ * sobre su idea (y por eso son parte de esa misma idea, no una idea nueva).
+ * Devuelve: id de la respuesta → id del mensaje original de la idea.
+ */
+export function continuaciones(hilo: MensajeSoporte[]): Map<string, string> {
+  const r = new Map<string, string>();
+  let raiz = ""; // la idea de la que se está hablando
+  let pregunto = false; // NOVA acaba de hacer una pregunta sobre ella
+  for (const m of hilo) {
+    if (m.de === "nova") pregunto = !!raiz && m.texto.includes("?");
+    else if (m.de === "cliente") {
+      if (m.tipo === "idea" && raiz && pregunto) r.set(m.id, raiz);
+      else raiz = m.tipo === "idea" ? m.id : m.tipo === "problema" ? "" : raiz;
+      if (m.tipo !== "mensaje") pregunto = false;
+    }
+  }
+  return r;
+}
+
+/** Suma cada respuesta a la idea donde quedó su mensaje original. Las que no encuentran su idea se dejan como están. */
+export function sumarContinuaciones(ideas: Idea[], respuestas: { id: string; negocioId: string; raizId: string }[], ahora: number): Idea[] {
+  const todas = ideas.map((i) => ({ ...i, apoyos: [...i.apoyos] }));
+  for (const c of respuestas) {
+    const i = todas.find((x) => x.apoyos.some((a) => a.mensajeId === c.raizId));
+    if (!i || i.apoyos.some((a) => a.mensajeId === c.id)) continue;
+    i.apoyos.push({ negocioId: c.negocioId, mensajeId: c.id });
+    i.actualizada = ahora;
+  }
   return todas;
 }
 
