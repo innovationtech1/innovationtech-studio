@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore } from "./account-store-memory";
-import { enviarCliente } from "./soporte-api";
+import { enviarCliente, responderNova } from "./soporte-api";
 import { agruparIdeas, listarIdeas, marcarIdea } from "./ideas-api";
 
 const ADMIN = { uid: "adm", email: "dueno@ejemplo.com", emailVerified: true };
@@ -101,5 +101,36 @@ test("al borrar una cuenta se van sus apoyos de las ideas", async () => {
     await s.borrarNegocio("n2");
     const l = await listarIdeas(s, ADMIN);
     assert.ok(l.ok && l.ideas.length === 1 && l.ideas[0].negocios === 1);
+  });
+});
+
+test("la respuesta del cliente a la pregunta de NOVA se junta con su idea: una sola idea y la IA la ve completa", async () => {
+  const s = tienda();
+  await enviarCliente(s, ANA, { tipo: "idea", texto: "Quiero programar un mes de publicaciones" }, 100);
+  await responderNova(s, ANA, async () => "¡Excelente idea! ¿Para qué redes sociales?", "M", 110);
+  await enviarCliente(s, ANA, { tipo: "idea", texto: "Facebook, Instagram y YouTube" }, 120);
+  await conAdmin(async () => {
+    let visto = "";
+    const r = await agruparIdeas(s, ADMIN, async (p) => ((visto = p.user), '[{"m":1,"nueva":"Programar publicaciones"}]'), 500);
+    assert.ok(r.ok);
+    assert.match(visto, /1\. Quiero programar un mes de publicaciones .*Facebook, Instagram y YouTube/);
+    assert.doesNotMatch(visto, /\n2\. /);
+    const l = await listarIdeas(s, ADMIN);
+    assert.ok(l.ok && l.pendientes === 0 && l.ideas.length === 1 && l.ideas[0].mensajes === 2 && l.ideas[0].negocios === 1);
+  });
+});
+
+test("si la idea original ya estaba anotada, la respuesta se le suma sin gastar IA", async () => {
+  const s = tienda();
+  await enviarCliente(s, ANA, { tipo: "idea", texto: "Quiero programar publicaciones" }, 100);
+  await conAdmin(async () => {
+    await agruparIdeas(s, ADMIN, async () => '[{"m":1,"nueva":"Programar publicaciones"}]', 200);
+    await responderNova(s, ANA, async () => "¿Para qué redes?", "M", 210);
+    await enviarCliente(s, ANA, { tipo: "idea", texto: "Para Facebook" }, 220);
+    let llamadas = 0;
+    await agruparIdeas(s, ADMIN, async () => (llamadas++, "[]"), 300);
+    assert.equal(llamadas, 0);
+    const l = await listarIdeas(s, ADMIN);
+    assert.ok(l.ok && l.pendientes === 0 && l.ideas.length === 1 && l.ideas[0].mensajes === 2);
   });
 });
