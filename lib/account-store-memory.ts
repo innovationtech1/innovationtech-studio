@@ -2,6 +2,7 @@
 import type { Cifrado } from "./cifrado";
 import type { HiloSoporte, MensajeSoporte } from "./soporte";
 import { quitarNegocio, type Idea } from "./ideas";
+import type { Suscripcion } from "./avisos";
 import type {
   AccountStore,
   ConfigParcial,
@@ -55,6 +56,8 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
   const imagenes = new Map<string, { negocioId: string; imagen: string }>();
   const hilos = new Map<string, HiloSoporte>();
   const ideas = new Map<string, Idea>();
+  const aparatos = new Map<string, Suscripcion>();
+  let clavesAvisos: { publica: string; privada: string } | null = null;
   let contador = 0;
 
   const fila = (negocioId: string, mes: string) => {
@@ -233,6 +236,7 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
         imagenes.delete(m.id);
       }
       hilos.delete(negocioId);
+      for (const a of [...aparatos.values()]) if (a.negocioId === negocioId) aparatos.delete(a.id);
       const quedan = quitarNegocio([...ideas.values()], negocioId);
       ideas.clear();
       for (const i of quedan) ideas.set(i.id, i);
@@ -258,6 +262,14 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
     async soporteHilos() {
       return [...hilos.values()].map(copia).sort((a, b) => b.actualizado - a.actualizado);
     },
+    async soporteBorrarHilo(negocioId) {
+      for (const m of [...mensajes]) {
+        if (m.negocioId !== negocioId) continue;
+        mensajes.splice(mensajes.indexOf(m), 1);
+        imagenes.delete(m.id);
+      }
+      hilos.delete(negocioId);
+    },
     async soporteIdeasEscritas() {
       return mensajes.filter((m) => m.tipo === "idea" && m.de === "cliente").map(copia).sort((a, b) => a.fecha - b.fecha);
     },
@@ -269,6 +281,28 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
     },
     async ideasBorrar(ids) {
       for (const id of ids) ideas.delete(id);
+    },
+    async pushGuardar(x) {
+      aparatos.set(x.id, copia(x));
+    },
+    async pushDeUsuario(uid) {
+      return [...aparatos.values()].filter((a) => a.uid === uid).map(copia);
+    },
+    async pushDeNegocio(negocioId) {
+      return [...aparatos.values()].filter((a) => a.negocioId === negocioId).map(copia);
+    },
+    async pushTodas() {
+      return [...aparatos.values()].map(copia);
+    },
+    async pushBorrar(ids) {
+      for (const id of ids) aparatos.delete(id);
+    },
+    async pushClaves() {
+      return clavesAvisos ? { ...clavesAvisos } : null;
+    },
+    async pushGuardarClaves(c) {
+      clavesAvisos ??= { ...c };
+      return { ...clavesAvisos };
     },
     async borrarUsuario(uid, negocioId) {
       if (usuarios.get(uid)?.negocioId === negocioId) usuarios.delete(uid);

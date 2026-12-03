@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TEXTO_MAXIMO, type HiloSoporte, type MensajeSoporte, etiquetaTipo } from "@/lib/soporte";
 import { ImagenDeMensaje } from "../soporte";
+import BotonAvisos from "../boton-avisos";
 
 const CADA = 20_000; // la lista se revisa sola: así se ve casi en vivo cuando alguien escribe
 
@@ -25,6 +26,7 @@ export default function SoporteAdmin() {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [porBorrar, setPorBorrar] = useState(false); // se pidió eliminar: falta confirmar
   const fin = useRef<HTMLDivElement>(null);
   const abiertoRef = useRef(abierto);
   abiertoRef.current = abierto;
@@ -59,6 +61,7 @@ export default function SoporteAdmin() {
     setMensajes([]);
     setTexto("");
     setError("");
+    setPorBorrar(false);
     if (nuevo) {
       abiertoRef.current = nuevo;
       void cargarMensajes(nuevo).then(cargarHilos); // al abrirla queda como leída
@@ -77,14 +80,28 @@ export default function SoporteAdmin() {
     void cargarHilos();
   }
 
+  async function eliminar() {
+    if (!abierto || enviando) return;
+    setEnviando(true);
+    setError("");
+    const r = await pedir(`/api/admin/soporte?negocio=${encodeURIComponent(abierto)}`, { method: "DELETE" });
+    setEnviando(false);
+    setPorBorrar(false);
+    if (!r.ok) return setError(String(r.datos.error ?? "No se pudo eliminar."));
+    setAbierto("");
+    setMensajes([]);
+    void cargarHilos();
+  }
+
   const sinLeer = (hilos ?? []).reduce((s, h) => s + h.sinLeerSoporte, 0);
 
   return (
     <div className="adm-soporte">
       <p className="adm-vacio">
-        Lo que tus clientes y probadores escriben en «Sugerencias y ayuda». Se actualiza solo cada 20 segundos.{" "}
+        Lo que tus clientes y probadores escriben en «Sugerencias y ayuda». Se actualiza solo cada 20 segundos; con los avisos activados, tu teléfono suena aunque Studio esté cerrado.{" "}
         {hilos && (sinLeer > 0 ? <strong className="adm-mal">{sinLeer} sin leer</strong> : <span className="adm-bien">Todo leído.</span>)}
       </p>
+      <BotonAvisos para="admin" />
       {hilos?.length === 0 && <p className="adm-vacio">Todavía nadie ha escrito.</p>}
       <ul className="adm-hilos">
         {(hilos ?? []).map((h) => (
@@ -104,9 +121,9 @@ export default function SoporteAdmin() {
                 <div className="sop-lista">
                   {mensajes.length === 0 && <p className="adm-vacio">Cargando…</p>}
                   {mensajes.map((m) => (
-                    <div key={m.id} className={`sop-msg ${m.de === "soporte" ? "cliente" : "soporte"}`}>
+                    <div key={m.id} className={`sop-msg ${m.de === "soporte" ? "cliente" : m.de === "nova" ? "nova" : "soporte"}`}>
                       <span className="sop-meta">
-                        {m.de === "soporte" ? <strong>Tú</strong> : <>{etiquetaTipo(m.tipo)} · {m.autor}</>} · {fecha(m.fecha)}
+                        {m.de === "soporte" ? <strong>Tú</strong> : m.de === "nova" ? <strong>NOVA</strong> : <>{etiquetaTipo(m.tipo)} · {m.autor}</>} · {fecha(m.fecha)}
                       </span>
                       {m.conImagen && <ImagenDeMensaje id={m.id} />}
                       {m.texto && <p>{m.texto}</p>}
@@ -127,7 +144,27 @@ export default function SoporteAdmin() {
                   <button className="btn" disabled={enviando || !texto.trim()} onClick={() => void responder()}>
                     {enviando ? "Enviando…" : "Responder"}
                   </button>
+                  {!porBorrar && (
+                    <button className="btn ghost adm-borrar" disabled={enviando} onClick={() => setPorBorrar(true)}>
+                      Eliminar conversación
+                    </button>
+                  )}
                 </div>
+                {porBorrar && (
+                  <div className="adm-confirmar" role="alertdialog" aria-label="Confirmar eliminación">
+                    <p>
+                      ¿Eliminar toda la conversación con <strong>{h.negocio || "este negocio"}</strong>? Se borran sus mensajes e imágenes, también para el cliente, y <strong>no se puede deshacer</strong>. Las ideas que NOVA ya anotó se conservan.
+                    </p>
+                    <div className="adm-acciones">
+                      <button className="btn" disabled={enviando} onClick={() => void eliminar()}>
+                        Sí, eliminar
+                      </button>
+                      <button className="btn ghost" disabled={enviando} onClick={() => setPorBorrar(false)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </li>

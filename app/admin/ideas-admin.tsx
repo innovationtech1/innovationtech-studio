@@ -78,7 +78,7 @@ export default function IdeasAdmin() {
         <b className="adm-idea-votos" title="Negocios que la pidieron">{i.negocios}</b>
         <div>
           <strong>{i.titulo}</strong>
-          {ETIQUETA[i.estado] && <span className={`adm-idea-estado ${i.estado}`}>{ETIQUETA[i.estado]}</span>}
+          {ETIQUETA[i.estado] && <span className={`adm-idea-estado ${i.estado}`}>{i.porNova ? "NOVA: no es una idea" : ETIQUETA[i.estado]}</span>}
           <p>
             {i.resumen ? `${i.resumen} ` : ""}
             <em>
@@ -113,7 +113,7 @@ export default function IdeasAdmin() {
         )}
         {(i.estado === "hecha" || i.estado === "descartada") && (
           <button className="btn ghost" onClick={() => marcar(i.id, "nueva")}>
-            Regresar a la lista
+            {i.porNova ? "Sí es una idea" : "Regresar a la lista"}
           </button>
         )}
         <button className="btn ghost" aria-expanded={abierta === i.id} onClick={() => setAbierta(abierta === i.id ? "" : i.id)}>
@@ -139,7 +139,7 @@ export default function IdeasAdmin() {
   return (
     <div className="adm-ideas">
       <p className="adm-vacio">
-        NOVA lee las ideas que dejan en «Sugerencias y ayuda» y junta las que piden lo mismo. El número es cuántos negocios la pidieron. Marca «Construir» en la que quieras, toca «Copiar encargo» y pégalo en tu chat con Claude para que la construya.
+        NOVA lee las ideas que dejan en «Sugerencias y ayuda», aparta lo que no es una idea (saludos, pruebas) y junta las que piden lo mismo. El número es cuántos negocios la pidieron. Marca «Construir» en la que quieras, toca «Copiar encargo» y pégalo en tu chat con Claude para que la construya.
       </p>
       {leyendo && <p className="adm-vacio" role="status">NOVA está leyendo las ideas nuevas…</p>}
       {!leyendo && pendientes > 0 && (

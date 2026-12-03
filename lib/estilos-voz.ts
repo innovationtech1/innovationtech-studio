@@ -2,7 +2,7 @@
 // voz de NOVA como a la voz en off del reel. «Natural» deja el audio como llegó. Sin llamadas a ningún servicio.
 // La parte pura (parámetros, WAV) se prueba en Node; el proceso recibe el contexto de audio como dependencia.
 
-export type EstiloVoz = "natural" | "presentador" | "suave";
+export type EstiloVoz = "natural" | "presentador" | "narrador" | "cuento" | "suave";
 
 export const ESTILOS_VOZ: { id: EstiloVoz; nombre: string; descripcion: string }[] = [
   { id: "natural", nombre: "Natural", descripcion: "La voz tal como sale, sin efectos." },
@@ -11,6 +11,8 @@ export const ESTILOS_VOZ: { id: EstiloVoz; nombre: string; descripcion: string }
     nombre: "Voz grave de presentador de comerciales",
     descripcion: "Más grave, más lenta y con más cuerpo, como un anuncio de radio.",
   },
+  { id: "narrador", nombre: "Narrador de historias", descripcion: "Muy grave y pausada, como la voz que cuenta un documental." },
+  { id: "cuento", nombre: "Cuentacuentos", descripcion: "Cálida, a ritmo normal y con eco de sala, como quien cuenta una historia en voz alta." },
   { id: "suave", nombre: "Suave", descripcion: "Más cálida y tranquila, con un poco de ambiente." },
 ];
 
@@ -39,6 +41,26 @@ export function parametrosEstilo(id: EstiloVoz): ParametrosEstilo {
       pasaBajos: null,
       compresor: true,
       ambiente: 0,
+    };
+  if (id === "narrador")
+    return {
+      velocidad: 0.87,
+      graves: { hz: 150, db: 8 },
+      presencia: { hz: 2800, db: 4 },
+      agudos: null,
+      pasaBajos: null,
+      compresor: true,
+      ambiente: 0.08,
+    };
+  if (id === "cuento")
+    return {
+      velocidad: 0.96,
+      graves: { hz: 250, db: 3 },
+      presencia: null,
+      agudos: { hz: 4500, db: -4 },
+      pasaBajos: null,
+      compresor: false,
+      ambiente: 0.32,
     };
   if (id === "suave")
     return {

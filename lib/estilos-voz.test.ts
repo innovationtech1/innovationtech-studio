@@ -4,12 +4,14 @@ import { ESTILOS_VOZ, aplicarEstilo, estiloVoz, parametrosEstilo, wavDesdeCanal 
 
 // ---------- Lista y parámetros ----------
 
-test("ESTILOS_VOZ: solo Natural, presentador de comerciales y Suave, con esos nombres exactos", () => {
+test("ESTILOS_VOZ: Natural, presentador, los dos narradores y Suave, con esos nombres exactos", () => {
   assert.deepEqual(
     ESTILOS_VOZ.map((e) => [e.id, e.nombre]),
     [
       ["natural", "Natural"],
       ["presentador", "Voz grave de presentador de comerciales"],
+      ["narrador", "Narrador de historias"],
+      ["cuento", "Cuentacuentos"],
       ["suave", "Suave"],
     ],
   );
@@ -209,4 +211,33 @@ test("aplicarEstilo suave: el eco es siempre el mismo (generador con semilla)", 
   const a = await eco();
   assert.ok(a.some((x) => x !== 0));
   assert.deepEqual(await eco(), a);
+});
+
+test("parametrosEstilo: narrador es el más lento y grave de todos, con presencia y casi sin sala", () => {
+  const p = parametrosEstilo("narrador");
+  const anuncio = parametrosEstilo("presentador");
+  assert.ok(p.velocidad < anuncio.velocidad && p.velocidad >= 0.85);
+  assert.ok(p.graves && anuncio.graves && p.graves.db > anuncio.graves.db);
+  assert.ok(p.presencia && p.presencia.db > 0);
+  assert.equal(p.compresor, true);
+  assert.ok(p.ambiente > 0 && p.ambiente <= 0.1);
+});
+
+test("parametrosEstilo: cuentacuentos se distingue del narrador: casi a velocidad normal, cálido y con mucha más sala", () => {
+  const p = parametrosEstilo("cuento");
+  const n = parametrosEstilo("narrador");
+  assert.ok(p.velocidad >= 0.95 && p.velocidad < 1);
+  assert.ok(p.velocidad - n.velocidad >= 0.08);
+  assert.ok(p.agudos && p.agudos.db < 0);
+  assert.equal(p.pasaBajos, null);
+  assert.equal(p.compresor, false);
+  assert.ok(p.ambiente >= 0.25 && p.ambiente > parametrosEstilo("suave").ambiente);
+  assert.equal(estiloVoz("cuento"), "cuento");
+  assert.equal(estiloVoz("narrador"), "narrador");
+});
+
+test("aplicarEstilo narrador: se procesa y sale en WAV", async () => {
+  const { crear } = contextoFalso();
+  const b = await aplicarEstilo(mp3(), "narrador", crear);
+  assert.equal(b.type, "audio/wav");
 });

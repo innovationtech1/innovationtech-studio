@@ -42,5 +42,7 @@ export function colecciones() {
     soporteImagenes: `${p}soporte_imagenes`,
     soporteHilos: `${p}soporte_hilos`,
     ideas: `${p}ideas`,
+    pushAparatos: `${p}push_aparatos`,
+    secretos: `${p}secretos`,
   };
 }
