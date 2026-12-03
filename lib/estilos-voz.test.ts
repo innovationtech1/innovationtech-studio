@@ -213,20 +213,25 @@ test("aplicarEstilo suave: el eco es siempre el mismo (generador con semilla)", 
   assert.deepEqual(await eco(), a);
 });
 
-test("parametrosEstilo: narrador es pausado, grave y claro, con muy poca sala (como un documental)", () => {
+test("parametrosEstilo: narrador es el más lento y grave de todos, con presencia y casi sin sala", () => {
   const p = parametrosEstilo("narrador");
-  assert.ok(p.velocidad < 0.97 && p.velocidad >= 0.9);
-  assert.ok(p.graves && p.graves.db > 0 && p.presencia && p.presencia.db > 0);
+  const anuncio = parametrosEstilo("presentador");
+  assert.ok(p.velocidad < anuncio.velocidad && p.velocidad >= 0.85);
+  assert.ok(p.graves && anuncio.graves && p.graves.db > anuncio.graves.db);
+  assert.ok(p.presencia && p.presencia.db > 0);
   assert.equal(p.compresor, true);
   assert.ok(p.ambiente > 0 && p.ambiente <= 0.1);
 });
 
-test("parametrosEstilo: cuentacuentos es cálido y lento, con más ambiente y sin sonar apagado", () => {
+test("parametrosEstilo: cuentacuentos se distingue del narrador: casi a velocidad normal, cálido y con mucha más sala", () => {
   const p = parametrosEstilo("cuento");
-  assert.ok(p.velocidad < 0.97);
-  assert.ok(p.agudos && p.agudos.db < 0 && p.agudos.db >= -4);
+  const n = parametrosEstilo("narrador");
+  assert.ok(p.velocidad >= 0.95 && p.velocidad < 1);
+  assert.ok(p.velocidad - n.velocidad >= 0.08);
+  assert.ok(p.agudos && p.agudos.db < 0);
   assert.equal(p.pasaBajos, null);
-  assert.ok(p.ambiente > parametrosEstilo("narrador").ambiente);
+  assert.equal(p.compresor, false);
+  assert.ok(p.ambiente >= 0.25 && p.ambiente > parametrosEstilo("suave").ambiente);
   assert.equal(estiloVoz("cuento"), "cuento");
   assert.equal(estiloVoz("narrador"), "narrador");
 });
