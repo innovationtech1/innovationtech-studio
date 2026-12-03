@@ -142,9 +142,11 @@ test("crear en la prueba gratis: modelo del demo, prioridad 3 y foto bajo demo/"
   const t = m.videos.todos()[0];
   assert.equal(t.prioridad, 3);
   assert.equal(t.costoCentavos, COSTO_DEMO);
-  // La prueba solo incluye 1 toma
+  // La prueba solo incluye 2 tomas
   const otra = await crearVideo(req(), { tomas: [{ imagenKey: foto("b", "n1", true), movimiento: "" }] }, m.deps);
-  assert.ok(!otra.ok && otra.status === 429);
+  assert.ok(otra.ok);
+  const tercera = await crearVideo(req(), { tomas: [{ imagenKey: foto("c", "n1", true), movimiento: "" }] }, m.deps);
+  assert.ok(!tercera.ok && tercera.status === 429);
 });
 
 test("crear en Básico con saldo del paquete Video: prioridad 2 y sale del saldo", async () => {
