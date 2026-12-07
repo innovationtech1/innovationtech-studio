@@ -725,7 +725,8 @@ h3.step { font-size: 18px; margin: 28px 0 8px; }
 .nova-frase span.leida { color: var(--paper); background: color-mix(in srgb, var(--signal) 28%, transparent); box-shadow: 0 2px 0 var(--signal); }
 @keyframes nova-frase-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nova-frase { animation: none; } }
-.nova-vivo { margin-top: 8px; }
+.chat-hello.nova-frase { min-height: 0; margin: 0 0 4px; animation: none; }
+.nova-vivo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; min-height: 40px; }
 .nova-vivo.on { border-color: var(--signal); color: var(--signal); }
 .chat-suggestions { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 14px; }
 .chat-suggestions button { text-align: left; padding: 12px 14px; border-radius: var(--radius-inner); border: 1px solid var(--line); background: var(--ink); color: var(--paper); font: 500 14px/1.4 var(--body); cursor: pointer; transition: border-color 0.15s, background 0.15s; }

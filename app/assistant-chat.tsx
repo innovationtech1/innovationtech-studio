@@ -37,7 +37,19 @@ import {
   type Sugerencia,
 } from "@/lib/nova-sugerencias";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
-import { CACHE_VIVO, CAMBIO_FRASE_MS, FRASES_VIVO, claveAudioVivo, debeHablarVivo, fraseVivo, palabrasDe, palabrasLeidas } from "@/lib/nova-vivo";
+import {
+  CACHE_VIVO,
+  CAMBIO_FRASE_MS,
+  FRASES_VIVO,
+  accionVivo,
+  claveAudioVivo,
+  debeHablarVivo,
+  fraseVivo,
+  palabrasDe,
+  palabrasLeidas,
+  saludoDelDia,
+  textoSaludo,
+} from "@/lib/nova-vivo";
 import { ESTILOS_VOZ, aplicarEstilo, estiloVoz } from "@/lib/estilos-voz";
 import type { Settings } from "@/lib/types";
 import { mensajeConFoto } from "@/lib/foto-contexto";
@@ -146,12 +158,14 @@ export default function AssistantChat({
   brand,
   onImage,
   onEditor,
+  onVideo,
   seccion,
 }: {
   settings: Settings;
   brand: Brand;
   onImage: (prompt: string) => void;
   onEditor: (text: string) => void;
+  onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
   seccion?: string; // dónde está la persona cuando el chat flota sobre otra sección (lib/nova-flotante.ts)
 }) {
   const valorCuenta = useCuenta();
@@ -180,6 +194,11 @@ export default function AssistantChat({
   const [vivo, setVivo] = usePersistentState("nova:vivo", false);
   const [fraseIdx, setFraseIdx] = useState(0);
   const [leidas, setLeidas] = useState<number | null>(null);
+  const [conSaludo, setConSaludo] = useState(false); // lo que NOVA lee empieza por el saludo de arriba
+  // Saludo con la hora del día y el nombre del negocio (la hora se pone al abrir, ya en el aparato)
+  const [saludoDia, setSaludoDia] = useState<string>("Hola");
+  useEffect(() => setSaludoDia(saludoDelDia(new Date().getHours())), []);
+  const hola = textoSaludo(tr(saludoDia), brand.name || "", tr("¿Qué creamos hoy?"));
   const [ajustes, setAjustes] = useState(false);
   const [vozSonando, setVozSonando] = useState(false);
   const [probando, setProbando] = useState<string | null>(null);
@@ -316,6 +335,7 @@ export default function AssistantChat({
           leyendoSugerencia.current = false;
           fraseSonando.current = null;
           setLeidas(null);
+          setConSaludo(false);
           setSpeaking(null);
           setProbando(null);
           vozPrueba.current = null;
@@ -330,16 +350,23 @@ export default function AssistantChat({
     leyendoSugerencia.current = false;
     fraseSonando.current = null;
     setLeidas(null);
+    setConSaludo(false);
     voz().decir(texto);
   };
   const callar = () => vozRef.current?.callar();
   // En vivo: NOVA dice la frase de bienvenida que está en pantalla, y se va resaltando
-  const decirFrase = (i: number) => {
-    const frase = tr(fraseVivo(i));
+  // La primera vez de la visita va con el saludo personal por delante (si caben los dos en un solo audio).
+  const decirFrase = (i: number, saludo: string | null = null) => {
+    const sola = tr(fraseVivo(i));
+    const junta = saludo ? `${saludo} ${sola}` : sola;
+    const frase = trozosDeVoz(junta).length === 1 ? junta : sola;
+    // Lo que NOVA dice en vivo se guarda en el aparato, para no pagarlo cada vez
+    for (const t of trozosDeVoz(frase)) frasesFijas.current.add(t);
     hablar(frase);
     if (!vozRef.current?.hablando()) return;
     fraseSonando.current = frase;
     setLeidas(0);
+    setConSaludo(frase !== sola);
     yaSaludo.current = true;
     ultimaVozVivo.current = Date.now();
   };
@@ -347,8 +374,16 @@ export default function AssistantChat({
     const encender = !vivo;
     setVivo(encender);
     if (encender) {
-      if (messages.length === 0) decirFrase(fraseIdx);
+      if (messages.length === 0) decirFrase(fraseIdx, yaSaludo.current ? null : hola);
     } else if (fraseSonando.current) callar();
+  };
+  // «Hazlo»: hace lo que dice la frase de bienvenida que está en pantalla
+  const accion = accionVivo(fraseIdx);
+  const hacerFrase = () => {
+    if (!accion) return;
+    if (fraseSonando.current) callar();
+    if (accion.tipo === "mensaje") send(tr(accion.mensaje));
+    else onVideo?.();
   };
   // Callar al salir y al cambiar de pestaña o esconder la app
   useEffect(() => {
@@ -361,9 +396,9 @@ export default function AssistantChat({
   }, []);
 
   // Lo último de la pantalla, para revisarlo cada 5 s sin reiniciar el reloj en cada cambio
-  const ahora = useRef({ streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" });
+  const ahora = useRef({ streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, hola, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" });
   useEffect(() => {
-    ahora.current = { streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" };
+    ahora.current = { streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, hola, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" };
   });
 
   // Sugerencias cuando el cliente lleva 45 s sin hacer nada con NOVA a la vista (máx. 1 cada 3 min)
@@ -389,7 +424,7 @@ export default function AssistantChat({
         desdeUltimaVozMs: t - ultimaVozVivo.current,
         inactivoMs: t - ultimaActividad.current,
       });
-      if (hablaVivo) decirFrase(a.fraseIdx);
+      if (hablaVivo) decirFrase(a.fraseIdx, yaSaludo.current ? null : a.hola);
       if (a.sugerencia || !a.sugerenciasOn) return;
       const ok = debeSugerir({
         inactivoMs: t - ultimaActividad.current,
@@ -705,22 +740,35 @@ export default function AssistantChat({
       <div className="chat-list" ref={listRef} aria-live="polite">
         {messages.length === 0 ? (
           <div className="chat-empty">
-            <p className="chat-hello">{brand.name ? `Hola, ${brand.name}. ¿Qué creamos hoy?` : "Hola. ¿Qué creamos hoy?"}</p>
-            <p className="muted nova-frase" key={fraseIdx} data-no-translate>
-              {palabrasDe(tr(fraseVivo(fraseIdx))).map((palabra, i) => (
-                <span key={i} className={leidas !== null && i < leidas ? "leida" : undefined}>
+            <p className="chat-hello nova-frase" data-no-translate>
+              {palabrasDe(hola).map((palabra, i) => (
+                <span key={i} className={conSaludo && leidas !== null && i < leidas ? "leida" : undefined}>
                   {palabra}{" "}
                 </span>
               ))}
             </p>
-            <button
-              className={`btn ghost small nova-vivo ${vivo ? "on" : ""}`}
-              onClick={alternarVivo}
-              aria-pressed={vivo}
-              aria-label={vivo ? "Apagar NOVA en vivo" : "Activar NOVA en vivo"}
-            >
-              <Radio size={15} aria-hidden /> En vivo
-            </button>
+            <p className="muted nova-frase" key={fraseIdx} data-no-translate>
+              {palabrasDe(tr(fraseVivo(fraseIdx))).map((palabra, i) => (
+                <span key={i} className={leidas !== null && i + (conSaludo ? palabrasDe(hola).length : 0) < leidas ? "leida" : undefined}>
+                  {palabra}{" "}
+                </span>
+              ))}
+            </p>
+            <div className="nova-vivo-fila">
+              <button
+                className={`btn ghost small nova-vivo ${vivo ? "on" : ""}`}
+                onClick={alternarVivo}
+                aria-pressed={vivo}
+                aria-label={vivo ? "Apagar NOVA en vivo" : "Activar NOVA en vivo"}
+              >
+                <Radio size={15} aria-hidden /> En vivo
+              </button>
+              {accion && (accion.tipo === "mensaje" || onVideo) && (
+                <button className="btn small" onClick={hacerFrase}>
+                  Hazlo
+                </button>
+              )}
+            </div>
             <div className="chat-suggestions nova-atajos">
               {ATAJOS.map((a) => (
                 <button key={a.id} onClick={() => send(tr(a.mensaje), undefined, a.id)}>
