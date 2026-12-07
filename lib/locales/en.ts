@@ -977,6 +977,7 @@ export const EN: Record<string, string> = {
   "Términos": "Terms",
   "Privacidad": "Privacy",
   "← Volver a Studio": "← Back to Studio",
+  "Panel de NOVA ↗": "NOVA panel ↗",
   "Ya confirmé mi correo": "I've confirmed my email",
   "Reenviar correo": "Resend email",
   "Te enviamos otro enlace. Revisa también Spam.": "We sent you another link. Check Spam too.",

@@ -53,6 +53,9 @@ const saldoTexto = (s: Saldo, signo = "") => {
   return partes.length ? partes.join(signo ? ", " : " · ") : "—";
 };
 
+// Panel de NOVA en el sitio de InnovationTECH (se puede cambiar con NEXT_PUBLIC_PANEL_NOVA_URL)
+const PANEL_NOVA = process.env.NEXT_PUBLIC_PANEL_NOVA_URL || "https://innovationtechone.com/admin";
+
 export default function PaginaAdmin() {
   if (!CUENTAS_ON) {
     return (
@@ -125,7 +128,13 @@ function Lista() {
     <main className="adm">
       <div className="adm-encabezado">
         <h1>Panel de administrador</h1>
-        <a className="btn small ghost" href="/">← Volver a Studio</a>
+        <div className="adm-encabezado-botones">
+          {/* El panel de NOVA (fichas y pruebas) vive en el sitio de la agencia; pide su propio inicio de sesión */}
+          <a className="btn small" href={PANEL_NOVA} target="_blank" rel="noopener noreferrer">
+            Panel de NOVA ↗
+          </a>
+          <a className="btn small ghost" href="/">← Volver a Studio</a>
+        </div>
       </div>
       {filas && <Resumen filas={filas} />}
 
