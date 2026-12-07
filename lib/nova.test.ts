@@ -222,3 +222,10 @@ test("instruccionesNova: actúa primero, ajustes sobre la pieza e imágenes solo
   assert.match(rapida, /no propongas imágenes/);
   assert.match(creativa, /Solo cuando escribas una pieza de marketing/);
 });
+
+test("instruccionesNova: trato prudente (tono, admitir lo que no sabe, no repetirse, decir qué entendió)", () => {
+  const t = instruccionesNova({ english: false, cuenta: null });
+  for (const regla of ["Ajusta el tono a la persona", "no lo sé", "No te repitas", "di en una línea qué entendiste"]) assert.ok(t.includes(regla), regla);
+  // Las reglas que protegen al negocio siguen ahí
+  for (const regla of ["Nunca inventes precios", "No prometas resultados", "No pidas datos sensibles"]) assert.ok(t.includes(regla), regla);
+});
