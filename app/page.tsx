@@ -36,6 +36,7 @@ import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
 import PublicarTexto from "./texto-adjunto";
 import VideoVivo from "./video-vivo";
+import MisTomas from "./mis-tomas";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import FotoAdjunta from "./foto-adjunta";
 import { temaConFoto } from "@/lib/foto-contexto";
@@ -600,6 +601,9 @@ export default function Home() {
           onUsar={usarEn}
           visible={tab === "galeria"}
         />
+        {conSoporte && (
+          <MisTomas visible={tab === "galeria"} onGuardar={(blob, prompt) => galleryStore.add([{ kind: "video", blob, prompt }])} />
+        )}
       </div>
       <div hidden={tab !== "marca"}>
         <BrandKit

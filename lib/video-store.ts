@@ -39,6 +39,7 @@ export type TrabajoVideo = {
   cacheLlave: string;
   desdeCache?: boolean;
   error?: string; // motivo del último fallo (para el administrador; sin datos secretos)
+  conservar?: boolean; // la pidió un administrador: su clip se guarda fuera de demo/ (no vence)
 };
 
 export type OpcionesEnvio = { costo: number; dia: string; tope: number; simultaneos: number; ahora: number; envio: string };
@@ -67,6 +68,10 @@ export interface VideoStore {
   trabajoEnCurso(cacheLlave: string): Promise<TrabajoVideo | null>;
   // Borra todos los trabajos de un negocio y sus contadores del día (al borrar la cuenta). Devuelve cuántos trabajos eran.
   borrarTrabajosDeNegocio(negocioId: string): Promise<number>;
+  // Todos los trabajos de un negocio, hasta `limite`, sin orden (para «Mis tomas con IA»).
+  trabajosDeNegocio(negocioId: string, limite: number): Promise<TrabajoVideo[]>;
+  // Apunta esos trabajos a la copia nueva de su clip (rescate de demo/ a la carpeta permanente).
+  moverClip(ids: string[], clipKey: string): Promise<void>;
   // Los actualizados desde `ms`, del más nuevo al más viejo (para el resumen del administrador).
   trabajosDesde(ms: number, limite: number): Promise<TrabajoVideo[]>;
   contarEnviados(): Promise<number>;
@@ -200,6 +205,16 @@ export function firestoreVideoStore(): VideoStore {
       // Un solo campo en la consulta (sin índice compuesto); el estado se filtra aquí
       const docs = (await trabajos().where("cacheLlave", "==", cacheLlave).get()).docs.map(deDoc);
       return docs.filter((t) => t.estado === "en_fila" || t.estado === "enviado").sort((x, y) => x.creado - y.creado)[0] ?? null;
+    },
+    async trabajosDeNegocio(negocioId, limite) {
+      return (await trabajos().where("negocioId", "==", negocioId).limit(limite).get()).docs.map(deDoc);
+    },
+    async moverClip(ids, clipKey) {
+      for (let i = 0; i < ids.length; i += 400) {
+        const lote = db().batch();
+        for (const id of ids.slice(i, i + 400)) lote.update(trabajos().doc(id), { clipKey });
+        await lote.commit();
+      }
     },
     async trabajosDesde(ms, limite) {
       return (await trabajos().where("actualizado", ">=", ms).orderBy("actualizado", "desc").limit(limite).get()).docs.map(deDoc);
