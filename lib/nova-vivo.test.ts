@@ -2,7 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EN } from "./locales/en";
 import { MAX_VOZ_NOVA, trozosDeVoz } from "./nova-voz";
-import { ENTRE_VOCES_VIVO_MS, FRASES_VIVO, INACTIVO_VIVO_MS, claveAudioVivo, debeHablarVivo, fraseVivo, palabrasDe, palabrasLeidas } from "./nova-vivo";
+import {
+  ENTRE_VOCES_VIVO_MS,
+  FRASES_VIVO,
+  INACTIVO_VIVO_MS,
+  MENSAJES_VIVO,
+  accionVivo,
+  claveAudioVivo,
+  debeHablarVivo,
+  fraseVivo,
+  palabrasDe,
+  palabrasLeidas,
+  saludoDelDia,
+  textoSaludo,
+} from "./nova-vivo";
 
 test("las frases caben en un solo audio, se leen tal cual y tienen traducción", () => {
   assert.ok(FRASES_VIVO.length >= 4);
@@ -62,4 +75,30 @@ test("la llave del audio guardado cambia con la frase, la voz y el idioma", () =
   assert.notEqual(a, claveAudioVivo(FRASES_VIVO[0], "es-otra", "es"));
   assert.notEqual(a, claveAudioVivo(FRASES_VIVO[0], "es-estrella", "en"));
   assert.match(a, /^\/__nova-vivo\/es\/es-estrella\/[a-z0-9]+-\d+$/);
+});
+
+test("el saludo va con la hora del día y con el nombre del negocio", () => {
+  assert.equal(saludoDelDia(5), "Buenos días");
+  assert.equal(saludoDelDia(11), "Buenos días");
+  assert.equal(saludoDelDia(12), "Buenas tardes");
+  assert.equal(saludoDelDia(18), "Buenas tardes");
+  assert.equal(saludoDelDia(19), "Buenas noches");
+  assert.equal(saludoDelDia(0), "Buenas noches");
+  assert.equal(saludoDelDia(4), "Buenas noches");
+  assert.equal(textoSaludo("Buenas tardes", "  Tortas   Tortuga ", "¿Qué creamos hoy?"), "Buenas tardes, Tortas Tortuga. ¿Qué creamos hoy?");
+  assert.equal(textoSaludo("Buenos días", "", "¿Qué creamos hoy?"), "Buenos días. ¿Qué creamos hoy?");
+  for (const t of ["Buenos días", "Buenas tardes", "Buenas noches", "¿Qué creamos hoy?"]) assert.ok(EN[t], `falta en inglés: ${t}`);
+  // saludo + frase caben en un solo audio con un nombre de negocio normal (así el resaltado coincide)
+  const junto = `${textoSaludo("Buenas noches", "Taquería y Mariscos El Pelón de San Antonio", "¿Qué creamos hoy?")} ${FRASES_VIVO[0]}`;
+  assert.equal(trozosDeVoz(junto).length, 1);
+});
+
+test("«Hazlo»: solo algunas frases llevan acción, y sus mensajes tienen traducción", () => {
+  assert.equal(accionVivo(0), null);
+  assert.deepEqual(accionVivo(2), { tipo: "video" });
+  assert.deepEqual(accionVivo(2 + FRASES_VIVO.length), { tipo: "video" });
+  const a = accionVivo(1);
+  assert.ok(a && a.tipo === "mensaje" && a.mensaje.length > 20);
+  assert.ok(MENSAJES_VIVO.length >= 1);
+  for (const m of MENSAJES_VIVO) assert.ok(EN[m], `falta en inglés: ${m}`);
 });

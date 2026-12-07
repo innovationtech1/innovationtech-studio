@@ -13,6 +13,32 @@ export const FRASES_VIVO: readonly string[] = [
   "Puedo cambiar un texto las veces que quieras, hasta que quede a tu gusto.",
 ];
 
+// «Hazlo»: algunas frases se pueden tocar para hacer justo lo que dicen.
+// mensaje: se le manda a NOVA en el chat; video: lleva a la sección Videos.
+export type AccionVivo = { tipo: "mensaje"; mensaje: string } | { tipo: "video" };
+const ACCIONES: Record<number, AccionVivo> = {
+  1: { tipo: "mensaje", mensaje: "Quiero una publicación para las redes de mi negocio. Pregúntame lo que necesites saber y después escríbela." },
+  2: { tipo: "video" },
+};
+export const MENSAJES_VIVO: string[] = Object.values(ACCIONES).flatMap((a) => (a.tipo === "mensaje" ? [a.mensaje] : []));
+export function accionVivo(i: number): AccionVivo | null {
+  const n = FRASES_VIVO.length;
+  return ACCIONES[((Math.trunc(i) % n) + n) % n] ?? null;
+}
+
+// Saludo según la hora del aparato (0 a 23)
+export type SaludoDia = "Buenos días" | "Buenas tardes" | "Buenas noches";
+export function saludoDelDia(hora: number): SaludoDia {
+  if (hora >= 5 && hora < 12) return "Buenos días";
+  if (hora >= 12 && hora < 19) return "Buenas tardes";
+  return "Buenas noches";
+}
+// «Buenas tardes, Tortas Tortuga. ¿Qué creamos hoy?» (sin nombre: «Buenas tardes. ¿Qué creamos hoy?»)
+export function textoSaludo(saludo: string, marca: string, pregunta: string): string {
+  const nombre = marca.replace(/\s+/g, " ").trim();
+  return `${saludo}${nombre ? `, ${nombre}` : ""}. ${pregunta}`;
+}
+
 export const CAMBIO_FRASE_MS = 8000; // cada cuánto cambia la frase en pantalla
 export const ENTRE_VOCES_VIVO_MS = 180_000; // habla sola como máximo una vez cada 3 min
 export const INACTIVO_VIVO_MS = 45_000; // y solo si el cliente lleva 45 s sin hacer nada
