@@ -11,6 +11,7 @@ import {
   ImagePlus,
   MessageSquarePlus,
   PenLine,
+  Radio,
   RefreshCw,
   Settings as IconoAjustes,
   Sparkles,
@@ -35,7 +36,8 @@ import {
   sinIdeasDeImagen,
   type Sugerencia,
 } from "@/lib/nova-sugerencias";
-import { FRASE_PRUEBA, crearVozNova, vocesNova, vozNova } from "@/lib/nova-voz";
+import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
+import { CACHE_VIVO, CAMBIO_FRASE_MS, FRASES_VIVO, claveAudioVivo, debeHablarVivo, fraseVivo, palabrasDe, palabrasLeidas } from "@/lib/nova-vivo";
 import { ESTILOS_VOZ, aplicarEstilo, estiloVoz } from "@/lib/estilos-voz";
 import type { Settings } from "@/lib/types";
 import { mensajeConFoto } from "@/lib/foto-contexto";
@@ -50,6 +52,29 @@ import NovaAvatar, { type EstadoNova } from "./nova-avatar";
 // con un toque, se le puede hablar con el micrófono y, si el cliente se queda quieto,
 // le sugiere algo (de una lista local, sin gastar IA). Con «NOVA habla» encendido lee en voz alta
 // las sugerencias y cada respuesta, con su propia voz (Aura-2, ruta /api/nova/voz).
+// Con «NOVA en vivo», en la pantalla de inicio saluda y cada tanto dice sola una frase de bienvenida,
+// que se va resaltando palabra por palabra mientras la lee (lib/nova-vivo.ts).
+
+// Ritmo aproximado de la voz, para resaltar cuando el audio no dice cuánto dura
+const LETRAS_POR_SEGUNDO = 15;
+
+// El audio de una frase fija guardado en este aparato (si el navegador no deja guardar, se pide de nuevo)
+async function audioGuardado(llave: string): Promise<Blob | null> {
+  try {
+    const r = await (await caches.open(CACHE_VIVO)).match(llave);
+    const b = r ? await r.blob() : null;
+    return b && b.size > 0 ? b : null;
+  } catch {
+    return null;
+  }
+}
+async function guardarAudio(llave: string, audio: Blob) {
+  try {
+    if (audio.size > 0) await (await caches.open(CACHE_VIVO)).put(llave, new Response(audio, { headers: { "content-type": audio.type || "audio/mpeg" } }));
+  } catch {
+    /* sin espacio o sin permiso: no pasa nada */
+  }
+}
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
@@ -151,6 +176,10 @@ export default function AssistantChat({
   const [estiloGuardado, setEstilo] = usePersistentState<string>("nova:estilo", "natural");
   const [habla, setHabla] = usePersistentState("nova:habla", false);
   const [sugerenciasOn, setSugerenciasOn] = usePersistentState("nova:sugerencias", true);
+  // «NOVA en vivo» (apagado al inicio): la frase de bienvenida que se ve y cuántas palabras lleva leídas
+  const [vivo, setVivo] = usePersistentState("nova:vivo", false);
+  const [fraseIdx, setFraseIdx] = useState(0);
+  const [leidas, setLeidas] = useState<number | null>(null);
   const [ajustes, setAjustes] = useState(false);
   const [vozSonando, setVozSonando] = useState(false);
   const [probando, setProbando] = useState<string | null>(null);
@@ -161,6 +190,9 @@ export default function AssistantChat({
   const ultimaActividad = useRef(Date.now());
   const ultimaSugerencia = useRef(0);
   const interactuo = useRef(false); // tocó o escribió algo en esta visita (antes, NOVA no habla sola)
+  const fraseSonando = useRef<string | null>(null); // la frase de bienvenida que NOVA está leyendo (para resaltarla)
+  const yaSaludo = useRef(false); // en vivo: ya saludó en esta visita
+  const ultimaVozVivo = useRef(0);
 
   const chat = chats.find((c) => c.id === currentId) || null;
   const messages = useMemo(() => chat?.messages || [], [chat]);
@@ -180,6 +212,11 @@ export default function AssistantChat({
   useEffect(() => {
     vozActual.current = { cfHeaders, voz: vozElegida.id, habla, estilo };
   });
+  // Las frases fijas tal como las pide la voz (en el idioma de la pantalla)
+  const frasesFijas = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    frasesFijas.current = new Set(FRASES_VIVO.flatMap((f) => trozosDeVoz(tr(f))));
+  }, [lang]);
   const leyendoSugerencia = useRef(false); // lo que suena es una sugerencia (se calla si apagan Sugerencias)
   const vozPrueba = useRef<string | null>(null); // la voz de «Probar» (si no, la elegida)
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -189,15 +226,24 @@ export default function AssistantChat({
     (vozRef.current ??= crearVozNova({
       pedir: async (text, signal) => {
         const { cfHeaders: h, voz: elegida, estilo: e } = vozActual.current;
-        const res = await fetch("/api/nova/voz", {
-          method: "POST",
-          signal,
-          headers: { "content-type": "application/json", ...h },
-          body: JSON.stringify({ text, lang: getLang(), voice: vozPrueba.current ?? elegida }),
-        });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
+        const vozPedida = vozPrueba.current ?? elegida;
+        // Las frases fijas de «En vivo» se guardan en el aparato: su audio se pide (y se paga) una sola vez
+        const llave = frasesFijas.current.has(text) ? claveAudioVivo(text, vozPedida, getLang()) : null;
+        const guardado = llave ? await audioGuardado(llave) : null;
+        let bruto: Blob;
+        if (guardado) bruto = guardado;
+        else {
+          const res = await fetch("/api/nova/voz", {
+            method: "POST",
+            signal,
+            headers: { "content-type": "application/json", ...h },
+            body: JSON.stringify({ text, lang: getLang(), voice: vozPedida }),
+          });
+          if (!res.ok) throw new Error(`Error ${res.status}`);
+          bruto = await res.blob();
+          if (llave) void guardarAudio(llave, bruto);
+        }
         // El estilo se hace en el aparato, mientras suena el trozo anterior (si falla, suena sin estilo)
-        const bruto = await res.blob();
         return e === "natural" ? bruto : aplicarEstilo(await bruto.arrayBuffer(), e);
       },
       reproducir: (b) =>
@@ -219,6 +265,17 @@ export default function AssistantChat({
           terminar.current = () => fin();
           a.onended = () => fin();
           a.onerror = () => fin(new Error("audio"));
+          // Si lo que suena es la frase de bienvenida, se resalta al ritmo del audio
+          const frase = fraseSonando.current;
+          if (frase) {
+            const seguir = () => {
+              if (audioRef.current !== a || fraseSonando.current !== frase) return;
+              const dura = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : frase.length / LETRAS_POR_SEGUNDO;
+              setLeidas(palabrasLeidas(frase, a.currentTime / dura));
+              requestAnimationFrame(seguir);
+            };
+            requestAnimationFrame(seguir);
+          }
           a.play().catch((e) => fin(e || new Error("audio")));
         }),
       // Si el audio no llega: la voz del aparato
@@ -235,6 +292,17 @@ export default function AssistantChat({
           terminar.current = fin;
           u.onend = fin;
           u.onerror = fin;
+          // La voz del aparato no avisa bien por dónde va: el resaltado se calcula por el tiempo
+          const frase = fraseSonando.current;
+          if (frase) {
+            const inicio = performance.now();
+            const seguir = () => {
+              if (terminar.current !== fin || fraseSonando.current !== frase) return;
+              setLeidas(palabrasLeidas(frase, ((performance.now() - inicio) / 1000) * (LETRAS_POR_SEGUNDO / frase.length)));
+              requestAnimationFrame(seguir);
+            };
+            requestAnimationFrame(seguir);
+          }
           synth.speak(u);
         }),
       detener: () => {
@@ -246,6 +314,8 @@ export default function AssistantChat({
         setVozSonando(h);
         if (!h) {
           leyendoSugerencia.current = false;
+          fraseSonando.current = null;
+          setLeidas(null);
           setSpeaking(null);
           setProbando(null);
           vozPrueba.current = null;
@@ -258,9 +328,28 @@ export default function AssistantChat({
     setProbando(null);
     vozPrueba.current = prueba;
     leyendoSugerencia.current = false;
+    fraseSonando.current = null;
+    setLeidas(null);
     voz().decir(texto);
   };
   const callar = () => vozRef.current?.callar();
+  // En vivo: NOVA dice la frase de bienvenida que está en pantalla, y se va resaltando
+  const decirFrase = (i: number) => {
+    const frase = tr(fraseVivo(i));
+    hablar(frase);
+    if (!vozRef.current?.hablando()) return;
+    fraseSonando.current = frase;
+    setLeidas(0);
+    yaSaludo.current = true;
+    ultimaVozVivo.current = Date.now();
+  };
+  const alternarVivo = () => {
+    const encender = !vivo;
+    setVivo(encender);
+    if (encender) {
+      if (messages.length === 0) decirFrase(fraseIdx);
+    } else if (fraseSonando.current) callar();
+  };
   // Callar al salir y al cambiar de pestaña o esconder la app
   useEffect(() => {
     const oculto = () => document.hidden && vozRef.current?.callar();
@@ -272,9 +361,9 @@ export default function AssistantChat({
   }, []);
 
   // Lo último de la pantalla, para revisarlo cada 5 s sin reiniciar el reloj en cada cambio
-  const ahora = useRef({ streaming, input, interim, micActivo, sugerencia, sugerenciasOn, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" });
+  const ahora = useRef({ streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" });
   useEffect(() => {
-    ahora.current = { streaming, input, interim, micActivo, sugerencia, sugerenciasOn, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" };
+    ahora.current = { streaming, input, interim, micActivo, sugerencia, sugerenciasOn, vivo, fraseIdx, vacio: messages.length === 0, cuenta: cuentaParaNova(valorCuenta), marca: brand.name || "" };
   });
 
   // Sugerencias cuando el cliente lleva 45 s sin hacer nada con NOVA a la vista (máx. 1 cada 3 min)
@@ -287,9 +376,21 @@ export default function AssistantChat({
     for (const e of eventos) window.addEventListener(e, actividad, { passive: true, capture: true });
     const reloj = window.setInterval(() => {
       const a = ahora.current;
-      if (a.sugerencia || !a.sugerenciasOn) return;
       const t = Date.now();
       const visible = document.visibilityState === "visible" && !!sectionRef.current && sectionRef.current.offsetParent !== null;
+      // En vivo: saluda al primer toque y luego dice una frase cada 3 min si el cliente está quieto
+      const hablaVivo = debeHablarVivo({
+        vivo: a.vivo,
+        interactuo: interactuo.current,
+        bienvenidaVisible: visible && a.vacio,
+        hablando: !!vozRef.current?.hablando(),
+        ocupado: a.streaming || a.micActivo || !!a.interim || !!a.input.trim(),
+        yaSaludo: yaSaludo.current,
+        desdeUltimaVozMs: t - ultimaVozVivo.current,
+        inactivoMs: t - ultimaActividad.current,
+      });
+      if (hablaVivo) decirFrase(a.fraseIdx);
+      if (a.sugerencia || !a.sugerenciasOn) return;
       const ok = debeSugerir({
         inactivoMs: t - ultimaActividad.current,
         desdeUltimaMs: t - ultimaSugerencia.current,
@@ -321,6 +422,15 @@ export default function AssistantChat({
     };
   }, []);
 
+  // La frase de bienvenida cambia cada 8 s (no mientras NOVA la está leyendo ni con la app escondida)
+  useEffect(() => {
+    const reloj = window.setInterval(() => {
+      if (fraseSonando.current || document.visibilityState !== "visible" || !ahora.current.vacio) return;
+      setFraseIdx((i) => (i + 1) % FRASES_VIVO.length);
+    }, CAMBIO_FRASE_MS);
+    return () => window.clearInterval(reloj);
+  }, []);
+
   const saveMessages = (id: string, msgs: Msg[], title?: string) =>
     setChats((all) => {
       const exists = all.some((c) => c.id === id);
@@ -333,6 +443,7 @@ export default function AssistantChat({
   // atajo: el botón de inicio que lo pidió («studio», «plan», «comercial», «ideas»), para elegir el modelo
   async function send(text: string, base?: Msg[], atajo?: string) {
     if (streaming || viendoFoto) return;
+    if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
     // Con una foto adjunta, NOVA primero la ve y lo que vio viaja con el mensaje (lib/foto-contexto.ts)
     if (foto && !base) {
@@ -494,6 +605,13 @@ export default function AssistantChat({
             </span>
           </label>
           <label className="nova-interruptor">
+            <input type="checkbox" checked={vivo} onChange={alternarVivo} />
+            <span>
+              <strong>NOVA en vivo</strong>
+              <span className="muted">Saluda y habla sola de vez en cuando en la pantalla de inicio.</span>
+            </span>
+          </label>
+          <label className="nova-interruptor">
             <input
               type="checkbox"
               checked={sugerenciasOn}
@@ -588,7 +706,21 @@ export default function AssistantChat({
         {messages.length === 0 ? (
           <div className="chat-empty">
             <p className="chat-hello">{brand.name ? `Hola, ${brand.name}. ¿Qué creamos hoy?` : "Hola. ¿Qué creamos hoy?"}</p>
-            <p className="muted">Soy NOVA. Te ayudo con textos, ideas y con cómo usar Studio. Escribe o toca el micrófono para hablar.</p>
+            <p className="muted nova-frase" key={fraseIdx} data-no-translate>
+              {palabrasDe(tr(fraseVivo(fraseIdx))).map((palabra, i) => (
+                <span key={i} className={leidas !== null && i < leidas ? "leida" : undefined}>
+                  {palabra}{" "}
+                </span>
+              ))}
+            </p>
+            <button
+              className={`btn ghost small nova-vivo ${vivo ? "on" : ""}`}
+              onClick={alternarVivo}
+              aria-pressed={vivo}
+              aria-label={vivo ? "Apagar NOVA en vivo" : "Activar NOVA en vivo"}
+            >
+              <Radio size={15} aria-hidden /> En vivo
+            </button>
             <div className="chat-suggestions nova-atajos">
               {ATAJOS.map((a) => (
                 <button key={a.id} onClick={() => send(tr(a.mensaje), undefined, a.id)}>
