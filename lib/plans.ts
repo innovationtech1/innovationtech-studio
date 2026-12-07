@@ -254,8 +254,11 @@ export function esPaquete(x: unknown): x is PaqueteId {
 }
 
 // Modelo de video según el plan: la prueba usa el económico.
-export function modeloDePlan(plan: Plan): NivelModelo {
-  return plan === "prueba" ? "demo" : "estandar";
+// Desde el 7 dic 2026 la prueba gratis usa la misma calidad que los planes de pago (768P): la primera
+// toma que ve un cliente es la que lo convence. El nivel «demo» se conserva en la configuración por si
+// más adelante se quiere una prueba más barata; hoy ningún plan lo usa.
+export function modeloDePlan(_plan: Plan): NivelModelo {
+  return "estandar";
 }
 
 // Lugar en la fila: 1 = Pro con lo incluido en el mes, 2 = con saldo de paquete, 3 = prueba.

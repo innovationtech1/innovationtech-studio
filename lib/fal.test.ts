@@ -97,7 +97,7 @@ test("entradaDeModelo: cada familia de modelos recibe los parámetros que acepta
   });
   // Otros (Wan…): duración como texto y la resolución que diga la configuración; sin movimiento va uno genérico
   assert.deepEqual(entradaDeModelo({ id: "fal-ai/wan-25-preview/image-to-video", resolucion: "480p" }, "https://img", "", 5), {
-    image_url: "https://img", prompt: "Subtle natural motion, slow cinematic camera move", duration: "5", resolution: "480p",
+    image_url: "https://img", prompt: "Natural, lively motion of the subject with a smooth cinematic camera move, realistic and sharp", duration: "5", resolution: "480p",
   });
 });
 
