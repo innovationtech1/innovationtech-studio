@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { cuentasActivas, requireAccess } from "./account";
 import { esCorreoAdmin } from "./account-api";
 import { firestoreStore, type AccountStore } from "./account-store";
+import { promptDeMovimiento } from "./movimientos";
 import {
   cancelarFal,
   entradaDeModelo,
@@ -407,7 +408,7 @@ async function despacharCon(m: Mundo, cfgLeida?: PlanesConfig): Promise<{ enviad
         const imagen = m.r2.firmar("GET", t.imagenKey, SEGUNDOS_FOTO_FAL);
         const webhook = `${m.base}/api/video-ia/aviso?t=${encodeURIComponent(t.id)}&s=${t.secreto}&e=${envio}`;
         const mod = v.modelos[t.nivel];
-        const entrada = entradaDeModelo(mod, imagen, t.movimiento, v.segundosToma);
+        const entrada = entradaDeModelo(mod, imagen, promptDeMovimiento(t.movimiento), v.segundosToma);
         try {
           e = await m.fal.enviar(mod.id, entrada, webhook);
         } catch (err) {

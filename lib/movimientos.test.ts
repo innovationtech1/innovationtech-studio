@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MOVIMIENTOS, movimientoAlAzar } from "./movimientos";
+import { MOVIMIENTOS, movimientoAlAzar, promptDeMovimiento } from "./movimientos";
+import { normalizarMovimiento } from "./plans";
 
 test("movimientos: una docena de opciones con nombre corto y descripción que cabe en el campo", () => {
   assert.ok(MOVIMIENTOS.length >= 10 && MOVIMIENTOS.length <= 14);
@@ -29,4 +30,34 @@ test("al azar: con el azar de verdad siempre devuelve algo válido", () => {
     const t = movimientoAlAzar("");
     assert.ok(t.length > 40 && t.length <= 300);
   }
+});
+
+test("al modelo le llega inglés: los movimientos de la lista, tal como los guarda el servidor", () => {
+  for (const m of MOVIMIENTOS) {
+    assert.ok(/^[\x20-\x7E]+$/.test(m.en) && m.en.length >= 20 && m.en.length <= 300, m.id);
+    assert.equal(promptDeMovimiento(m.texto), m.en);
+    assert.equal(promptDeMovimiento(normalizarMovimiento(m.texto)), m.en); // en minúsculas, como llega
+  }
+  // Ya no piden lentitud (salvo «Cámara lenta», que es justo eso)
+  for (const m of MOVIMIENTOS.filter((x) => x.id !== "lenta")) {
+    assert.ok(!/despacio|lentamente|\blent[oa]\b/i.test(m.texto), m.id);
+    assert.ok(!/\bslow/i.test(m.en), m.id);
+  }
+});
+
+test("al modelo le llega inglés: los textos de antes (videos ya armados) y los «Sorpréndeme»", () => {
+  assert.equal(promptDeMovimiento("la cámara se acerca despacio al sujeto, con movimiento suave y cinematográfico"), MOVIMIENTOS[0].en);
+  for (const azar of [0, 0.3, 0.6, 0.99]) {
+    const t = movimientoAlAzar("", () => azar);
+    const en = promptDeMovimiento(normalizarMovimiento(t));
+    assert.ok(/^[\x20-\x7E]+$/.test(en), en);
+    assert.ok(en.endsWith("Cinematic style, fluid and realistic motion."), en);
+  }
+  for (let i = 0; i < 60; i++) assert.ok(/^[\x20-\x7E]+$/.test(promptDeMovimiento(movimientoAlAzar(""))));
+});
+
+test("lo que escribe el cliente con sus palabras se manda tal cual", () => {
+  assert.equal(promptDeMovimiento("  que el taco gire y salga humo  "), "que el taco gire y salga humo");
+  assert.equal(promptDeMovimiento(""), "");
+  assert.equal(promptDeMovimiento("zoom"), "zoom");
 });
