@@ -1415,3 +1415,5 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .adm-confirmar p { margin: 0 0 10px; font-size: 14px; }
 .sop-msg.nova { border-color: color-mix(in srgb, var(--go) 35%, transparent); }
 .sop-escribiendo { margin: 0; color: var(--fog); font-size: 14px; font-style: italic; }
+
+.adm-encabezado-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
