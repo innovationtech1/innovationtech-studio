@@ -150,7 +150,7 @@ test("LIMITE de textos usa la palabra 'mensajes y textos'", async () => {
 test("LIMITE en prueba usa el mensaje de la prueba", async () => {
   const store = tienda(
     { estado: "prueba", plan: null, origen: null, pagadoHasta: undefined, pruebaHasta: AHORA + 5 * MIN },
-    { [`n1_${MES}`]: { imagenes: 3 } },
+    { [`n1_${MES}`]: { imagenes: 30 } },
   );
   const a = await requireAccess(req(), { herramienta: "imagenes", contador: "imagenes", clavePropia: false }, { store, verify, now: AHORA });
   assert.ok(!a.ok);
@@ -477,14 +477,16 @@ test("clave guardada no salta el plan: pausado y sin plan siguen bloqueados", as
 // ── Tomas con IA (video híbrido) ─────────────────────────────────────────────
 const TOMA = { herramienta: "video_ia", contador: "tomas_ia", clavePropia: false } as const;
 
-test("tomas con IA en prueba: 1 incluida sin clave de Replicate; la segunda → 429", async () => {
+test("tomas con IA en prueba: 2 incluidas sin clave de Replicate; la tercera → 429", async () => {
   const store = tienda({ estado: "prueba", plan: null, origen: null, pagadoHasta: undefined, pruebaHasta: AHORA + 5 * MIN });
   const a = await requireAccess(req(), TOMA, { store, verify, now: AHORA });
   assert.ok(a.ok && a.contado && a.plan === "prueba");
   assert.deepEqual(a.ok && a.reserva, { delMes: 1, delSaldo: 0 });
   assert.equal(a.ok && a.mes, MES);
   const b = await requireAccess(req(), TOMA, { store, verify, now: AHORA });
-  assert.ok(!b.ok && b.status === 429 && b.codigo === "LIMITE");
+  assert.ok(b.ok && b.contado);
+  const c = await requireAccess(req(), TOMA, { store, verify, now: AHORA });
+  assert.ok(!c.ok && c.status === 429 && c.codigo === "LIMITE");
 });
 
 test("tomas con IA en básico: sin saldo → 429 con «tomas con IA»; con saldo de paquete → ok", async () => {

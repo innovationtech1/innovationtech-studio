@@ -141,9 +141,11 @@ test("crear en la prueba gratis: misma calidad que los planes de pago (768P), pr
   const t = m.videos.todos()[0];
   assert.equal(t.prioridad, 3);
   assert.equal(t.costoCentavos, COSTO);
-  // La prueba solo incluye 1 toma
+  // La prueba solo incluye 2 tomas
   const otra = await crearVideo(req(), { tomas: [{ imagenKey: foto("b", "n1", true), movimiento: "" }] }, m.deps);
-  assert.ok(!otra.ok && otra.status === 429);
+  assert.ok(otra.ok);
+  const tercera = await crearVideo(req(), { tomas: [{ imagenKey: foto("c", "n1", true), movimiento: "" }] }, m.deps);
+  assert.ok(!tercera.ok && tercera.status === 429);
 });
 
 test("crear en Básico con saldo del paquete Video: prioridad 2 y sale del saldo", async () => {

@@ -115,7 +115,7 @@ test("puedeUsar: herramientas por plan", () => {
 test("limiteMes: contadores por plan", () => {
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "imagenes"), 300);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "subtitulos"), 250);
-  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "textos"), 10);
+  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "textos"), 100);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "voces"), 0);
 });
 
@@ -281,7 +281,7 @@ test("pasarATarjetaDisponible: sin fecha de pago → no", () => {
 // ── Video híbrido: tomas con IA ──────────────────────────────────────────────
 
 test("tomas con IA: valores por defecto del contador, el paquete y la herramienta", () => {
-  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "tomas_ia"), 1);
+  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "tomas_ia"), 2);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "tomas_ia"), 0);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "tomas_ia"), 20);
   assert.deepEqual(DEFAULT_CONFIG.paquetes.video, { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro"] });
