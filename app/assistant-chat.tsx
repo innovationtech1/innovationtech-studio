@@ -6,6 +6,8 @@ import remarkGfm from "remark-gfm";
 import {
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   History,
   ImagePlus,
@@ -160,13 +162,15 @@ export default function AssistantChat({
   onEditor,
   onVideo,
   seccion,
+  encoger,
 }: {
   settings: Settings;
   brand: Brand;
   onImage: (prompt: string) => void;
   onEditor: (text: string) => void;
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
-  seccion?: string; // dónde está la persona cuando el chat flota sobre otra sección (lib/nova-flotante.ts)
+  seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
+  encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
 }) {
   const valorCuenta = useCuenta();
   const [chats, setChats] = usePersistentState<Chat[]>("chat:conversaciones", []);
@@ -412,7 +416,8 @@ export default function AssistantChat({
     const reloj = window.setInterval(() => {
       const a = ahora.current;
       const t = Date.now();
-      const visible = document.visibilityState === "visible" && !!sectionRef.current && sectionRef.current.offsetParent !== null;
+      // encogida (arriba de otra sección) la lista no se ve: ahí NOVA no habla sola
+      const visible = document.visibilityState === "visible" && !!listRef.current && listRef.current.offsetParent !== null;
       // En vivo: saluda al primer toque y luego dice una frase cada 3 min si el cliente está quieto
       const hablaVivo = debeHablarVivo({
         vivo: a.vivo,
@@ -604,6 +609,12 @@ export default function AssistantChat({
           </div>
         </div>
         <div className="actions">
+          {encoger && (
+            <button className="btn ghost small nova-encoger" onClick={encoger.alternar} aria-expanded={!encoger.encogida}>
+              {encoger.encogida ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+              {encoger.encogida ? "Abrir a NOVA" : "Encoger"}
+            </button>
+          )}
           <button className="btn ghost small" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
             <History size={16} aria-hidden /> Conversaciones
           </button>

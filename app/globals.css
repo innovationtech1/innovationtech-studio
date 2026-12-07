@@ -1239,6 +1239,11 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-fab:hover > span:not(.nova-avatar), .nova-fab:focus-visible > span:not(.nova-avatar) { max-width: 200px; opacity: 1; }
 .nova-fab:hover { transform: translateY(-2px); border-color: var(--signal); }
 .nova-fab:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+/* NOVA arriba de una sección (Imágenes, Editor, Videos, Galería, Mi marca): mismo formato que en Textos, más bajita */
+.nova-arriba .chat-list { min-height: 0; max-height: min(46vh, 460px); }
+.nova-arriba.encogida .chat-card > :not(.nova-head) { display: none; }
+.nova-arriba.encogida .nova-head .actions > :not(.nova-encoger) { display: none; }
+.nova-arriba.encogida .chat-card { padding-top: 10px; padding-bottom: 10px; }
 .nova-velo { position: fixed; inset: 0; z-index: 80; background: rgba(3, 6, 15, 0.6); }
 .nova-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 90; width: min(520px, 100vw); padding: 14px; overflow-y: auto; background: var(--ink); border-left: 1px solid var(--line); box-shadow: -18px 0 50px rgba(0, 0, 0, 0.5); animation: nova-entra 0.2s ease-out; }
 .nova-panel > .card { margin-bottom: 0; }

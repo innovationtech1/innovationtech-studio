@@ -9,8 +9,15 @@ test("lugarDeNova: en Textos → Asistente el chat va en su sitio y no hay botó
   assert.deepEqual(lugarDeNova({ tab: "texto", textMode: "chat", panel: true }), { chat: "sitio", boton: false });
 });
 
-test("lugarDeNova: en cualquier otra parte hay botón, y al abrirlo el chat flota y el botón se quita", () => {
-  for (const [tab, textMode] of [["imagen", "chat"], ["video", "post"], ["editor", "chat"], ["galeria", "chat"], ["marca", "chat"], ["config", "chat"], ["texto", "post"], ["texto", "calendario"]] as const) {
+test("lugarDeNova: en Imágenes, Editor, Videos, Galería y Mi marca el chat va a la vista, arriba, sin botón flotante", () => {
+  for (const tab of ["imagen", "editor", "video", "galeria", "marca"] as const) {
+    assert.deepEqual(lugarDeNova({ tab, textMode: "post", panel: false }), { chat: "arriba", boton: false }, tab);
+    assert.deepEqual(lugarDeNova({ tab, textMode: "chat", panel: true }), { chat: "arriba", boton: false }, tab);
+  }
+});
+
+test("lugarDeNova: en Configuración y en los formularios de Textos hay botón, y al abrirlo el chat flota y el botón se quita", () => {
+  for (const [tab, textMode] of [["config", "chat"], ["texto", "post"], ["texto", "calendario"]] as const) {
     assert.deepEqual(lugarDeNova({ tab, textMode, panel: false }), { chat: "oculto", boton: true }, `${tab}/${textMode}`);
     assert.deepEqual(lugarDeNova({ tab, textMode, panel: true }), { chat: "panel", boton: false }, `${tab}/${textMode}`);
   }

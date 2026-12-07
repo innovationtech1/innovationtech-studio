@@ -978,6 +978,8 @@ export const EN: Record<string, string> = {
   "Privacidad": "Privacy",
   "← Volver a Studio": "← Back to Studio",
   "Mis tomas con IA": "My AI shots",
+  "Encoger": "Shrink",
+  "Abrir a NOVA": "Open NOVA",
   "Actualizar": "Refresh",
   "Tus tomas animadas quedan guardadas en la nube, en tu cuenta. Las ves desde cualquier aparato con solo iniciar sesión.": "Your animated shots are saved in the cloud, in your account. You can see them from any device just by signing in.",
   "Cargando tus tomas…": "Loading your shots…",
