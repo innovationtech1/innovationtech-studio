@@ -321,7 +321,7 @@ test("mezclarConfig mezcla videoIa sin perder los valores por defecto", () => {
 test("tomas con IA: costo, modelo y prioridad", () => {
   assert.equal(costoTomaCentavos(DEFAULT_CONFIG, "estandar"), 20);
   assert.equal(costoTomaCentavos(DEFAULT_CONFIG, "demo"), 13);
-  assert.equal(modeloDePlan("prueba"), "demo");
+  assert.equal(modeloDePlan("prueba"), "estandar"); // la prueba gratis ya usa la calidad de los planes de pago
   assert.equal(modeloDePlan("basico"), "estandar");
   assert.equal(modeloDePlan("pro"), "estandar");
   assert.equal(prioridadToma("pro", false), 1);

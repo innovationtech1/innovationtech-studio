@@ -462,6 +462,7 @@ export default function Home() {
           seccion={nova.chat === "panel" ? seccionDeNova({ tab, textMode, imageMode, videoMode }) : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
+          onVideo={() => (setNovaPanel(false), go("video"))}
         />
       </div>
       {nova.boton && ready && (

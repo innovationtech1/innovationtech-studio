@@ -13,7 +13,6 @@ const HOY = "2026-11-10";
 const MIN = 60 * 1000;
 const MODELO = DEFAULT_CONFIG.videoIa.modelos.estandar.id;
 const COSTO = 20; // centavos por toma de pago (768P)
-const COSTO_DEMO = 13; // centavos por toma de la prueba (480P)
 const foto = (letra: string, negocioId = "n1", demo = false) => `${demo ? "demo/" : ""}negocios/${negocioId}/fotos/${letra.repeat(64)}.jpg`;
 
 function negocio(extra: Partial<Negocio> = {}): Negocio {
@@ -133,15 +132,15 @@ test("crear: 2 tomas en Pro se descuentan, se despachan al momento y suman al ga
   assert.ok(!JSON.stringify(r).includes(t.secreto));
 });
 
-test("crear en la prueba gratis: modelo del demo, prioridad 3 y foto bajo demo/", async () => {
+test("crear en la prueba gratis: misma calidad que los planes de pago (768P), prioridad 3 y foto bajo demo/", async () => {
   const m = mundo(PRUEBA);
   const r = await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "" }] }, m.deps);
   assert.ok(r.ok);
   assert.equal(m.enviados[0].modelo, MODELO);
-  assert.equal(m.enviados[0].input.resolution, "480P");
+  assert.equal(m.enviados[0].input.resolution, "768P");
   const t = m.videos.todos()[0];
   assert.equal(t.prioridad, 3);
-  assert.equal(t.costoCentavos, COSTO_DEMO);
+  assert.equal(t.costoCentavos, COSTO);
   // La prueba solo incluye 2 tomas
   const otra = await crearVideo(req(), { tomas: [{ imagenKey: foto("b", "n1", true), movimiento: "" }] }, m.deps);
   assert.ok(otra.ok);
@@ -915,14 +914,14 @@ test("baseDePedido: el aviso de fal va a la misma versión del sitio que recibi�
   assert.equal(baseDePedido(new Request("http://localhost:3000/api/video-ia"), {}), "http://localhost:3000");
 });
 
-test("hasta 4 tomas con IA por video; la prueba y los planes de pago no comparten caché (otra resolución)", async () => {
+test("hasta 4 tomas con IA por video; la prueba y los planes de pago comparten caché (misma calidad)", async () => {
   const m = mundo();
   const r = await crearVideo(req(), { tomas: ["a", "b", "c", "d"].map((l) => ({ imagenKey: foto(l), movimiento: "" })) }, m.deps);
   assert.ok(r.ok && r.trabajos.length === 4);
   assert.equal(m.store.uso("n1", MES).tomas_ia, 4);
   const demo = mundo(PRUEBA);
   await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "" }] }, demo.deps);
-  assert.notEqual(demo.videos.todos()[0].cacheLlave, m.videos.todos()[0].cacheLlave);
+  assert.equal(demo.videos.todos()[0].cacheLlave, m.videos.todos()[0].cacheLlave);
 });
 
 // ── Pulido antes del lanzamiento ─────────────────────────────────────────────
