@@ -5,8 +5,12 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowUp,
+  ArrowUpRight,
   AudioLines,
   Check,
+  Clapperboard,
+  Download,
+  Loader2,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -27,6 +31,8 @@ import {
 import { Brand, brandContext } from "@/lib/brand";
 import type { CuentaNova } from "@/lib/nova";
 import { friendlyError } from "@/lib/errors";
+import { toDataUrl } from "@/lib/media-store";
+import { dataUrlReducida } from "@/lib/resize";
 import { getLang, tr } from "@/lib/i18n";
 import { usePersistentState } from "@/lib/persist";
 import { phrases } from "@/lib/phrases";
@@ -34,6 +40,8 @@ import {
   SUGERENCIAS,
   debeSugerir,
   ideasDeImagen,
+  imagenPedida,
+  sinCrearImagen,
   siguienteSugerencia,
   sinIdeaAMedias,
   sinIdeasDeImagen,
@@ -92,7 +100,11 @@ async function guardarAudio(llave: string, audio: Blob) {
   }
 }
 
-type Msg = { role: "user" | "assistant"; content: string };
+// foto: miniatura de la foto que la persona adjuntó. imagen: la que NOVA creó dentro del chat
+// (mini = miniatura que se guarda con la conversación; la imagen completa queda en la Galería).
+type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string };
+type Msg = { role: "user" | "assistant"; content: string; foto?: string; imagen?: ImagenChat };
+const LADO_MINI = 480; // lado de la miniatura que se guarda con la conversación
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
 
 // Reconocimiento de voz del navegador (Chrome, Edge, Safari), para la plática de manos libres
@@ -182,6 +194,9 @@ export default function AssistantChat({
   onVideo,
   seccion,
   encoger,
+  onGuardarImagen,
+  onEditarImagen,
+  onImagenAVideo,
 }: {
   settings: Settings;
   brand: Brand;
@@ -190,6 +205,10 @@ export default function AssistantChat({
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
+  // Imagen creada dentro del chat: guardarla en la Galería, llevarla al Editor o a un video
+  onGuardarImagen?: (url: string, prompt: string) => void;
+  onEditarImagen?: (src: string) => void;
+  onImagenAVideo?: (src: string) => void;
 }) {
   const valorCuenta = useCuenta();
   const [chats, setChats] = usePersistentState<Chat[]>("chat:conversaciones", []);
@@ -511,11 +530,56 @@ export default function AssistantChat({
     });
 
   // atajo: el botón de inicio que lo pidió («studio», «plan», «comercial», «ideas»), para elegir el modelo
+  // ---------- Imágenes dentro del chat ----------
+  const completas = useRef(new Map<string, string>()); // la imagen completa de esta visita (la conversación guarda la miniatura)
+  const [grande, setGrande] = useState<string | null>(null);
+  const ponerImagen = (chatId: string, lugar: number, imagen: ImagenChat) =>
+    setChats((all) => all.map((c) => (c.id === chatId ? { ...c, messages: c.messages.map((m, i) => (i === lugar && m.role === "assistant" ? { ...m, imagen } : m)) } : c)));
+  // Crea la imagen (cuenta como una imagen del plan), la guarda en la Galería y la muestra en ese mensaje
+  async function crearImagen(chatId: string, lugar: number, base: ImagenChat) {
+    ponerImagen(chatId, lugar, { ...base, estado: "creando", error: undefined });
+    try {
+      const cf = settings.imageProvider === "cloudflare";
+      const res = await fetch("/api/image", {
+        method: "POST",
+        headers: cf ? { "content-type": "application/json", ...cfHeaders } : { "content-type": "application/json", "x-replicate-key": settings.replicateKey },
+        body: JSON.stringify({
+          prompt: base.prompt,
+          aspectRatio: "1:1",
+          count: 1,
+          provider: settings.imageProvider,
+          model: cf ? settings.cfImageModel : settings.imageModel,
+          refModel: settings.cfRefModel,
+          editModel: settings.editModel,
+          references: [],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const url: string | undefined = Array.isArray(data?.urls) ? data.urls[0] : undefined;
+      if (!res.ok || !url) throw new Error(data?.error || `Error ${res.status}`);
+      const completa = await toDataUrl(url);
+      completas.current.set(base.id, completa);
+      onGuardarImagen?.(completa, base.prompt);
+      const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => completa);
+      ponerImagen(chatId, lugar, { ...base, estado: "lista", mini, error: undefined });
+    } catch (e) {
+      ponerImagen(chatId, lugar, { ...base, estado: "error", error: friendlyError((e as Error).message) });
+    }
+  }
+  const imagenDe = (im: ImagenChat) => completas.current.get(im.id) ?? im.mini ?? "";
+  const descargarImagen = (im: ImagenChat) => {
+    const a = document.createElement("a");
+    a.href = imagenDe(im);
+    a.download = "innovationtech-imagen.jpg";
+    a.click();
+  };
+
   // conversar: el mensaje viene de la plática por voz (respuesta corta, rápida y siempre en voz alta)
   async function send(text: string, base?: Msg[], atajo?: string, conversar = false) {
     if (streaming || viendoFoto) return;
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
+    let fotoMini: string | undefined; // la foto adjunta, en chiquito, para verla en el chat
     // Con una foto adjunta, NOVA primero la ve y lo que vio viaja con el mensaje (lib/foto-contexto.ts)
     if (foto && !base) {
       setViendoFoto(true);
@@ -525,6 +589,7 @@ export default function AssistantChat({
       const descripcion = visto.descripciones[0];
       if (!descripcion) setAvisoFoto(visto.error || "No pude ver la foto.");
       content = mensajeConFoto(content, descripcion);
+      fotoMini = await dataUrlReducida(foto, LADO_MINI, 0.8).catch(() => undefined);
       setFoto(null);
     }
     if (!content) return;
@@ -535,7 +600,7 @@ export default function AssistantChat({
     setPicker(null);
     const id = currentId && chat ? currentId : newId();
     if (id !== currentId) setCurrentId(id);
-    const history: Msg[] = [...(base ?? messages), { role: "user", content }];
+    const history: Msg[] = [...(base ?? messages), { role: "user", content, ...(fotoMini ? { foto: fotoMini } : {}) }];
     const title = base ?? messages.length ? undefined : titleOf(content);
     saveMessages(id, [...history, { role: "assistant", content: "" }], title);
     setInput("");
@@ -552,7 +617,8 @@ export default function AssistantChat({
             ? { "content-type": "application/json", ...cfHeaders }
             : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
         body: JSON.stringify({
-          messages: history,
+          // Solo viaja el texto (sin fotos ni imágenes). De una imagen que NOVA creó viaja su descripción, para poder pedirle cambios
+          messages: history.map((m) => ({ role: m.role, content: m.imagen ? `${m.content}\n(Imagen que creaste: ${m.imagen.prompt})` : m.content })),
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
@@ -573,7 +639,7 @@ export default function AssistantChat({
         saveMessages(id, [...history, { role: "assistant", content: out }]);
         // En la plática, NOVA empieza a hablar con la primera oración completa, sin esperar el resto
         if (conversar && dichoHasta < 0 && conv.current.activo) {
-          const listo = listoParaDecir(out);
+          const listo = listoParaDecir(sinCrearImagen(out));
           if (listo) {
             dichoHasta = listo.corte;
             hablar(listo.decir);
@@ -581,12 +647,21 @@ export default function AssistantChat({
         }
       }
       if (!out.trim()) throw new Error("La IA no respondió. Intenta de nuevo.");
+      // ¿Pidió una imagen? La etiqueta se quita de lo que se guarda, se muestra y se lee; la imagen se crea aquí mismo
+      const pedido = imagenPedida(out);
+      const limpio = sinCrearImagen(out) || (pedido ? tr("Va, te la estoy creando.") : out);
+      if (pedido) {
+        out = limpio;
+        const imagen: ImagenChat = { estado: "creando", prompt: pedido, id: newId() };
+        saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
+        void crearImagen(id, history.length, imagen);
+      }
       if (conversar) {
         if (conv.current.activo) {
-          if (dichoHasta < 0) hablar(out);
-          else if (out.slice(dichoHasta).trim()) voz().agregar(out.slice(dichoHasta));
+          if (dichoHasta < 0) hablar(limpio);
+          else if (limpio.slice(dichoHasta).trim()) voz().agregar(limpio.slice(dichoHasta));
         }
-      } else if (vozActual.current.habla && !document.hidden) hablar(out);
+      } else if (vozActual.current.habla && !document.hidden) hablar(limpio);
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         if (!out.trim()) saveMessages(id, history);
@@ -980,14 +1055,16 @@ export default function AssistantChat({
           messages.map((m, i) =>
             m.role === "user" ? (
               <div key={i} className="msg user" data-no-translate>
-                {m.content}
+                {m.foto && <img className="msg-foto" src={m.foto} alt="" onClick={() => setGrande(m.foto!)} />}
+                {/* Con la foto a la vista, la nota interna «(Foto adjunta: …)» no hace falta en pantalla */}
+                {m.foto ? m.content.replace(/\s*\((?:Foto adjunta|Attached photo):[\s\S]*\)\s*$/, "") : m.content}
               </div>
             ) : (
               <div key={i} className="msg assistant">
                 <div className="msg-body" data-no-translate>
                   {m.content ? (
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {streaming && i === messages.length - 1 ? sinIdeaAMedias(m.content) : stripPrompt(m.content)}
+                      {streaming && i === messages.length - 1 ? sinCrearImagen(sinIdeaAMedias(m.content)) : stripPrompt(m.content)}
                     </ReactMarkdown>
                   ) : (
                     <span className="typing" aria-label="Escribiendo">
@@ -1018,14 +1095,58 @@ export default function AssistantChat({
                     )}
                   </div>
                 )}
+                {m.imagen && (
+                  <div className="msg-imagen">
+                    {m.imagen.estado === "creando" && (
+                      <div className="msg-imagen-espera" role="status">
+                        <Loader2 size={18} className="spin" aria-hidden /> Creando tu imagen…
+                      </div>
+                    )}
+                    {m.imagen.estado === "error" && (
+                      <div className="error" style={{ margin: 0 }}>
+                        {m.imagen.error || "No se pudo crear la imagen."}{" "}
+                        <button className="btn ghost small" onClick={() => void crearImagen(currentId, i, m.imagen!)}>
+                          Intentar otra vez
+                        </button>
+                      </div>
+                    )}
+                    {m.imagen.estado === "lista" && m.imagen.mini && (
+                      <>
+                        <img src={imagenDe(m.imagen)} alt={m.imagen.prompt} onClick={() => setGrande(imagenDe(m.imagen!))} />
+                        <div className="msg-actions">
+                          <button onClick={() => descargarImagen(m.imagen!)}>
+                            <Download size={15} aria-hidden /> Descargar
+                          </button>
+                          {onEditarImagen && (
+                            <button onClick={() => onEditarImagen(imagenDe(m.imagen!))}>
+                              <PenLine size={15} aria-hidden /> Editar
+                            </button>
+                          )}
+                          {onImagenAVideo && (
+                            <button onClick={() => onImagenAVideo(imagenDe(m.imagen!))}>
+                              <Clapperboard size={15} aria-hidden /> Usar en un video
+                            </button>
+                          )}
+                          <button onClick={() => void crearImagen(currentId, i, { ...m.imagen!, id: newId() })} title="Crea otra versión con la misma descripción (usa 1 imagen de tu plan)">
+                            <RefreshCw size={15} aria-hidden /> Otra versión
+                          </button>
+                        </div>
+                        <p className="muted msg-imagen-nota">Quedó guardada en tu Galería.</p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {m.content && !(streaming && i === messages.length - 1) && ideasDeImagen(m.content).length > 0 && (
                   <div className="nova-ideas">
                     <p className="muted">Ideas de imagen</p>
                     {ideasDeImagen(m.content).map((idea, k) => (
                       <div key={k} className="nova-idea">
                         <span data-no-translate>{idea}</span>
+                        <button disabled={m.imagen?.estado === "creando"} onClick={() => void crearImagen(currentId, i, { estado: "creando", prompt: idea, id: newId() })} title="Crea la imagen aquí, en el chat (usa 1 imagen de tu plan)">
+                          <ImagePlus size={15} aria-hidden /> Crear aquí
+                        </button>
                         <button onClick={() => onImage(idea)}>
-                          <ImagePlus size={15} aria-hidden /> Crear esta imagen
+                          <ArrowUpRight size={15} aria-hidden /> Abrir en Imágenes
                         </button>
                       </div>
                     ))}
@@ -1047,6 +1168,18 @@ export default function AssistantChat({
         )}
       </div>
 
+      {grande && (
+        <div className="lightbox" onClick={() => setGrande(null)}>
+          <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
+            <img src={grande} alt="" />
+            <div className="actions">
+              <button className="btn ghost small" onClick={() => setGrande(null)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {error && (
         <div className="error">
           {error}{" "}
