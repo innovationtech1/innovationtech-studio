@@ -102,7 +102,7 @@ import {
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 
-import { Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
+import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
 // al cambiar de sección, editar, cerrar o recargar la app. El modelo está en lib/linea-tiempo.ts.
 
@@ -164,6 +164,8 @@ export default function ReelStudio({
   // Todo lo que escribes se guarda: no se pierde al cambiar de pestaña ni al cerrar la app.
   const [topic, setTopic] = usePersistentState("reel:tema", "");
   const [format, setFormat] = usePersistentState<ReelFormat>("reel:formato", "9:16");
+  // Las secciones del editor van en pestañas: se ve una a la vez y la última abierta se recuerda
+  const [seccion, setSeccion] = usePersistentState<"clips" | "voz" | "musica" | "marca" | "formato">("reel:seccion", "clips");
   const [guardados, setClips] = usePersistentState<Clip[]>(
     "reel:escenas-datos",
     clipsIniciales(),
@@ -1691,7 +1693,7 @@ export default function ReelStudio({
         <>
           <span>Marca «Con IA» en las fotos que quieras animar y presiona «Generar con IA». Después graba el video.</span>
           <div className="actions">
-            <button className="btn ghost small" onClick={() => tituloClips.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            <button className="btn ghost small" onClick={() => (setSeccion("clips"), setTimeout(() => tituloClips.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50))}>
               Ir a los clips
             </button>
             <button className="btn ghost small" onClick={() => setSecNova(null)}>
@@ -2017,6 +2019,26 @@ export default function ReelStudio({
 
       {tarjetaDeNova}
 
+      {/* Secciones en pestañas: barra lateral en computadora, fila arriba en celular */}
+      <div className="reel-cuerpo">
+      <div className="tool-tabs" role="tablist" aria-label="Secciones del video">
+        {(
+          [
+            ["clips", Clapperboard, "Clips", clips.some(presente)],
+            ["voz", Mic, "Voz", !!voice],
+            ["musica", Music, "Música", musicOn],
+            ["marca", BadgeCheck, "Marca", !!(brandName || cta)],
+            ["formato", Ratio, "Formato", false],
+          ] as const
+        ).map(([id, Icono, nombre, listo]) => (
+          <button key={id} role="tab" aria-selected={seccion === id} className={seccion === id ? "active" : ""} onClick={() => setSeccion(id)}>
+            <Icono size={15} aria-hidden /> {nombre}
+            {listo && <span className="reel-tab-punto" aria-hidden />}
+          </button>
+        ))}
+      </div>
+      <div className="reel-panel">
+      <div hidden={seccion !== "clips"}>
       {/* 2. Escenas: la línea de tiempo */}
       <h3 className="step" ref={tituloClips}>Clips</h3>
       {/* Agregar de un jalón: arriba, a la vista */}
@@ -2137,11 +2159,9 @@ export default function ReelStudio({
           )}
         </div>
       )}
-      <div className="reel-output" style={{ display: viendo ? "flex" : "none" }}>
-        <canvas ref={lienzoPrevia} className="reel-canvas" style={{ aspectRatio: ratioStyle }} aria-label="Vista previa del video" />
-        {estadoPrevia && <span className="muted">{estadoPrevia}</span>}
       </div>
 
+      <div hidden={seccion !== "voz"}>
       {/* Voz en off: el guion con «Generar voz» pegado. La lista de voces y estilos se abre con «Cambiar voz». */}
       <h3 className="step">Voz en off (opcional)<ProTag h="voz" /></h3>
       <textarea
@@ -2235,12 +2255,11 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
       )}
 
 
+      </div>
+
       {/* Marca y cierre */}
-      <details className="plegable">
-        <summary>
-          <strong>Marca y cierre</strong>
-          <span className="muted" data-no-translate>{[brandName, cta].filter(Boolean).join(" · ")}</span>
-        </summary>
+      <div hidden={seccion !== "marca"}>
+        <h3 className="step">Marca y cierre</h3>
       <div className="row">
         <div>
           <label>Nombre del negocio</label>
@@ -2278,15 +2297,11 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
         </button>
       )}
 
-      </details>
+      </div>
 
-      {/* Música de fondo (la voz en off está arriba, junto al guion) */}
-      <details className="plegable">
-        <summary>
-          <strong>Música</strong>
-          <span className="muted">{musicOn ? "Con música" : "Sin música"}</span>
-        </summary>
-      <h4 className="sub">Música de fondo (gratis, sin derechos de autor)</h4>
+      {/* Música de fondo */}
+      <div hidden={seccion !== "musica"}>
+      <h3 className="step">Música de fondo (gratis, sin derechos de autor)</h3>
       <div className="seg">
         <button className={!musicOn ? "active" : ""} onClick={() => (stopListen(), setMusicOn(false))}>
           Sin música
@@ -2386,20 +2401,25 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
         </>
       )}
 
-      </details>
+      </div>
 
       {/* Formato */}
-      <details className="plegable">
-        <summary>
-          <strong>Formato</strong>
-          <span className="muted">{format === "9:16" ? "Vertical 9:16" : format === "1:1" ? "Cuadrado 1:1" : "Horizontal 16:9"}</span>
-        </summary>
+      <div hidden={seccion !== "formato"}>
+        <h3 className="step">Formato</h3>
         <select value={format} aria-label="Formato" onChange={(e) => setFormat(e.target.value as ReelFormat)}>
           <option value="9:16">Vertical 9:16 (Reels, TikTok, Historias)</option>
           <option value="1:1">Cuadrado 1:1 (feed)</option>
           <option value="16:9">Horizontal 16:9 (YouTube, web)</option>
         </select>
-      </details>
+      </div>
+      </div>
+      </div>
+
+      {/* Vista previa en vivo: debajo de las pestañas, se ve desde cualquiera */}
+      <div className="reel-output" style={{ display: viendo ? "flex" : "none" }}>
+        <canvas ref={lienzoPrevia} className="reel-canvas" style={{ aspectRatio: ratioStyle }} aria-label="Vista previa del video" />
+        {estadoPrevia && <span className="muted">{estadoPrevia}</span>}
+      </div>
 
       <div className="reel-output" ref={salida}>
         <canvas
