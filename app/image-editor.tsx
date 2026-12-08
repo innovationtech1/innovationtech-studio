@@ -51,10 +51,11 @@ import EditarIA from "./editar-ia";
 import type { FormatoExtension } from "@/lib/editar-ia";
 import ShapeCrop from "./shape-crop";
 import { toDataUrl } from "@/lib/media-store";
+import { alEntrarFoto } from "@/lib/foto-nueva";
 import { aArchivo, compartirArchivos, descargarArchivo } from "@/lib/compartir";
 import CompartirBotones from "./compartir-botones";
 
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, AlignRight, Aperture, BadgeCheck, BringToFront, Check, ChevronDown, ChevronUp, Download, Eraser, Eye, EyeOff, FlipHorizontal2, FlipVertical2, FolderOpen, Frame, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen, Ratio, Redo2, Save, Scissors, SendToBack, Shapes, Share2, SlidersHorizontal, Sparkles, Square, Tag, Trash2, Type, type LucideIcon, Undo2 } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, AlignRight, Aperture, BadgeCheck, BringToFront, Check, ChevronDown, ChevronUp, Download, Eraser, Eye, EyeOff, FlipHorizontal2, FlipVertical2, FolderOpen, Frame, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen, Ratio, Redo2, Save, Scissors, SendToBack, Shapes, Share2, SlidersHorizontal, Sparkles, Square, Tag, Trash2, Type, type LucideIcon, Undo2, X } from "lucide-react";
 type Tool = "plantillas" | "marca" | "ajustes" | "filtros" | "texto" | "stickers" | "formas" | "imagen" | "marco" | "capas";
 
 // A dónde se devuelve el diseño al terminar: una escena del reel o una diapositiva del carrusel.
@@ -246,6 +247,7 @@ export default function ImageEditor({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [showGallery, setShowGallery] = useState(false);
+  const [fotoNueva, setFotoNueva] = useState<string | null>(null); // foto que entró con otra ya abierta: se pregunta qué hacer
   const [exportFmt, setExportFmt] = useState<"png" | "jpg">("jpg");
   const [notice, setNotice] = useState("");
   // Quitar fondo: a qué se aplica (la foto de fondo o una capa de imagen)
@@ -379,7 +381,11 @@ export default function ImageEditor({
       setSelected(null);
       setTool("texto");
     }
-    if (incoming.url) openPhoto(incoming.url);
+    if (incoming.url) {
+      // Con una foto ya abierta se pregunta si la nueva va encima o cambia la de fondo (la escena de un reel abre limpia)
+      if (alEntrarFoto({ hayFoto: !!docRef.current.photo, deReel: !!incoming.returnTo }) === "preguntar") setFotoNueva(incoming.url);
+      else openPhoto(incoming.url);
+    }
     if (incoming.text) {
       const l = textFromCopy(docRef.current, incoming.text, brandRef.current);
       setDoc((d) => ({ ...d, layers: [...d.layers, l] }));
@@ -701,11 +707,16 @@ export default function ImageEditor({
   const keepOnPhoto = () =>
     !!docRef.current.template || (!!docRef.current.layers.length && confirm("¿Mantener los textos y stickers del diseño actual?"));
 
+  // Una foto que la persona trae: si ya hay una abierta, se le pregunta qué hacer con la nueva
+  async function entraFoto(url: string) {
+    if (alEntrarFoto({ hayFoto: !!docRef.current.photo }) === "preguntar") setFotoNueva(url);
+    else await openPhoto(url, keepOnPhoto());
+  }
+
   async function uploadPhoto(file: File | undefined) {
     if (!file) return;
     try {
-      const url = await fileToResizedDataUrl(file, 2048, 0.92);
-      await openPhoto(url, keepOnPhoto());
+      await entraFoto(await fileToResizedDataUrl(file, 2048, 0.92, file.type === "image/png"));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -1069,12 +1080,50 @@ export default function ImageEditor({
       {editarIA && doc.photo && !cutout && !shapeTarget && (
         <EditarIA key={doc.photo.src.slice(-40)} src={doc.photo.src} lienzo={wrapRef.current} cfHeaders={cfHeaders} onApply={applyEdicion} onClose={() => setEditarIA(false)} />
       )}
+      {fotoNueva && (
+        <div className="welcome-backdrop acct-capa" role="dialog" aria-modal="true" aria-label="Ya tienes una foto abierta">
+          <div className="acct-caja">
+            <button className="acct-cerrar" onClick={() => setFotoNueva(null)} title="Cerrar">
+              <X size={20} aria-hidden />
+            </button>
+            <h2>Ya tienes una foto abierta</h2>
+            <p className="muted">¿Qué hacemos con la imagen nueva? Si la agregas encima, la foto que ya tienes se queda y la nueva la puedes mover y cambiar de tamaño.</p>
+            <img src={fotoNueva} alt="" style={{ maxHeight: 140, maxWidth: "100%", borderRadius: 10, display: "block", margin: "0 auto 12px" }} />
+            <div className="actions">
+              <button
+                className="btn"
+                onClick={() => {
+                  const src = fotoNueva;
+                  setFotoNueva(null);
+                  setTool("imagen");
+                  void addImageLayer(src);
+                }}
+              >
+                Agregarla encima
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  const src = fotoNueva;
+                  setFotoNueva(null);
+                  void openPhoto(src, keepOnPhoto());
+                }}
+              >
+                Cambiar la foto de fondo
+              </button>
+              <button className="btn ghost" onClick={() => setFotoNueva(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showGallery && galleryImages.length > 0 && miniaturas.selector}
       {showGallery && (
         <div className="picker a-medida" style={{ marginBottom: 10, ...miniaturas.columnas }}>
           {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
           {galleryImages.slice(0, 60).map((g, k) => (
-            <img key={g.url + k} src={g.url} alt={g.prompt} onClick={async () => (openPhoto(await toDataUrl(g.url), keepOnPhoto()), setShowGallery(false))} />
+            <img key={g.url + k} src={g.url} alt={g.prompt} onClick={async () => (setShowGallery(false), entraFoto(await toDataUrl(g.url)))} />
           ))}
         </div>
       )}
