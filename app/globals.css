@@ -330,6 +330,18 @@ h3.step { margin: 22px 0 6px; font-size: 16px; }
 .lt-mov-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .lt-mov-opciones .btn { margin-top: 0; min-height: 44px; }
 .lt-mov-opciones .btn.activo { border-color: var(--red); color: var(--paper); background: var(--navy-800); }
+/* Creador de Reels: secciones en pestañas. Celular: fila arriba. Computadora: barra lateral. */
+.reel-cuerpo { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.reel-cuerpo > .tool-tabs { flex-wrap: wrap; overflow: visible; margin-top: 0; padding-bottom: 0; }
+.reel-panel { flex: 1 1 auto; min-width: 0; }
+.reel-panel > div > h3.step:first-child { margin-top: 0; }
+.reel-tab-punto { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-left: auto; flex: 0 0 auto; }
+.reel-cuerpo > .tool-tabs button.active .reel-tab-punto { background: #fff; }
+@media (min-width: 1000px) {
+  .reel-cuerpo { flex-direction: row; align-items: flex-start; gap: 20px; }
+  .reel-cuerpo > .tool-tabs { flex: 0 0 168px; flex-direction: column; flex-wrap: nowrap; position: sticky; top: 12px; }
+  .reel-cuerpo > .tool-tabs button { width: 100%; justify-content: flex-start; border-radius: 12px; }
+}
 /* Creador de Reels: agregar de un jalón (arriba de los clips) y elegir varias de la galería */
 .reel-agregar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .reel-agregar .btn { margin-top: 0; min-height: 44px; }

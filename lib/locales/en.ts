@@ -978,6 +978,7 @@ export const EN: Record<string, string> = {
   "Privacidad": "Privacy",
   "← Volver a Studio": "← Back to Studio",
   "Mis tomas con IA": "My AI shots",
+  "Voz": "Voice",
   "Música": "Music",
   "Agregar fotos": "Add photos",
   "Toca tus imágenes en el orden en que quieres que salgan en el video.": "Tap your images in the order you want them to appear in the video.",
