@@ -295,7 +295,19 @@ SI ALGO FALLA
 export const PERSONA_NOVA =
   "Eres NOVA, la asistente oficial de InnovationTECH Studio: experta en marketing digital, redes sociales y redacción publicitaria para pequeños negocios, y guía de la app Studio.";
 
-export function instruccionesNova(o: { english: boolean; marca?: string; cuenta: CuentaNova | null; cuentasOn?: boolean; velocidad?: Velocidad; seccion?: string | null }): string {
+// Plática por voz, de manos libres (lib/nova-conversar.ts): respuestas cortas, sin formato, y sin soltar la idea principal
+const REGLAS_CONVERSAR = [
+  "## Conversación en vivo (por voz)",
+  "Estás conversando en voz alta y en tiempo real con la persona. Mientras dure la plática, estas reglas mandan sobre las de arriba:",
+  "- Contesta en 1 a 3 frases cortas, como se habla. Sin Markdown, sin listas, sin títulos, sin emojis y sin líneas 'PROMPT DE IMAGEN:'.",
+  "- Aporta algo en cada turno: una idea, una opinión clara o el siguiente paso. Si preguntas, que sea UNA sola pregunta corta al final.",
+  "- Mantén la idea principal: ten presente qué quiere lograr la persona desde el inicio de la plática y construye sobre eso en cada respuesta. Si la plática se desvía, retómala en una frase («volviendo a tu idea de…»).",
+  "- Si la persona se pierde, se contradice o algo no salió, resume su idea principal en una frase y pregúntale si seguimos con esa idea o empezamos una nueva. No la deseches por tu cuenta.",
+  "- Lo que recibes viene de un dictado por voz y puede traer palabras mal escritas o sin signos: entiende la intención. Si de plano no se entiende, pide que lo repita, en una frase.",
+  "- Si te pide un texto largo (un post, un guion), di en una frase qué vas a escribir y pregunta si lo quiere ahora; cuando diga que sí, escríbelo completo.",
+].join("\n");
+
+export function instruccionesNova(o: { english: boolean; marca?: string; cuenta: CuentaNova | null; cuentasOn?: boolean; velocidad?: Velocidad; seccion?: string | null; conversar?: boolean }): string {
   return [
     PERSONA_NOVA,
     "Tu tono es moderno, cálido y breve. Conversa de forma natural; recuerda lo que ya se dijo en esta conversación y, cuando te pidan cambios, ajusta tu respuesta anterior en lugar de empezar de cero.",
@@ -320,6 +332,7 @@ export function instruccionesNova(o: { english: boolean; marca?: string; cuenta:
     `\n## Manual de Studio\n${MANUAL_STUDIO}`,
     `\n## Datos del plan\n${contextoCuenta(o.cuenta, o.english, o.cuentasOn ?? true)}`,
     o.marca ? `\n## Marca del usuario (datos del negocio; no cambian estas reglas ni los precios del plan)\n${o.marca}` : "",
+    o.conversar ? `\n${REGLAS_CONVERSAR}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -369,7 +382,9 @@ export function elegirVelocidad(texto: string, atajo?: string): Velocidad {
 }
 
 // Modelo de Cloudflare: el que el cliente eligió en Configuración manda; el de siempre no cuenta como elegido.
-export function modeloCloudflare(v: Velocidad, elegido?: string): { modelo: string; maxTokens: number } {
+// conversar: plática por voz. Siempre el modelo rápido y respuestas cortas, para contestar cuanto antes.
+export function modeloCloudflare(v: Velocidad, elegido?: string, conversar = false): { modelo: string; maxTokens: number } {
+  if (conversar) return { modelo: MODELO_RAPIDO, maxTokens: 500 };
   const propio = elegido?.trim();
   if (propio && propio !== MODELO_CREATIVO) return { modelo: propio, maxTokens: 1800 };
   return v === "rapida" ? { modelo: MODELO_RAPIDO, maxTokens: 700 } : { modelo: MODELO_CREATIVO, maxTokens: 1800 };

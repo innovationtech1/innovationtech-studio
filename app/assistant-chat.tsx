@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowUp,
+  AudioLines,
   Check,
   ChevronDown,
   ChevronUp,
@@ -39,6 +40,7 @@ import {
   type Sugerencia,
 } from "@/lib/nova-sugerencias";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
+import { SILENCIO_MS, SIN_OIR_MS, listoParaDecir, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
 import {
   CACHE_VIVO,
   CAMBIO_FRASE_MS,
@@ -92,6 +94,23 @@ async function guardarAudio(llave: string, audio: Blob) {
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
+
+// Reconocimiento de voz del navegador (Chrome, Edge, Safari), para la plática de manos libres
+type Reconocedor = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  abort: () => void;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+function reconocedor(): (new () => Reconocedor) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => Reconocedor; webkitSpeechRecognition?: new () => Reconocedor };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
 
 // Los 4 atajos de inicio. id = el atajo que recibe /api/chat para elegir el modelo (lib/nova.ts).
 const ATAJOS = [
@@ -205,6 +224,15 @@ export default function AssistantChat({
   const hola = textoSaludo(tr(saludoDia), brand.name || "", tr("¿Qué creamos hoy?"));
   const [ajustes, setAjustes] = useState(false);
   const [vozSonando, setVozSonando] = useState(false);
+  // Conversar (plática de manos libres)
+  const [conversando, setConversando] = useState(false);
+  const [faseConv, setFaseConv] = useState<FaseConversar>("escucha");
+  const [oido, setOido] = useState(""); // lo que la persona lleva dicho en este turno
+  const [avisoConv, setAvisoConv] = useState("");
+  const [vozRapida, setVozRapida] = usePersistentState("nova:voz-rapida", false);
+  const vozRapidaRef = useRef(vozRapida);
+  vozRapidaRef.current = vozRapida;
+  const conv = useRef({ activo: false, rec: null as Reconocedor | null, firmes: [] as string[], parcial: "", reloj: 0, ultimo: 0, desde: 0 });
   const [probando, setProbando] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -333,6 +361,8 @@ export default function AssistantChat({
         window.speechSynthesis?.cancel();
         terminar.current?.();
       },
+      // Plática por voz con «Voz instantánea»: habla la voz del aparato, sin pedir audio (empieza al momento)
+      soloAparato: () => conv.current.activo && vozRapidaRef.current,
       alCambiar: (h) => {
         setVozSonando(h);
         if (!h) {
@@ -481,7 +511,8 @@ export default function AssistantChat({
     });
 
   // atajo: el botón de inicio que lo pidió («studio», «plan», «comercial», «ideas»), para elegir el modelo
-  async function send(text: string, base?: Msg[], atajo?: string) {
+  // conversar: el mensaje viene de la plática por voz (respuesta corta, rápida y siempre en voz alta)
+  async function send(text: string, base?: Msg[], atajo?: string, conversar = false) {
     if (streaming || viendoFoto) return;
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
@@ -525,7 +556,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -534,14 +565,28 @@ export default function AssistantChat({
       }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
+      let dichoHasta = -1; // plática por voz: hasta dónde de la respuesta ya se mandó a la voz
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         out += dec.decode(value, { stream: true });
         saveMessages(id, [...history, { role: "assistant", content: out }]);
+        // En la plática, NOVA empieza a hablar con la primera oración completa, sin esperar el resto
+        if (conversar && dichoHasta < 0 && conv.current.activo) {
+          const listo = listoParaDecir(out);
+          if (listo) {
+            dichoHasta = listo.corte;
+            hablar(listo.decir);
+          }
+        }
       }
       if (!out.trim()) throw new Error("La IA no respondió. Intenta de nuevo.");
-      if (vozActual.current.habla && !document.hidden) hablar(out);
+      if (conversar) {
+        if (conv.current.activo) {
+          if (dichoHasta < 0) hablar(out);
+          else if (out.slice(dichoHasta).trim()) voz().agregar(out.slice(dichoHasta));
+        }
+      } else if (vozActual.current.habla && !document.hidden) hablar(out);
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         if (!out.trim()) saveMessages(id, history);
@@ -554,6 +599,146 @@ export default function AssistantChat({
       abort.current = null;
     }
   }
+
+  // ---------- Conversar: plática de manos libres (lib/nova-conversar.ts) ----------
+  // La persona habla; al callarse su mensaje se envía solo; NOVA contesta en voz alta y vuelve a escuchar.
+  const iniciarConversar = () => {
+    if (!reconocedor()) {
+      setAvisoConv("Este navegador no puede escuchar de corrido. Usa el micrófono para dictar tu mensaje.");
+      return;
+    }
+    setAvisoConv("");
+    setError("");
+    callar();
+    conv.current.activo = true;
+    setMicActivo(true); // mientras se conversa, NOVA no interrumpe con frases ni sugerencias por su cuenta
+    setConversando(true);
+    escuchar(true);
+  };
+  function terminarConversar(motivo = "") {
+    conv.current.activo = false;
+    dejarDeEscuchar();
+    callar();
+    setOido("");
+    setMicActivo(false);
+    setConversando(false);
+    setAvisoConv(motivo);
+  }
+  function dejarDeEscuchar() {
+    const c = conv.current;
+    window.clearTimeout(c.reloj);
+    const r = c.rec;
+    c.rec = null;
+    try {
+      r?.abort();
+    } catch {
+      /* ya estaba cerrado */
+    }
+  }
+  // nuevoTurno: empieza a oír desde cero. Si no, sigue el mismo turno (el navegador cerró el micrófono por silencio).
+  function escuchar(nuevoTurno: boolean) {
+    const c = conv.current;
+    const Clase = reconocedor();
+    if (!c.activo || c.rec || !Clase) return;
+    if (nuevoTurno) {
+      c.firmes = [];
+      c.parcial = "";
+      c.desde = Date.now();
+      setOido("");
+    }
+    setFaseConv("escucha");
+    const r = new Clase();
+    r.lang = getLang() === "en" ? "en-US" : "es-MX";
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (e) => {
+      if (c.rec !== r) return;
+      let parcial = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) c.firmes.push(t);
+        else parcial += t;
+      }
+      c.parcial = parcial;
+      c.ultimo = Date.now();
+      ultimaActividad.current = c.ultimo;
+      setOido(textoDictado(c.firmes, c.parcial));
+      // Callada un momento después de decir algo: el mensaje se envía solo
+      window.clearTimeout(c.reloj);
+      c.reloj = window.setTimeout(() => {
+        const texto = textoDictado(c.firmes, c.parcial);
+        if (c.activo && c.rec === r && tocaEnviar(texto, Date.now() - c.ultimo)) {
+          dejarDeEscuchar();
+          setOido("");
+          setFaseConv("piensa");
+          void sendRef.current(texto, undefined, undefined, true);
+        }
+      }, SILENCIO_MS);
+    };
+    r.onerror = (e) => {
+      if (c.rec !== r) return;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") terminarConversar("Necesito permiso para usar el micrófono. Actívalo en tu navegador y toca «Conversar» otra vez.");
+    };
+    r.onend = () => {
+      if (c.rec !== r) return;
+      c.rec = null;
+      // El navegador cierra el micrófono solo tras un rato de silencio: se vuelve a abrir y sigue el mismo turno
+      if (c.activo) window.setTimeout(() => escuchar(false), 250);
+    };
+    c.rec = r;
+    try {
+      r.start();
+    } catch {
+      c.rec = null;
+    }
+  }
+  // Tocar «Interrumpir»: NOVA se calla (y deja de escribir) y vuelve a escuchar
+  const interrumpir = () => {
+    abort.current?.abort();
+    callar();
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  // Quién tiene el turno: mientras NOVA escribe o habla no se escucha (no se oye a sí misma); al terminar, se vuelve a escuchar
+  useEffect(() => {
+    if (!conversando) return;
+    if (vozSonando) return setFaseConv("habla");
+    if (streaming) return setFaseConv("piensa");
+    escuchar(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversando, streaming, vozSonando]);
+  // Un error (sin internet, límite del plan) termina la plática: no tiene caso seguir escuchando
+  useEffect(() => {
+    if (conversando && error) terminarConversar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversando, error]);
+  // Se termina sola si la app se esconde, si NOVA deja de verse o si pasa un minuto sin oír nada
+  useEffect(() => {
+    if (!conversando) return;
+    const reloj = window.setInterval(() => {
+      const c = conv.current;
+      const aLaVista = document.visibilityState === "visible" && !!sectionRef.current && sectionRef.current.offsetParent !== null;
+      if (!aLaVista) return terminarConversar();
+      if (c.rec && !textoDictado(c.firmes, c.parcial) && Date.now() - c.desde > SIN_OIR_MS) terminarConversar("Terminé la conversación porque no te escuché. Toca «Conversar» cuando quieras seguir.");
+      // Red de seguridad: si nadie tiene el turno (ni se escucha, ni NOVA escribe o habla), se vuelve a escuchar
+      else if (!c.rec && !ahora.current.streaming && !vozRef.current?.hablando()) escuchar(true);
+    }, 2000);
+    return () => window.clearInterval(reloj);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversando]);
+  // Al salir de la pantalla, el micrófono se cierra
+  useEffect(
+    () => () => {
+      conv.current.activo = false;
+      window.clearTimeout(conv.current.reloj);
+      try {
+        conv.current.rec?.abort();
+      } catch {
+        /* ya estaba cerrado */
+      }
+    },
+    []
+  );
 
   const regenerate = () => {
     const lastUser = [...messages].reverse().findIndex((m) => m.role === "user");
@@ -774,6 +959,9 @@ export default function AssistantChat({
               >
                 <Radio size={15} aria-hidden /> En vivo
               </button>
+              <button className="btn small nova-conversar" onClick={conversando ? () => terminarConversar() : iniciarConversar} aria-pressed={conversando}>
+                <AudioLines size={15} aria-hidden /> {conversando ? "Terminar" : "Conversar"}
+              </button>
               {accion && (accion.tipo === "mensaje" || onVideo) && (
                 <button className="btn small" onClick={hacerFrase}>
                   Hazlo
@@ -901,9 +1089,19 @@ export default function AssistantChat({
           aria-label="Tu mensaje"
         />
         <div className="composer-actions">
+          <button
+            type="button"
+            className={`send-btn nova-conv-boton${conversando ? " on" : ""}`}
+            onClick={conversando ? () => terminarConversar() : iniciarConversar}
+            title={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
+            aria-label={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
+            aria-pressed={conversando}
+          >
+            <AudioLines size={18} aria-hidden />
+          </button>
           <MicButton
             cfHeaders={cfHeaders}
-            disabled={streaming}
+            disabled={streaming || conversando}
             onActive={(v) => {
               setMicActivo(v);
               ultimaActividad.current = Date.now(); // tocar el micrófono cuenta como actividad
@@ -923,6 +1121,29 @@ export default function AssistantChat({
           )}
         </div>
       </form>
+      {conversando && (
+        <div className={`nova-conv ${faseConv}`} role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          {faseConv === "escucha" ? (
+            oido ? <span className="nova-conv-texto" data-no-translate>{oido}</span> : <span className="nova-conv-texto">Te escucho… habla con calma.</span>
+          ) : (
+            <span className="nova-conv-texto">{faseConv === "piensa" ? "Pensando…" : "NOVA está hablando…"}</span>
+          )}
+          {faseConv !== "escucha" && (
+            <button type="button" className="btn ghost small" onClick={interrumpir}>
+              Interrumpir
+            </button>
+          )}
+          <button type="button" className="btn small" onClick={() => terminarConversar()}>
+            Terminar
+          </button>
+          <label className="check nova-conv-rapida" title="NOVA contesta con la voz de tu aparato: empieza a hablar al momento, aunque suena menos natural">
+            <input type="checkbox" checked={vozRapida} onChange={(e) => setVozRapida(e.target.checked)} />
+            Voz instantánea
+          </label>
+        </div>
+      )}
+      {avisoConv && !conversando && <p className="notice chat-foto-estado">{avisoConv}</p>}
       {viendoFoto && (
         <p className="muted chat-foto-estado" role="status">
           NOVA está viendo tu foto…

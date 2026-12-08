@@ -1271,6 +1271,17 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-fab:hover > span:not(.nova-avatar), .nova-fab:focus-visible > span:not(.nova-avatar) { max-width: 200px; opacity: 1; }
 .nova-fab:hover { transform: translateY(-2px); border-color: var(--signal); }
 .nova-fab:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+/* NOVA: plática de manos libres («Conversar») */
+.nova-conv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); }
+.nova-conv .btn { margin-top: 0; }
+.nova-conv-texto { flex: 1 1 180px; min-width: 0; font-size: 15px; }
+.nova-conv-punto { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; flex: 0 0 auto; animation: nova-conv-late 1.2s ease-in-out infinite; }
+.nova-conv.piensa .nova-conv-punto { background: #f5b942; }
+.nova-conv.habla .nova-conv-punto { background: var(--signal); }
+.nova-conv-rapida { margin: 0; font-size: 13px; flex-basis: 100%; }
+.send-btn.nova-conv-boton.on { background: #22c55e; color: #04121f; }
+@keyframes nova-conv-late { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .nova-conv-punto { animation: none; } }
 /* NOVA arriba de una sección (Imágenes, Editor, Videos, Galería, Mi marca): mismo formato que en Textos, más bajita */
 .nova-arriba .chat-list { min-height: 0; max-height: min(46vh, 460px); }
 .nova-arriba.encogida .chat-card > :not(.nova-head) { display: none; }

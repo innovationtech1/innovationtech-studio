@@ -158,6 +158,7 @@ export type OpcionesVozNova = {
   detener?: () => void; // corta lo que esté sonando (audio y voz del aparato)
   alCambiar?: (hablando: boolean) => void; // para el sello de NOVA
   espacioMs?: number; // espera mínima entre pedidos (la ruta acepta 1 cada 3 s)
+  soloAparato?: () => boolean; // true = no se pide audio: habla la voz del aparato, al instante (plática por voz)
 };
 
 class Cancelado extends Error {}
@@ -165,12 +166,14 @@ const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 // Lee un texto por partes: pide el siguiente trozo mientras suena el actual. `decir` reemplaza lo que esté
 // sonando (nunca dos voces a la vez); `callar` lo corta todo.
-export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; callar(): void; hablando(): boolean } {
+// `agregar` suma texto a lo que ya se está diciendo (la respuesta que va llegando) sin cortar; si no suena nada, empieza.
+export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; agregar(texto: string): void; callar(): void; hablando(): boolean } {
   const espacio = o.espacioMs ?? ESPACIO_VOZ_MS + 100; // un poco más, por si los relojes no coinciden
   let turno = 0;
   let activo = false;
   let ultimoPedido = -Infinity;
   let cancelar: AbortController | null = null; // corta los pedidos en camino del turno actual
+  let cola: string[] | null = null; // los trozos del turno que suena (se le pueden sumar más con `agregar`)
 
   const poner = (h: boolean) => {
     if (activo === h) return;
@@ -179,6 +182,7 @@ export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; 
   };
 
   async function pedirEspaciado(t: string, mio: number, signal: AbortSignal): Promise<Blob> {
+    if (o.soloAparato?.()) throw new Error("voz del aparato"); // sin pedido ni espera: lo dice el respaldo
     const falta = ultimoPedido + espacio - Date.now();
     if (falta > 0) await dormir(falta);
     if (mio !== turno) throw new Cancelado();
@@ -194,11 +198,13 @@ export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; 
   }
 
   async function correr(trozos: string[], mio: number, signal: AbortSignal) {
-    let siguiente: Promise<Blob> | null = pedirEspaciado(trozos[0], mio, signal);
+    let siguiente: Promise<Blob> | null = null;
+    // La lista puede crecer mientras suena (`agregar`): se revisa su largo en cada vuelta
     for (let i = 0; i < trozos.length; i++) {
+      siguiente ??= pedirEspaciado(trozos[i], mio, signal);
       let audio: Blob | null = null;
       try {
-        audio = await siguiente!;
+        audio = await siguiente;
       } catch {
         audio = null;
       }
@@ -214,6 +220,7 @@ export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; 
       }
       if (mio !== turno) return;
     }
+    cola = null;
     poner(false);
   }
 
@@ -224,11 +231,17 @@ export function crearVozNova(o: OpcionesVozNova): { decir(texto: string): void; 
       const trozos = trozosDeVoz(texto);
       if (!trozos.length) return poner(false);
       cancelar = new AbortController();
+      cola = trozos;
       poner(true);
       void correr(trozos, mio, cancelar.signal);
     },
+    agregar(texto: string) {
+      if (!activo || !cola) return this.decir(texto);
+      cola.push(...trozosDeVoz(texto));
+    },
     callar() {
       turno++;
+      cola = null;
       cortar();
       poner(false);
     },
