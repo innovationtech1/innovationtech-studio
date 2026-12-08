@@ -719,6 +719,15 @@ h3.step { font-size: 18px; margin: 28px 0 8px; }
 .chat-list { display: flex; flex-direction: column; gap: 14px; min-height: 280px; max-height: min(62vh, 640px); overflow-y: auto; padding: 4px 2px 8px; margin-top: 6px; scroll-behavior: smooth; }
 .chat-empty { margin: auto 0; padding: 12px 0; }
 .chat-hello { font-family: var(--display); font-weight: 750; font-size: 24px; letter-spacing: -0.02em; margin: 0 0 4px; }
+/* Frase de bienvenida de NOVA: cambia sola y se resalta palabra por palabra cuando NOVA la lee */
+.nova-frase { min-height: 2.9em; margin: 0; animation: nova-frase-entra 0.35s ease-out; }
+.nova-frase span { transition: color 0.15s, background-color 0.15s; border-radius: 4px; }
+.nova-frase span.leida { color: var(--paper); background: color-mix(in srgb, var(--signal) 28%, transparent); box-shadow: 0 2px 0 var(--signal); }
+@keyframes nova-frase-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nova-frase { animation: none; } }
+.chat-hello.nova-frase { min-height: 0; margin: 0 0 4px; animation: none; }
+.nova-vivo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; min-height: 40px; }
+.nova-vivo.on { border-color: var(--signal); color: var(--signal); }
 .chat-suggestions { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 14px; }
 .chat-suggestions button { text-align: left; padding: 12px 14px; border-radius: var(--radius-inner); border: 1px solid var(--line); background: var(--ink); color: var(--paper); font: 500 14px/1.4 var(--body); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .chat-suggestions button:hover { border-color: var(--signal); background: var(--console); }
@@ -1230,6 +1239,11 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-fab:hover > span:not(.nova-avatar), .nova-fab:focus-visible > span:not(.nova-avatar) { max-width: 200px; opacity: 1; }
 .nova-fab:hover { transform: translateY(-2px); border-color: var(--signal); }
 .nova-fab:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+/* NOVA arriba de una sección (Imágenes, Editor, Videos, Galería, Mi marca): mismo formato que en Textos, más bajita */
+.nova-arriba .chat-list { min-height: 0; max-height: min(46vh, 460px); }
+.nova-arriba.encogida .chat-card > :not(.nova-head) { display: none; }
+.nova-arriba.encogida .nova-head .actions > :not(.nova-encoger) { display: none; }
+.nova-arriba.encogida .chat-card { padding-top: 10px; padding-bottom: 10px; }
 .nova-velo { position: fixed; inset: 0; z-index: 80; background: rgba(3, 6, 15, 0.6); }
 .nova-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 90; width: min(520px, 100vw); padding: 14px; overflow-y: auto; background: var(--ink); border-left: 1px solid var(--line); box-shadow: -18px 0 50px rgba(0, 0, 0, 0.5); animation: nova-entra 0.2s ease-out; }
 .nova-panel > .card { margin-bottom: 0; }
@@ -1406,3 +1420,5 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .adm-confirmar p { margin: 0 0 10px; font-size: 14px; }
 .sop-msg.nova { border-color: color-mix(in srgb, var(--go) 35%, transparent); }
 .sop-escribiendo { margin: 0; color: var(--fog); font-size: 14px; font-style: italic; }
+
+.adm-encabezado-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

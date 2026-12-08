@@ -67,3 +67,15 @@ export async function consultarTomas(ids: string[]): Promise<{ trabajos: Trabajo
   const d = await leer(await fetch(`/api/video-ia?ids=${ids.map(encodeURIComponent).join(",")}`));
   return { trabajos: d.trabajos as TrabajoVisto[], topeHoy: d.topeHoy === true };
 }
+
+// «Mis tomas con IA»: las tomas listas de la cuenta, guardadas en la nube (sirven en cualquier aparato).
+export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number };
+
+export async function misTomas(): Promise<{ tomas: TomaMia[]; vencidas: number; porGuardar: number }> {
+  const d = await leer(await fetch("/api/video-ia/mias"));
+  return {
+    tomas: Array.isArray(d.tomas) ? (d.tomas as TomaMia[]) : [],
+    vencidas: Number(d.vencidas) || 0,
+    porGuardar: Number(d.porGuardar) || 0,
+  };
+}

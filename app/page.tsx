@@ -36,6 +36,7 @@ import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
 import PublicarTexto from "./texto-adjunto";
 import VideoVivo from "./video-vivo";
+import MisTomas from "./mis-tomas";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import FotoAdjunta from "./foto-adjunta";
 import { temaConFoto } from "@/lib/foto-contexto";
@@ -199,9 +200,27 @@ export default function Home() {
   }, [handoff, reelTopic, sceneUpdate, secuenciaVideo, setVideoMode]);
   const [ready, setReady] = useState(false);
   const nova = lugarDeNova({ tab, textMode, panel: novaPanel });
+  // NOVA arriba de una sección se puede encoger (queda solo su logo) para dejar más espacio; se recuerda en el aparato
+  const [novaEncogida, setNovaEncogida] = useState(false);
+  useEffect(() => {
+    try {
+      setNovaEncogida(localStorage.getItem("its-nova-encogida") === "1");
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []);
+  const alternarNova = () =>
+    setNovaEncogida((v) => {
+      try {
+        localStorage.setItem("its-nova-encogida", v ? "0" : "1");
+      } catch {
+        /* sin almacenamiento */
+      }
+      return !v;
+    });
   // Al llegar al chat completo el panel ya no hace falta; Esc lo cierra
   useEffect(() => {
-    if (nova.chat === "sitio" && novaPanel) setNovaPanel(false);
+    if ((nova.chat === "sitio" || nova.chat === "arriba") && novaPanel) setNovaPanel(false);
   }, [nova.chat, novaPanel]);
   useEffect(() => {
     if (!novaPanel) return;
@@ -445,12 +464,17 @@ export default function Home() {
           )}
         </div>
       </div>
-      {/* NOVA: un solo chat. Va en su sitio (Textos → Asistente) o flota sobre la sección abierta (lib/nova-flotante.ts) */}
+      {/* NOVA: un solo chat. Va en su sitio (Textos → Asistente), arriba de la sección abierta, o flota (lib/nova-flotante.ts) */}
       {nova.chat === "panel" && <div className="nova-velo" onClick={() => setNovaPanel(false)} aria-hidden />}
       {conSoporte && soporteAbierto && (
         <Soporte seccion={tab} app={marcadaAppPlay() ? "play" : "web"} gallery={gallery} onCerrar={() => setSoporteAbierto(false)} onLeido={() => setSinLeerSoporte(0)} />
       )}
-      <div className={nova.chat === "panel" ? "nova-panel" : undefined} hidden={nova.chat === "oculto"} role={nova.chat === "panel" ? "dialog" : undefined} aria-label={nova.chat === "panel" ? "NOVA" : undefined}>
+      <div
+        className={nova.chat === "panel" ? "nova-panel" : nova.chat === "arriba" ? `nova-arriba${novaEncogida ? " encogida" : ""}` : undefined}
+        hidden={nova.chat === "oculto"}
+        role={nova.chat === "panel" ? "dialog" : undefined}
+        aria-label={nova.chat === "panel" ? "NOVA" : undefined}
+      >
         {nova.chat === "panel" && (
           <button className="btn ghost small nova-cerrar" onClick={() => setNovaPanel(false)}>
             <X size={16} aria-hidden /> Cerrar
@@ -459,9 +483,11 @@ export default function Home() {
         <AssistantChat
           settings={settings}
           brand={brand}
-          seccion={nova.chat === "panel" ? seccionDeNova({ tab, textMode, imageMode, videoMode }) : undefined}
+          seccion={nova.chat === "sitio" ? undefined : seccionDeNova({ tab, textMode, imageMode, videoMode })}
+          encoger={nova.chat === "arriba" ? { encogida: novaEncogida, alternar: alternarNova } : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
+          onVideo={() => (setNovaPanel(false), go("video"))}
         />
       </div>
       {nova.boton && ready && (
@@ -599,6 +625,9 @@ export default function Home() {
           onUsar={usarEn}
           visible={tab === "galeria"}
         />
+        {conSoporte && (
+          <MisTomas visible={tab === "galeria"} onGuardar={(blob, prompt) => galleryStore.add([{ kind: "video", blob, prompt }])} />
+        )}
       </div>
       <div hidden={tab !== "marca"}>
         <BrandKit

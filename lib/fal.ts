@@ -15,7 +15,8 @@ export type EntradaFal = {
   prompt_expansion_mode?: string;
 };
 
-const MOVIMIENTO_BASE = "Subtle natural motion, slow cinematic camera move";
+// Cuando no se pide ningún movimiento. Antes pedía «slow»: las tomas salían lentas (7 dic 2026).
+const MOVIMIENTO_BASE = "Natural, lively motion of the subject with a smooth cinematic camera move, realistic and sharp";
 
 // Lo que se le manda al modelo. Cada familia acepta parámetros distintos:
 // - MiniMax (H3): duración en número, resolución ("480P", "768P") y expansión del texto.

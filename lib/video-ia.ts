@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { cuentasActivas, requireAccess } from "./account";
 import { esCorreoAdmin } from "./account-api";
 import { firestoreStore, type AccountStore } from "./account-store";
+import { promptDeMovimiento } from "./movimientos";
 import {
   cancelarFal,
   entradaDeModelo,
@@ -211,8 +212,13 @@ export async function crearVideo(
   // Sesión y negocio (sin descontar todavía: primero hay que ver qué ya está en caché)
   const token = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "")?.[1];
   let uid = "";
+  let conservar = false; // las tomas de un administrador no vencen (su clip va fuera de demo/)
   try {
-    if (token) uid = (await (deps.verify ?? (await import("./verify-token")).verifyIdToken)(token)).uid;
+    if (token) {
+      const s = await (deps.verify ?? (await import("./verify-token")).verifyIdToken)(token);
+      uid = s.uid;
+      conservar = esCorreoAdmin(s.email, s.emailVerified);
+    }
   } catch {
     uid = "";
   }
@@ -310,6 +316,7 @@ export async function crearVideo(
         actualizado: m.ahora,
         secreto: randomBytes(24).toString("hex"),
         cacheLlave: p.cacheLlave,
+        ...(conservar ? { conservar: true } : {}),
       };
       idDe.set(p.cacheLlave, base.id);
       if (p.clipKey) {
@@ -407,7 +414,7 @@ async function despacharCon(m: Mundo, cfgLeida?: PlanesConfig): Promise<{ enviad
         const imagen = m.r2.firmar("GET", t.imagenKey, SEGUNDOS_FOTO_FAL);
         const webhook = `${m.base}/api/video-ia/aviso?t=${encodeURIComponent(t.id)}&s=${t.secreto}&e=${envio}`;
         const mod = v.modelos[t.nivel];
-        const entrada = entradaDeModelo(mod, imagen, t.movimiento, v.segundosToma);
+        const entrada = entradaDeModelo(mod, imagen, promptDeMovimiento(t.movimiento), v.segundosToma);
         try {
           e = await m.fal.enviar(mod.id, entrada, webhook);
         } catch (err) {
@@ -488,7 +495,7 @@ async function reintentarOFallar(
 // El clip ya está en fal: se copia a R2 y el trabajo queda listo (y en caché). Lanza si R2 falla.
 async function completar(m: Mundo, t: TrabajoVideo, videoUrl: string, requestId?: string): Promise<void> {
   if (!m.r2) throw new Error("R2 sin configurar");
-  const clipKey = llaveClip(t.negocioId, t.plan, t.id);
+  const clipKey = llaveClip(t.negocioId, t.plan, t.id, t.conservar === true);
   await m.r2.subir(videoUrl, clipKey, "video/mp4");
   if (await m.videos.terminarTrabajo(t.id, { estado: "listo", clipKey, clipCreado: m.ahora, actualizado: m.ahora }, { requestId, envio: t.envio })) {
     await m.videos.guardarCache(t.cacheLlave, clipKey, m.ahora);
@@ -679,6 +686,68 @@ export async function consultar(
     return r;
   });
   return { ok: true, trabajos, topeHoy };
+}
+
+// «Mis tomas con IA»: las tomas listas del negocio, traídas de la nube (R2), de la más nueva a la más vieja.
+// Sirven en cualquier aparato y dirección: no dependen de la Galería del navegador.
+// vence: solo las de la prueba gratis (R2 borra demo/ a los 30 días). vencidas: cuántas ya se borraron.
+// porGuardar: clips de un administrador que faltan por pasar a la carpeta permanente (la pantalla vuelve a consultar).
+export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number };
+const MAX_LEER_TOMAS = 1000;
+const MAX_MIS_TOMAS = 200;
+const RESCATES_POR_CONSULTA = 3;
+const VIDA_R2_DEMO_MS = 30 * 24 * 60 * 60 * 1000;
+
+export async function misTomas(
+  sesion: SesionVerificada,
+  deps: DepsVideo = {},
+): Promise<{ ok: true; tomas: TomaMia[]; vencidas: number; porGuardar: number } | Falla> {
+  if (!cuentasActivas()) return falla(503, "Los videos con IA necesitan una cuenta de Studio.");
+  const m = mundoDe(deps);
+  if (!m.r2) return falla(503, SIN_ALMACEN);
+  const usuario = await m.store.getUsuario(sesion.uid);
+  if (!usuario) return falla(403, "Crea tu cuenta para empezar.");
+  const listas = (await m.videos.trabajosDeNegocio(usuario.negocioId, MAX_LEER_TOMAS)).filter((t) => t.estado === "listo" && t.clipKey);
+  // Las copias del caché comparten clip: un grupo por clip, representado por la toma original (la más vieja)
+  const grupos = new Map<string, TrabajoVideo[]>();
+  for (const t of listas) grupos.set(t.clipKey!, [...(grupos.get(t.clipKey!) ?? []), t]);
+  const fechaDe = (t: TrabajoVideo) => t.clipCreado ?? t.actualizado;
+  let vencidas = 0;
+  let vigentes: { clipKey: string; original: TrabajoVideo; todas: TrabajoVideo[] }[] = [];
+  for (const [clipKey, todas] of grupos) {
+    const original = todas.reduce((a, b) => (b.creado < a.creado ? b : a));
+    if (clipVencido(clipKey, fechaDe(original), m.ahora)) vencidas += 1;
+    else vigentes.push({ clipKey, original, todas });
+  }
+  vigentes.sort((a, b) => fechaDe(b.original) - fechaDe(a.original) || a.original.id.localeCompare(b.original.id));
+
+  // Un administrador no pierde lo que ya pagó: sus clips de demo/ pasan a la carpeta permanente, pocos por consulta
+  let porGuardar = 0;
+  if (esCorreoAdmin(sesion.email, sesion.emailVerified)) {
+    const enDemo = vigentes.filter((g) => g.clipKey.startsWith("demo/"));
+    let fallaron = 0;
+    for (const g of enDemo.slice(0, RESCATES_POR_CONSULTA)) {
+      const nueva = g.clipKey.slice("demo/".length);
+      try {
+        await m.r2.subir(m.r2.firmar("GET", g.clipKey, 300), nueva, "video/mp4");
+        await m.videos.moverClip(g.todas.map((t) => t.id), nueva);
+        for (const llave of new Set(g.todas.map((t) => t.cacheLlave))) await m.videos.guardarCache(llave, nueva, fechaDe(g.original));
+        g.clipKey = nueva;
+      } catch (e) {
+        fallaron += 1;
+        console.error(`Video con IA: no se pudo pasar el clip de la toma ${g.original.id} a la carpeta permanente (${motivo(e)}).`);
+      }
+    }
+    // Si algo falló no se pide repetir (evita un bucle); la próxima visita lo intenta otra vez
+    porGuardar = fallaron ? 0 : Math.max(0, enDemo.length - RESCATES_POR_CONSULTA);
+  }
+  vigentes = vigentes.slice(0, MAX_MIS_TOMAS);
+  const tomas = vigentes.map((g): TomaMia => {
+    const r: TomaMia = { id: g.original.id, fecha: fechaDe(g.original), movimiento: g.original.movimiento, clipUrl: m.r2!.firmar("GET", g.clipKey, SEGUNDOS_ENLACE) };
+    if (g.clipKey.startsWith("demo/")) r.vence = fechaDe(g.original) + VIDA_R2_DEMO_MS;
+    return r;
+  });
+  return { ok: true, tomas, vencidas, porGuardar };
 }
 
 // Resumen para el panel de administrador: gasto de hoy, cómo va la fila y los últimos fallos con su motivo.

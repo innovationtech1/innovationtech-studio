@@ -115,7 +115,7 @@ test("puedeUsar: herramientas por plan", () => {
 test("limiteMes: contadores por plan", () => {
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "imagenes"), 300);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "subtitulos"), 250);
-  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "textos"), 10);
+  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "textos"), 100);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "voces"), 0);
 });
 
@@ -281,7 +281,7 @@ test("pasarATarjetaDisponible: sin fecha de pago → no", () => {
 // ── Video híbrido: tomas con IA ──────────────────────────────────────────────
 
 test("tomas con IA: valores por defecto del contador, el paquete y la herramienta", () => {
-  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "tomas_ia"), 1);
+  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "tomas_ia"), 2);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "tomas_ia"), 0);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "tomas_ia"), 20);
   assert.deepEqual(DEFAULT_CONFIG.paquetes.video, { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro"] });
@@ -321,7 +321,7 @@ test("mezclarConfig mezcla videoIa sin perder los valores por defecto", () => {
 test("tomas con IA: costo, modelo y prioridad", () => {
   assert.equal(costoTomaCentavos(DEFAULT_CONFIG, "estandar"), 20);
   assert.equal(costoTomaCentavos(DEFAULT_CONFIG, "demo"), 13);
-  assert.equal(modeloDePlan("prueba"), "demo");
+  assert.equal(modeloDePlan("prueba"), "estandar"); // la prueba gratis ya usa la calidad de los planes de pago
   assert.equal(modeloDePlan("basico"), "estandar");
   assert.equal(modeloDePlan("pro"), "estandar");
   assert.equal(prioridadToma("pro", false), 1);

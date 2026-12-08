@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { ajustarVideo, baseDePedido, consultar, crearVideo, despachar, procesarAviso, resumenVideo, topeDiario, type DepsVideo } from "./video-ia";
+import { ajustarVideo, baseDePedido, consultar, crearVideo, despachar, misTomas, procesarAviso, resumenVideo, topeDiario, type DepsVideo } from "./video-ia";
 import type { Usuario } from "./account-store";
 import { memoryStore } from "./account-store-memory";
 import { memoryVideoStore } from "./video-store-memory";
@@ -13,7 +13,6 @@ const HOY = "2026-11-10";
 const MIN = 60 * 1000;
 const MODELO = DEFAULT_CONFIG.videoIa.modelos.estandar.id;
 const COSTO = 20; // centavos por toma de pago (768P)
-const COSTO_DEMO = 13; // centavos por toma de la prueba (480P)
 const foto = (letra: string, negocioId = "n1", demo = false) => `${demo ? "demo/" : ""}negocios/${negocioId}/fotos/${letra.repeat(64)}.jpg`;
 
 function negocio(extra: Partial<Negocio> = {}): Negocio {
@@ -133,18 +132,20 @@ test("crear: 2 tomas en Pro se descuentan, se despachan al momento y suman al ga
   assert.ok(!JSON.stringify(r).includes(t.secreto));
 });
 
-test("crear en la prueba gratis: modelo del demo, prioridad 3 y foto bajo demo/", async () => {
+test("crear en la prueba gratis: misma calidad que los planes de pago (768P), prioridad 3 y foto bajo demo/", async () => {
   const m = mundo(PRUEBA);
   const r = await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "" }] }, m.deps);
   assert.ok(r.ok);
   assert.equal(m.enviados[0].modelo, MODELO);
-  assert.equal(m.enviados[0].input.resolution, "480P");
+  assert.equal(m.enviados[0].input.resolution, "768P");
   const t = m.videos.todos()[0];
   assert.equal(t.prioridad, 3);
-  assert.equal(t.costoCentavos, COSTO_DEMO);
-  // La prueba solo incluye 1 toma
+  assert.equal(t.costoCentavos, COSTO);
+  // La prueba solo incluye 2 tomas
   const otra = await crearVideo(req(), { tomas: [{ imagenKey: foto("b", "n1", true), movimiento: "" }] }, m.deps);
-  assert.ok(!otra.ok && otra.status === 429);
+  assert.ok(otra.ok);
+  const tercera = await crearVideo(req(), { tomas: [{ imagenKey: foto("c", "n1", true), movimiento: "" }] }, m.deps);
+  assert.ok(!tercera.ok && tercera.status === 429);
 });
 
 test("crear en Básico con saldo del paquete Video: prioridad 2 y sale del saldo", async () => {
@@ -913,14 +914,14 @@ test("baseDePedido: el aviso de fal va a la misma versión del sitio que recibi�
   assert.equal(baseDePedido(new Request("http://localhost:3000/api/video-ia"), {}), "http://localhost:3000");
 });
 
-test("hasta 4 tomas con IA por video; la prueba y los planes de pago no comparten caché (otra resolución)", async () => {
+test("hasta 4 tomas con IA por video; la prueba y los planes de pago comparten caché (misma calidad)", async () => {
   const m = mundo();
   const r = await crearVideo(req(), { tomas: ["a", "b", "c", "d"].map((l) => ({ imagenKey: foto(l), movimiento: "" })) }, m.deps);
   assert.ok(r.ok && r.trabajos.length === 4);
   assert.equal(m.store.uso("n1", MES).tomas_ia, 4);
   const demo = mundo(PRUEBA);
   await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "" }] }, demo.deps);
-  assert.notEqual(demo.videos.todos()[0].cacheLlave, m.videos.todos()[0].cacheLlave);
+  assert.equal(demo.videos.todos()[0].cacheLlave, m.videos.todos()[0].cacheLlave);
 });
 
 // ── Pulido antes del lanzamiento ─────────────────────────────────────────────
@@ -1308,4 +1309,135 @@ test("al tope de hoy, ni una toma atorada hace que la consulta empuje la fila", 
   assert.ok(c.ok && c.topeHoy);
   assert.equal(v.veces.tomarCandado, undefined);
   assert.equal(v.veces.trabajosEnFila, undefined);
+});
+
+/* ---------------- «Mis tomas con IA» ---------------- */
+
+const DIA = 24 * 60 * MIN;
+const sesion = (uid = "u1") => ({ uid, email: "x@x.com", emailVerified: true });
+async function comoAdmin<T>(f: () => Promise<T>): Promise<T> {
+  const antesAdmin = process.env.STUDIO_ADMIN_EMAILS;
+  process.env.STUDIO_ADMIN_EMAILS = "x@x.com";
+  try {
+    return await f();
+  } finally {
+    if (antesAdmin === undefined) delete process.env.STUDIO_ADMIN_EMAILS;
+    else process.env.STUDIO_ADMIN_EMAILS = antesAdmin;
+  }
+}
+
+test("mis tomas: lista las tomas listas del negocio, de la más nueva a la más vieja, con su enlace", async () => {
+  const m = mundo();
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("a"), movimiento: "zoom" }] }, m.deps);
+  await m.aviso(0, m.OK);
+  m.estado.now = AHORA + 5 * MIN;
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("b"), movimiento: "paneo" }, { imagenKey: foto("c"), movimiento: "giro" }] }, m.deps);
+  await m.aviso(1, m.OK); // la de "c" sigue generándose: no se lista
+  await crearVideo(req("u2"), { tomas: [{ imagenKey: foto("f", "n2"), movimiento: "zoom" }] }, m.deps);
+  await m.aviso(3, m.OK);
+  const r = await misTomas(sesion(), m.deps);
+  assert.ok(r.ok);
+  assert.deepEqual(r.tomas.map((t) => t.movimiento), ["paneo", "zoom"]);
+  assert.match(r.tomas[0].clipUrl, /^https:\/\/r2\.example\/negocios\/n1\/clips\/.+\.mp4\?m=GET&s=3600$/);
+  assert.equal(r.tomas[0].fecha, AHORA + 5 * MIN);
+  assert.equal(r.tomas[0].vence, undefined);
+  assert.deepEqual([r.vencidas, r.porGuardar], [0, 0]);
+});
+
+test("mis tomas: la copia que salió del caché no se repite; sin cuenta 403", async () => {
+  const m = mundo();
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("a"), movimiento: "zoom" }] }, m.deps);
+  await m.aviso(0, m.OK);
+  m.estado.now = AHORA + MIN;
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("a"), movimiento: "zoom" }] }, m.deps);
+  assert.equal(m.videos.todos().length, 2);
+  const r = await misTomas(sesion(), m.deps);
+  assert.ok(r.ok);
+  assert.equal(r.tomas.length, 1);
+  assert.equal(r.tomas[0].fecha, AHORA);
+  const nadie = await misTomas(sesion("u9"), m.deps);
+  assert.equal(nadie.ok, false);
+  assert.equal(!nadie.ok && nadie.status, 403);
+});
+
+test("mis tomas en la prueba gratis: dice cuándo vence cada una y cuenta las que ya vencieron", async () => {
+  const m = mundo({ ...PRUEBA, pruebaHasta: AHORA + 60 * DIA });
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "zoom" }] }, m.deps);
+  await m.aviso(0, m.OK);
+  m.estado.now = AHORA + 10 * DIA;
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("b", "n1", true), movimiento: "paneo" }] }, m.deps);
+  await m.aviso(1, m.OK);
+  m.estado.now = AHORA + 30 * DIA; // la primera ya pasó de 29 días
+  const r = await misTomas(sesion(), m.deps);
+  assert.ok(r.ok);
+  assert.deepEqual(r.tomas.map((t) => t.movimiento), ["paneo"]);
+  assert.equal(r.tomas[0].vence, AHORA + 10 * DIA + 30 * DIA);
+  assert.deepEqual([r.vencidas, r.porGuardar], [1, 0]);
+  assert.equal(m.subidas.length, 2); // nadie copió nada: no es administrador
+});
+
+test("un administrador en prueba: su clip nuevo se guarda fuera de demo/ (no vence)", async () => {
+  const m = mundo(PRUEBA);
+  await comoAdmin(async () => {
+    await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "zoom" }] }, m.deps);
+  });
+  const t = m.videos.todos()[0];
+  assert.equal(t.conservar, true);
+  await m.aviso(0, m.OK);
+  assert.equal((await m.videos.getTrabajo(t.id))?.clipKey, `negocios/n1/clips/${t.id}.mp4`);
+  m.estado.now = AHORA + 400 * DIA;
+  const r = await misTomas(sesion(), m.deps);
+  assert.ok(r.ok);
+  assert.equal(r.tomas.length, 1);
+  assert.equal(r.tomas[0].vence, undefined);
+});
+
+test("mis tomas de un administrador: rescata sus clips de demo/ a la carpeta permanente, 3 por consulta", async () => {
+  // Cuatro tomas cuyo clip quedó en demo/ (como las que el administrador hizo antes, en la prueba gratis)
+  const m = mundo();
+  for (const [i, l] of ["a", "b", "c", "d"].entries()) {
+    await crearVideo(req(), { tomas: [{ imagenKey: foto(l), movimiento: `mov-${l}` }] }, m.deps);
+    await m.aviso(i, m.OK);
+    m.estado.now += MIN;
+  }
+  for (const t of m.videos.todos()) {
+    await m.videos.moverClip([t.id], `demo/${t.clipKey}`);
+    await m.videos.guardarCache(t.cacheLlave, `demo/${t.clipKey}`, t.clipCreado!);
+  }
+  assert.ok(m.videos.todos().every((t) => t.clipKey?.startsWith("demo/")));
+  await comoAdmin(async () => {
+    const r1 = await misTomas(sesion(), m.deps);
+    assert.ok(r1.ok);
+    assert.equal(r1.tomas.length, 4);
+    assert.equal(r1.porGuardar, 1);
+    assert.equal(m.videos.todos().filter((t) => !t.clipKey!.startsWith("demo/")).length, 3);
+    const copia = m.subidas[4];
+    assert.match(copia.origen, /^https:\/\/r2\.example\/demo\/negocios\/n1\/clips\//);
+    assert.match(copia.llave, /^negocios\/n1\/clips\/.+\.mp4$/);
+    const r2 = await misTomas(sesion(), m.deps);
+    assert.ok(r2.ok);
+    assert.equal(r2.porGuardar, 0);
+    assert.ok(r2.tomas.every((t) => t.vence === undefined && !t.clipUrl.includes("/demo/")));
+  });
+  assert.equal(m.subidas.length, 8);
+  // El caché también apunta a la copia permanente: pedir lo mismo no usa el clip que R2 va a borrar
+  const t = m.videos.todos()[0];
+  assert.equal((await m.videos.getCache(t.cacheLlave, m.estado.now))?.clipKey, t.clipKey);
+});
+
+test("mis tomas de un administrador: si una copia falla, esa toma sigue en demo/ y se reintenta después", async () => {
+  const m = mundo({ ...PRUEBA, pruebaHasta: AHORA + 60 * DIA });
+  await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "zoom" }] }, m.deps);
+  await m.aviso(0, m.OK);
+  await comoAdmin(async () => {
+    m.estado.subirFalla = true;
+    const r = await misTomas(sesion(), m.deps);
+    assert.ok(r.ok);
+    assert.equal(r.tomas.length, 1);
+    assert.equal(r.porGuardar, 0); // no se pide repetir en bucle por un fallo
+    assert.ok(m.videos.todos()[0].clipKey?.startsWith("demo/"));
+    m.estado.subirFalla = false;
+    await misTomas(sesion(), m.deps);
+    assert.ok(!m.videos.todos()[0].clipKey?.startsWith("demo/"));
+  });
 });

@@ -202,8 +202,9 @@ const SEGUNDOS_SUBIDA = 300;
 export function carpetaFotos(negocioId: string, plan: Plan): string {
   return `${plan === "prueba" ? "demo/" : ""}${carpetaEntorno()}negocios/${negocioId}/fotos/`;
 }
-export function llaveClip(negocioId: string, plan: Plan, trabajoId: string): string {
-  return `${plan === "prueba" ? "demo/" : ""}${carpetaEntorno()}negocios/${negocioId}/clips/${trabajoId}.mp4`;
+// conservar: tomas de un administrador; se guardan fuera de demo/ aunque el negocio esté en prueba (no vencen).
+export function llaveClip(negocioId: string, plan: Plan, trabajoId: string, conservar = false): string {
+  return `${plan === "prueba" && !conservar ? "demo/" : ""}${carpetaEntorno()}negocios/${negocioId}/clips/${trabajoId}.mp4`;
 }
 
 export type DepsR2 = { store?: AccountStore; now?: number; cfg?: ConfigR2 | null; stripeLive?: boolean };

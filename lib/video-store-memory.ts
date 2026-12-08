@@ -56,6 +56,15 @@ export function memoryVideoStore(semilla: { gasto?: Record<string, number> } = {
       const t = todos().filter((x) => x.cacheLlave === cacheLlave && (x.estado === "en_fila" || x.estado === "enviado")).sort((x, y) => x.creado - y.creado)[0];
       return t ?? null;
     },
+    async trabajosDeNegocio(negocioId, limite) {
+      return todos().filter((t) => t.negocioId === negocioId).slice(0, limite);
+    },
+    async moverClip(ids, clipKey) {
+      for (const id of ids) {
+        const t = trabajos.get(id);
+        if (t) t.clipKey = clipKey;
+      }
+    },
     async trabajosDesde(ms, limite) {
       return todos().filter((t) => t.actualizado >= ms).sort((a, b) => b.actualizado - a.actualizado).slice(0, limite);
     },

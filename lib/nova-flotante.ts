@@ -5,9 +5,14 @@
 export type TabNova = "texto" | "imagen" | "editor" | "video" | "galeria" | "marca" | "config";
 type Modos = { textMode: "chat" | "post" | "calendario"; imageMode: "ia" | "carrusel"; videoMode: "guiado" | "video" | "secuencia" };
 
-// Hay un solo chat: o va en su sitio (Textos → Asistente), o flota sobre lo que se está haciendo
-export function lugarDeNova(o: { tab: TabNova; textMode: Modos["textMode"]; panel: boolean }): { chat: "sitio" | "panel" | "oculto"; boton: boolean } {
+// Secciones donde NOVA va a la vista, arriba de las herramientas, con el mismo formato que en Textos → Asistente
+const ARRIBA = new Set<TabNova>(["imagen", "editor", "video", "galeria", "marca"]);
+
+// Hay un solo chat: va en su sitio (Textos → Asistente), arriba de la sección abierta (Imágenes, Editor, Videos,
+// Galería, Mi marca) o, donde estorbaría (Configuración y los formularios de Textos), flota al tocar su botón
+export function lugarDeNova(o: { tab: TabNova; textMode: Modos["textMode"]; panel: boolean }): { chat: "sitio" | "arriba" | "panel" | "oculto"; boton: boolean } {
   if (o.tab === "texto" && o.textMode === "chat") return { chat: "sitio", boton: false };
+  if (ARRIBA.has(o.tab)) return { chat: "arriba", boton: false };
   return o.panel ? { chat: "panel", boton: false } : { chat: "oculto", boton: true };
 }
 

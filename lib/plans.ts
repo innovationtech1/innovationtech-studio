@@ -82,7 +82,8 @@ export const DEFAULT_CONFIG: PlanesConfig = {
     pro: [...BASE, ...AVANZADAS, "video_ia"],
   },
   limitesMes: {
-    prueba: { textos: 10, imagenes: 3, voces: 2, subtitulos: 2, tomas_ia: 1 },
+    // La prueba dura días (7, 15 o 30): alcanza para probar todo; las tomas con IA quedan bajas porque cuestan
+    prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2 },
     basico: { textos: 1000, imagenes: 300, voces: 0, subtitulos: 0, tomas_ia: 0 },
     pro: { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20 },
   },
@@ -254,8 +255,11 @@ export function esPaquete(x: unknown): x is PaqueteId {
 }
 
 // Modelo de video según el plan: la prueba usa el económico.
-export function modeloDePlan(plan: Plan): NivelModelo {
-  return plan === "prueba" ? "demo" : "estandar";
+// Desde el 7 dic 2026 la prueba gratis usa la misma calidad que los planes de pago (768P): la primera
+// toma que ve un cliente es la que lo convence. El nivel «demo» se conserva en la configuración por si
+// más adelante se quiere una prueba más barata; hoy ningún plan lo usa.
+export function modeloDePlan(_plan: Plan): NivelModelo {
+  return "estandar";
 }
 
 // Lugar en la fila: 1 = Pro con lo incluido en el mes, 2 = con saldo de paquete, 3 = prueba.
