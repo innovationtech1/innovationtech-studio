@@ -39,6 +39,7 @@ import {
   cambiar,
   cierreDe,
   clipDeVideo,
+  ponerFotos,
   dividir,
   duplicar,
   duracionClip,
@@ -101,7 +102,7 @@ import {
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 
-import { Clapperboard, Dices, Download, Drum, Eye, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
+import { Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Play, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
 // al cambiar de sección, editar, cerrar o recargar la app. El modelo está en lib/linea-tiempo.ts.
 
@@ -1639,10 +1640,10 @@ export default function ReelStudio({
           </button>
         </div>
       )}
-      {faseNova === "guion" && <span>NOVA escribió el guion. Puedes cambiarlo en «Sonido».</span>}
+      {faseNova === "guion" && <span>NOVA escribió el guion. Puedes cambiarlo en «Voz en off».</span>}
       {faseNova === "guion" && !puedeVoz && (
         <div className="acct-upsell">
-          <span>Tu plan no incluye voz en off. El guion quedó listo en «Sonido»: puedes leerlo tú o mejorar tu plan.</span>
+          <span>Tu plan no incluye voz en off. El guion quedó listo en «Voz en off»: puedes leerlo tú o mejorar tu plan.</span>
           <button className="btn small solo-web" onClick={abrirPlanes}>
             Ver planes
           </button>
@@ -1677,7 +1678,7 @@ export default function ReelStudio({
       {faseNova === "error_voz" && (
         <>
           <div className="error">{errorNova}</div>
-          <span className="muted">Si prefieres, elige otra voz en «Sonido» y toca «Generar voz».</span>
+          <span className="muted">Si prefieres, elige otra voz en «Voz en off» y toca «Generar voz».</span>
           <div className="actions">
             <button className="btn small" disabled={!!busy || !script.trim()} onClick={() => void generarVozNova()}>
               Intentar otra vez
@@ -1843,6 +1844,32 @@ export default function ReelStudio({
     setElegido(clipsRef.current.length - 1);
   };
 
+  // ---------- Agregar de un jalón: varias fotos del aparato, varias de la galería o un video grabado ----------
+  const [eligiendoVarias, setEligiendoVarias] = useState<string[] | null>(null); // null = cerrado; si no, las elegidas en orden
+  const [avisoFotos, setAvisoFotos] = useState("");
+  const [vozAbierta, setVozAbierta] = useState(false); // la lista de voces y estilos, que se abre con «Cambiar voz»
+  // Las fotos llenan los clips vacíos y las demás entran al final, hasta el máximo del video (lib/linea-tiempo.ts)
+  function entranFotos(imagenes: string[]) {
+    const r = ponerFotos(clipsRef.current, imagenes);
+    if (r.puestas) editar((c) => ponerFotos(c, imagenes).clips);
+    setAvisoFotos(r.sobraron ? "Algunas fotos ya no cupieron: el video llegó a su máximo de 2 minutos." : "");
+  }
+  const subirVarias = (archivos: File[]) =>
+    run("Cargando fotos…", async () => entranFotos(await Promise.all(archivos.slice(0, 40).map((f) => fileToResizedDataUrl(f, 1280)))));
+  const agregarElegidas = () => {
+    const urls = eligiendoVarias ?? [];
+    setEligiendoVarias(null);
+    if (urls.length) void run("Agregando fotos…", async () => entranFotos(await Promise.all(urls.map((u) => toDataUrl(u)))));
+  };
+  // El video grabado entra en el primer clip vacío; si no hay, en uno nuevo al final
+  const grabarVideoNuevo = () => {
+    const vacio = clipsRef.current.find((c) => c.tipo === "foto" && !c.image && !c.loading);
+    if (vacio) return setCamaraVideo(vacio.id);
+    const nuevo = nuevoClip();
+    editar((c) => [...c, nuevo]);
+    setCamaraVideo(nuevo.id);
+  };
+
   // La foto del clip elegido y sus botones
   const panelImagen = (i: number) => {
     const sc = clips[i];
@@ -1992,6 +2019,64 @@ export default function ReelStudio({
 
       {/* 2. Escenas: la línea de tiempo */}
       <h3 className="step" ref={tituloClips}>Clips</h3>
+      {/* Agregar de un jalón: arriba, a la vista */}
+      <div className="reel-agregar">
+        <label className={`btn small${busy ? " disabled" : ""}`} style={{ margin: 0 }}>
+          <ImagePlus size={16} aria-hidden /> Agregar fotos
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            disabled={!!busy}
+            onChange={(e) => {
+              const archivos = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (archivos.length) void subirVarias(archivos);
+            }}
+          />
+        </label>
+        <button className="btn ghost small" disabled={!!busy} aria-expanded={!!eligiendoVarias} onClick={() => setEligiendoVarias(eligiendoVarias ? null : [])}>
+          <FolderOpen size={16} aria-hidden /> De mi galería
+        </button>
+        <button className="btn ghost small" disabled={!!busy} onClick={grabarVideoNuevo}>
+          <Video size={16} aria-hidden /> Grabar video
+        </button>
+      </div>
+      {avisoFotos && <div className="notice">{avisoFotos}</div>}
+      {eligiendoVarias && (
+        <div className="reel-varias">
+          <p className="hint" style={{ margin: 0 }}>Toca tus imágenes en el orden en que quieres que salgan en el video.</p>
+          {galleryImages.length > 0 && miniaturas.selector}
+          <div className="picker a-medida" style={miniaturas.columnas}>
+            {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
+            {galleryImages.slice(0, 60).map((g, k) => {
+              const lugar = eligiendoVarias.indexOf(g.url);
+              return (
+                <button
+                  type="button"
+                  key={g.url + k}
+                  className={`varias-foto${lugar >= 0 ? " elegida" : ""}`}
+                  aria-pressed={lugar >= 0}
+                  onClick={() => setEligiendoVarias(lugar >= 0 ? eligiendoVarias.filter((u) => u !== g.url) : [...eligiendoVarias, g.url])}
+                >
+                  <img src={g.url} alt={g.prompt} />
+                  {lugar >= 0 && <span className="varias-num" data-no-translate>{lugar + 1}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="actions">
+            <button className="btn small" disabled={!!busy || eligiendoVarias.length === 0} onClick={agregarElegidas}>
+              Agregar al video
+              {eligiendoVarias.length > 0 && <span data-no-translate> ({eligiendoVarias.length})</span>}
+            </button>
+            <button className="btn ghost small" onClick={() => setEligiendoVarias(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
       <div className="lt-barra">
         <span className={`lt-tiempo${total > MAX_VIDEO ? " pasado" : ""}`} data-no-translate aria-label={`${formatoTiempo(total)} / ${formatoTiempo(MAX_VIDEO)}`}>
           {formatoTiempo(total)} / {formatoTiempo(MAX_VIDEO)}
@@ -2057,6 +2142,99 @@ export default function ReelStudio({
         {estadoPrevia && <span className="muted">{estadoPrevia}</span>}
       </div>
 
+      {/* Voz en off: el guion con «Generar voz» pegado. La lista de voces y estilos se abre con «Cambiar voz». */}
+      <h3 className="step">Voz en off (opcional)<ProTag h="voz" /></h3>
+      <textarea
+        value={script}
+        onChange={(e) => (setScript(e.target.value), setVoice(""))}
+        placeholder="Lo que dirá la voz. «Crear todo con IA» lo escribe por ti."
+        style={{ minHeight: 70 }}
+      />
+      <div className="actions reel-voz-fila">
+        <button className="btn small" disabled={!!busy || !script.trim()} onClick={() => makeVoice()}>
+          <Mic size={16} aria-hidden /> Generar voz
+        </button>
+        <span className="reel-voz-elegida">
+          <span className="muted">Voz:</span> <strong data-no-translate>{VOICES.find((v) => v.id === voiceId)?.name ?? "Selena"}</strong>
+          <span className="muted"> · {ESTILOS_VOZ.find((x) => x.id === estiloActual)!.nombre}</span>
+        </span>
+        <button className="btn ghost small" aria-expanded={vozAbierta} onClick={() => setVozAbierta((v) => !v)}>
+          {vozAbierta ? "Listo" : "Cambiar voz"}
+        </button>
+        {voice && (
+          <>
+            <audio src={voice} controls style={{ height: 36 }} />
+            <button className="btn ghost small" onClick={() => (setVoice(""), result && setVozCambio(true))}>
+              Sin voz
+            </button>
+          </>
+        )}
+      </div>
+      {vozAbierta && (
+        <div className="reel-voz-opciones">
+        <label>Elige la voz (toca ▶ para escucharla)</label>
+        <VoicePicker value={voiceId} onChange={elegirVoz} headers={cfHeaders} />
+        <label htmlFor="reel-estilo-voz">Estilo</label>
+        <div className="actions" style={{ alignItems: "center", flexWrap: "nowrap" }}>
+          <select id="reel-estilo-voz" value={estiloActual} onChange={(e) => elegirEstilo(e.target.value)} disabled={!!busy} style={{ flex: 1, minWidth: 0 }}>
+            {ESTILOS_VOZ.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nombre}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost small" onClick={probarEstilo} disabled={probandoEstilo === "cargando"} aria-label={probandoEstilo === "sonando" ? "Detener" : "Probar el estilo"}>
+            {probandoEstilo === "cargando" ? <Loader2 size={16} className="spin" aria-hidden /> : probandoEstilo === "sonando" ? <Square size={14} aria-hidden /> : <Play size={16} aria-hidden />}
+            {probandoEstilo === "sonando" ? "Detener" : "Probar"}
+          </button>
+        </div>
+        <p className="hint" style={{ marginTop: 6 }}>{ESTILOS_VOZ.find((x) => x.id === estiloActual)!.descripcion}</p>
+        <p className="hint" style={{ marginTop: 6 }}>
+          Para que suene más natural, escribe como hablas: usa comas para las pausas, puntos para respirar y signos de ¡exclamación! o ¿pregunta? para dar emoción.
+        </p>
+        </div>
+      )}
+      {voice && (
+        <>
+          <div className="slider">
+            <div className="slider-head">
+              <span>Volumen de la voz</span>
+              <span>{Math.round(volVoz * 100)}%</span>
+            </div>
+            <input type="range" aria-label="Volumen de la voz" min={0} max={1} step={0.05} value={volVoz} onChange={(e) => setVolVoz(Number(e.target.value))} />
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={subtitlesOn} onChange={(e) => setSubtitlesOn(e.target.checked)} />
+            Subtítulos al ritmo de la voz (estilo TikTok)<ProTag h="subtitulos" />
+          </label>
+          {subtitlesOn && (
+            <div className="sub-estilo">
+              <div className="seg" role="radiogroup" aria-label="Estilo de los subtítulos">
+                {ESTILOS_SUB.map((e) => (
+                  <button key={e} role="radio" aria-checked={subEstilo === e} className={subEstilo === e ? "active" : ""} onClick={() => setSubEstilo(e)}>
+                    <span className={`sub-muestra ${e}`} aria-hidden>
+                      Hola <b style={{ ["--acento" as string]: accent }}>hoy</b>
+                    </span>
+                    {nombreEstiloSub(e)}
+                  </button>
+                ))}
+              </div>
+              <div className="seg" role="radiogroup" aria-label="Lugar de los subtítulos">
+                {POSICIONES_SUB.map((p) => (
+                  <button key={p} role="radio" aria-checked={subPos === p} className={subPos === p ? "active" : ""} onClick={() => setSubPos(p)}>
+                    {nombrePosSub(p)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <p className="hint" style={{ marginTop: 6 }}>
+Si la voz dura más que el video, te avisamos en el paso 2 para alargar las fotos. Si cambias el guion, vuelve a generar la voz para que los subtítulos coincidan.
+          </p>
+        </>
+      )}
+
+
       {/* Marca y cierre */}
       <details className="plegable">
         <summary>
@@ -2102,93 +2280,12 @@ export default function ReelStudio({
 
       </details>
 
-      {/* Sonido: voz y música */}
+      {/* Música de fondo (la voz en off está arriba, junto al guion) */}
       <details className="plegable">
         <summary>
-          <strong>Sonido</strong>
-          <span className="muted">{voice ? "Con voz" : "Sin voz"}</span>
+          <strong>Música</strong>
           <span className="muted">{musicOn ? "Con música" : "Sin música"}</span>
         </summary>
-      <h4 className="sub">Voz en off (opcional)<ProTag h="voz" /></h4>
-      <textarea
-        value={script}
-        onChange={(e) => (setScript(e.target.value), setVoice(""))}
-        placeholder="Lo que dirá la voz. «Crear todo con IA» lo escribe por ti."
-        style={{ minHeight: 70 }}
-      />
-      <label>Elige la voz (toca ▶ para escucharla)</label>
-      <VoicePicker value={voiceId} onChange={elegirVoz} headers={cfHeaders} />
-      <label htmlFor="reel-estilo-voz">Estilo</label>
-      <div className="actions" style={{ alignItems: "center", flexWrap: "nowrap" }}>
-        <select id="reel-estilo-voz" value={estiloActual} onChange={(e) => elegirEstilo(e.target.value)} disabled={!!busy} style={{ flex: 1, minWidth: 0 }}>
-          {ESTILOS_VOZ.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.nombre}
-            </option>
-          ))}
-        </select>
-        <button className="btn ghost small" onClick={probarEstilo} disabled={probandoEstilo === "cargando"} aria-label={probandoEstilo === "sonando" ? "Detener" : "Probar el estilo"}>
-          {probandoEstilo === "cargando" ? <Loader2 size={16} className="spin" aria-hidden /> : probandoEstilo === "sonando" ? <Square size={14} aria-hidden /> : <Play size={16} aria-hidden />}
-          {probandoEstilo === "sonando" ? "Detener" : "Probar"}
-        </button>
-      </div>
-      <p className="hint" style={{ marginTop: 6 }}>{ESTILOS_VOZ.find((x) => x.id === estiloActual)!.descripcion}</p>
-      <p className="hint" style={{ marginTop: 6 }}>
-        Para que suene más natural, escribe como hablas: usa comas para las pausas, puntos para respirar y signos de ¡exclamación! o ¿pregunta? para dar emoción.
-      </p>
-      <div className="actions" style={{ alignItems: "center" }}>
-        <button className="btn ghost small" disabled={!!busy || !script.trim()} onClick={() => makeVoice()}>
-          <Mic size={16} aria-hidden /> Generar voz
-        </button>
-        {voice && (
-          <>
-            <audio src={voice} controls style={{ height: 36, marginTop: 8 }} />
-            <button className="btn ghost small" onClick={() => (setVoice(""), result && setVozCambio(true))}>
-              Sin voz
-            </button>
-          </>
-        )}
-      </div>
-      {voice && (
-        <>
-          <div className="slider">
-            <div className="slider-head">
-              <span>Volumen de la voz</span>
-              <span>{Math.round(volVoz * 100)}%</span>
-            </div>
-            <input type="range" aria-label="Volumen de la voz" min={0} max={1} step={0.05} value={volVoz} onChange={(e) => setVolVoz(Number(e.target.value))} />
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={subtitlesOn} onChange={(e) => setSubtitlesOn(e.target.checked)} />
-            Subtítulos al ritmo de la voz (estilo TikTok)<ProTag h="subtitulos" />
-          </label>
-          {subtitlesOn && (
-            <div className="sub-estilo">
-              <div className="seg" role="radiogroup" aria-label="Estilo de los subtítulos">
-                {ESTILOS_SUB.map((e) => (
-                  <button key={e} role="radio" aria-checked={subEstilo === e} className={subEstilo === e ? "active" : ""} onClick={() => setSubEstilo(e)}>
-                    <span className={`sub-muestra ${e}`} aria-hidden>
-                      Hola <b style={{ ["--acento" as string]: accent }}>hoy</b>
-                    </span>
-                    {nombreEstiloSub(e)}
-                  </button>
-                ))}
-              </div>
-              <div className="seg" role="radiogroup" aria-label="Lugar de los subtítulos">
-                {POSICIONES_SUB.map((p) => (
-                  <button key={p} role="radio" aria-checked={subPos === p} className={subPos === p ? "active" : ""} onClick={() => setSubPos(p)}>
-                    {nombrePosSub(p)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <p className="hint" style={{ marginTop: 6 }}>
-Si la voz dura más que el video, te avisamos en el paso 2 para alargar las fotos. Si cambias el guion, vuelve a generar la voz para que los subtítulos coincidan.
-          </p>
-        </>
-      )}
-
       <h4 className="sub">Música de fondo (gratis, sin derechos de autor)</h4>
       <div className="seg">
         <button className={!musicOn ? "active" : ""} onClick={() => (stopListen(), setMusicOn(false))}>
