@@ -975,6 +975,44 @@ export default function ImageEditor({
         </div>
       </div>
 
+      {/* Guardar, descargar y compartir: arriba, a la vista */}
+      <div className="editor-export">
+        <select
+          value={outFmt}
+          disabled={!!doc.transparent}
+          onChange={(e) => setExportFmt(e.target.value as "png" | "jpg")}
+          style={{ width: "auto" }}
+          aria-label="Formato de archivo"
+        >
+          <option value="jpg">JPG (más ligero)</option>
+          <option value="png">PNG (máxima calidad)</option>
+        </select>
+        <button className="btn" onClick={download}>
+          <Download size={16} aria-hidden /> Descargar
+        </button>
+        {canShare && (
+          <button className="btn ghost" onClick={share}>
+            <Share2 size={16} aria-hidden /> Compartir
+          </button>
+        )}
+        <CompartirBotones soloDrive src={exportImage} nombre={`innovationtech-diseno.${outFmt}`} />
+        <button className="btn ghost" onClick={saveGallery}>
+          <Save size={16} aria-hidden /> Guardar en galería
+        </button>
+        <button className={`btn ${sizesOpen ? "" : "ghost"}`} onClick={() => setSizesOpen((v) => !v)}>
+          <Ratio size={16} aria-hidden /> Todos los tamaños
+        </button>
+      </div>
+      {sizesOpen && (
+        <SizesPanel
+          doc={doc}
+          measure={measureBoxes}
+          images={images.current}
+          outFmt={outFmt}
+          onOpen={(d) => (setDoc(d), setSelected(null), setSizesOpen(false), wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}
+          onSave={(urls) => urls.forEach((u) => onSaveToGallery(u))}
+        />
+      )}
       <div className="editor-top">
         <label className="btn small" style={{ margin: 0 }}>
           <ImagePlus size={16} aria-hidden /> Abrir foto
@@ -983,6 +1021,25 @@ export default function ImageEditor({
         <button className="btn ghost small" onClick={() => setShowGallery((v) => !v)}>
           <FolderOpen size={16} aria-hidden /> De la galería
         </button>
+        <label className="btn ghost small" style={{ margin: 0 }} title="Pone otra imagen o tu logo encima, sin quitar la foto que ya tienes">
+          <Layers size={16} aria-hidden /> Agregar imagen encima
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              setTool("imagen");
+              try {
+                await addImageLayer(await fileToResizedDataUrl(f, 1200, 0.92, f.type === "image/png"));
+              } catch (err) {
+                setError((err as Error).message);
+              }
+            }}
+          />
+        </label>
         <button
           className="btn small editar-ia-boton"
           onClick={() => {
@@ -1128,13 +1185,36 @@ export default function ImageEditor({
         </div>
       )}
 
-      <div className="editor-stage-wrap" ref={wrapRef}>
-        <div ref={holderRef} className="editor-stage" />
-        {!doc.photo && !doc.layers.length && (
-          <div className="editor-empty">
-            Abre una foto, elige una de tu galería o empieza a diseñar sobre el fondo de color.
-          </div>
-        )}
+      {/* Herramientas e imagen: en computadora las herramientas van en una barra lateral; en celular, arriba de la imagen */}
+      <div className="editor-cuerpo">
+        <div className="tool-tabs">
+          {(
+            [
+              ["plantillas", LayoutTemplate, "Plantillas"],
+              ["marca", BadgeCheck, "Mi marca"],
+              ["filtros", Aperture, "Filtros"],
+              ["ajustes", SlidersHorizontal, "Ajustar"],
+              ["texto", Type, "Texto"],
+              ["stickers", Tag, "Stickers"],
+              ["formas", Square, "Formas"],
+              ["imagen", ImagePlus, "Logo/imagen"],
+              ["marco", Frame, "Fondo y marco"],
+              ["capas", Layers, "Capas"],
+            ] as [Tool, LucideIcon, string][]
+          ).map(([id, Icon, label]) => (
+            <button key={id} className={tool === id ? "active" : ""} onClick={() => setTool(id)}>
+              <Icon size={15} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <div className="editor-stage-wrap" ref={wrapRef}>
+          <div ref={holderRef} className="editor-stage" />
+          {!doc.photo && !doc.layers.length && (
+            <div className="editor-empty">
+              Abre una foto, elige una de tu galería o empieza a diseñar sobre el fondo de color.
+            </div>
+          )}
+        </div>
       </div>
       {busy && <div className="notice">{busy}</div>}
       {error && <div className="error">{error}</div>}
@@ -1214,28 +1294,7 @@ export default function ImageEditor({
         />
       )}
 
-      {/* Herramientas */}
-      <div className="tool-tabs">
-        {(
-          [
-            ["plantillas", LayoutTemplate, "Plantillas"],
-            ["marca", BadgeCheck, "Mi marca"],
-            ["filtros", Aperture, "Filtros"],
-            ["ajustes", SlidersHorizontal, "Ajustar"],
-            ["texto", Type, "Texto"],
-            ["stickers", Tag, "Stickers"],
-            ["formas", Square, "Formas"],
-            ["imagen", ImagePlus, "Logo/imagen"],
-            ["marco", Frame, "Fondo y marco"],
-            ["capas", Layers, "Capas"],
-          ] as [Tool, LucideIcon, string][]
-        ).map(([id, Icon, label]) => (
-          <button key={id} className={tool === id ? "active" : ""} onClick={() => setTool(id)}>
-            <Icon size={15} aria-hidden /> {label}
-          </button>
-        ))}
-      </div>
-
+      {/* Opciones de la herramienta elegida (los botones de las herramientas están arriba, junto a la imagen) */}
       <div className="tool-panel">
         {tool === "plantillas" && <TemplatePicker brand={brand} format={doc.format === "original" ? "1:1" : doc.format} onPick={applyTemplate} />}
 
@@ -1456,44 +1515,6 @@ export default function ImageEditor({
         )}
       </div>
 
-      {/* Exportar */}
-      <div className="editor-export">
-        <select
-          value={outFmt}
-          disabled={!!doc.transparent}
-          onChange={(e) => setExportFmt(e.target.value as "png" | "jpg")}
-          style={{ width: "auto" }}
-          aria-label="Formato de archivo"
-        >
-          <option value="jpg">JPG (más ligero)</option>
-          <option value="png">PNG (máxima calidad)</option>
-        </select>
-        <button className="btn" onClick={download}>
-          <Download size={16} aria-hidden /> Descargar
-        </button>
-        {canShare && (
-          <button className="btn ghost" onClick={share}>
-            <Share2 size={16} aria-hidden /> Compartir
-          </button>
-        )}
-        <CompartirBotones soloDrive src={exportImage} nombre={`innovationtech-diseno.${outFmt}`} />
-        <button className="btn ghost" onClick={saveGallery}>
-          <Save size={16} aria-hidden /> Guardar en galería
-        </button>
-        <button className={`btn ${sizesOpen ? "" : "ghost"}`} onClick={() => setSizesOpen((v) => !v)}>
-          <Ratio size={16} aria-hidden /> Todos los tamaños
-        </button>
-      </div>
-      {sizesOpen && (
-        <SizesPanel
-          doc={doc}
-          measure={measureBoxes}
-          images={images.current}
-          outFmt={outFmt}
-          onOpen={(d) => (setDoc(d), setSelected(null), setSizesOpen(false), wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}
-          onSave={(urls) => urls.forEach((u) => onSaveToGallery(u))}
-        />
-      )}
       {notice && <div className="ok">{notice}</div>}
       <p className="hint" style={{ marginTop: 10 }}>
         Toca un elemento para seleccionarlo; arrástralo para moverlo y usa las esquinas para cambiar tamaño o girar. Para mover la foto de fondo, tócala primero. Se exporta en {doc.width}×{doc.height} px.

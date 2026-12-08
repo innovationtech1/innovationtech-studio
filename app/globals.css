@@ -394,6 +394,23 @@ label.check input { width: auto; }
 .layer-row.active { border-color: var(--red); }
 .layer-row button { background: transparent; border: 0; color: var(--text); cursor: pointer; padding: 6px 8px; font-size: 14px; }
 .layer-row .layer-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Editor: herramientas junto a la imagen. Celular: fila arriba de la imagen (todas a la vista, en varias líneas).
+   Computadora: barra lateral a la izquierda de la imagen. */
+.editor-cuerpo { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.editor-cuerpo .tool-tabs { flex-wrap: wrap; overflow: visible; margin-top: 0; padding-bottom: 0; }
+.editor-cuerpo .editor-stage-wrap { min-width: 0; }
+/* Celular: los botones de guardar van compactos para que la imagen no quede tan abajo */
+@media (max-width: 720px) {
+  .editor-export { gap: 6px; margin-top: 10px; }
+  .editor-export .btn { padding: 8px 12px; font-size: 14px; min-height: 0; }
+  .editor-export select { padding-top: 8px; padding-bottom: 8px; font-size: 14px; }
+}
+@media (min-width: 1000px) {
+  .editor-cuerpo { flex-direction: row; align-items: flex-start; gap: 14px; }
+  .editor-cuerpo .tool-tabs { flex: 0 0 172px; flex-direction: column; flex-wrap: nowrap; position: sticky; top: 12px; }
+  .editor-cuerpo .tool-tabs button { width: 100%; justify-content: flex-start; border-radius: 12px; }
+  .editor-cuerpo .editor-stage-wrap { flex: 1 1 auto; }
+}
 .editor-export { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
 .editor-export .btn { margin-top: 0; }
 

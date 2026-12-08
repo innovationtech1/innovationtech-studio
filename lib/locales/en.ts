@@ -981,6 +981,7 @@ export const EN: Record<string, string> = {
   "Ya tienes una foto abierta": "You already have a photo open",
   "¿Qué hacemos con la imagen nueva? Si la agregas encima, la foto que ya tienes se queda y la nueva la puedes mover y cambiar de tamaño.": "What should we do with the new image? If you add it on top, the photo you already have stays and you can move and resize the new one.",
   "Agregarla encima": "Add it on top",
+  "Agregar imagen encima": "Add image on top",
   "Cambiar la foto de fondo": "Replace the background photo",
   "Encoger": "Shrink",
   "Abrir a NOVA": "Open NOVA",
