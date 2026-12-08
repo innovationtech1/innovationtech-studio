@@ -147,3 +147,25 @@ export const sinIdeasDeImagen = (texto: string) => texto.replace(/^[ \t*_>-]*PRO
 // Mientras llega la respuesta: además quita la última línea si empieza con «PROMPT» (una idea de imagen
 // a medio llegar, como «PROMPT DE IMA…»), para que no se vea y luego desaparezca.
 export const sinIdeaAMedias = (texto: string) => sinIdeasDeImagen(texto.replace(/(^|\n)[ \t*_>-]*P(?:R(?:O(?:M(?:P(?:T.*)?)?)?)?)?$/i, "$1"));
+
+// ---------- Imagen creada dentro del chat ----------
+// Cuando la persona le pide a NOVA crear una imagen, NOVA agrega al final una línea «CREAR IMAGEN: …» con la
+// descripción. El chat quita esa línea de lo que se muestra y se lee, y crea la imagen ahí mismo.
+const ETIQUETA_CREAR = "CREAR IMAGEN:";
+
+// La descripción de la imagen que hay que crear, o null si la respuesta no pide ninguna (solo la primera cuenta)
+export function imagenPedida(texto: string): string | null {
+  const m = texto.match(/^[ \t*_>-]*CREAR IMAGEN:?[*_]*[ \t]*(.*)$/im);
+  const pedido = m ? m[1].replace(/\*+/g, "").trim() : "";
+  return pedido.length >= 3 ? pedido.slice(0, 600) : null;
+}
+
+// La respuesta sin la línea «CREAR IMAGEN: …». Mientras el texto va llegando, también quita la línea a medias
+// («CREAR IMA»), para que la etiqueta nunca se alcance a ver ni a leer en voz alta.
+export function sinCrearImagen(texto: string): string {
+  const limpio = texto.replace(/^[ \t*_>-]*CREAR IMAGEN:?.*(?:\r?\n|$)/gim, "");
+  const corte = limpio.lastIndexOf("\n") + 1;
+  const ultima = limpio.slice(corte).replace(/^[ \t*_>-]+/, "");
+  const aMedias = ultima.length >= 4 && ETIQUETA_CREAR.startsWith(ultima.toUpperCase()) && ultima === ultima.toUpperCase();
+  return (aMedias ? limpio.slice(0, corte) : limpio).trim();
+}

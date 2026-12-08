@@ -143,3 +143,25 @@ test("SUGERENCIAS: cada sugerencia trae un atajo válido para elegir el modelo",
   for (const s of SUGERENCIAS(null, "", MARTES)) assert.ok(!s.atajo || ["ideas", "comercial", "plan", "studio"].includes(s.atajo));
   assert.equal(SUGERENCIAS(null, "", MARTES).find((s) => s.id === "ideas-semana")?.atajo, "ideas");
 });
+
+/* ---------------- Imagen creada dentro del chat ---------------- */
+
+test("imagenPedida: saca la descripción de la línea «CREAR IMAGEN:», con o sin adornos de Markdown", async () => {
+  const { imagenPedida } = await import("./nova-sugerencias");
+  assert.equal(imagenPedida("¡Va! Te la creo.\nCREAR IMAGEN: a torta with fries on a wooden table, warm light"), "a torta with fries on a wooden table, warm light");
+  assert.equal(imagenPedida("Listo.\n**CREAR IMAGEN:** a red logo"), "a red logo");
+  assert.equal(imagenPedida("Aquí tienes tu post.\nPROMPT DE IMAGEN: a taco"), null); // una idea no es un pedido
+  assert.equal(imagenPedida("Puedo crear imagen si quieres."), null);
+  assert.equal(imagenPedida("CREAR IMAGEN:"), null);
+  assert.equal(imagenPedida("A\nCREAR IMAGEN: uno\nCREAR IMAGEN: dos"), "uno"); // solo la primera
+});
+
+test("sinCrearImagen: la etiqueta nunca se ve ni se lee, ni completa ni a medias", async () => {
+  const { sinCrearImagen } = await import("./nova-sugerencias");
+  assert.equal(sinCrearImagen("¡Va! Te la creo.\nCREAR IMAGEN: a torta with fries"), "¡Va! Te la creo.");
+  assert.equal(sinCrearImagen("¡Va! Te la creo.\nCREAR IMA"), "¡Va! Te la creo.");
+  assert.equal(sinCrearImagen("¡Va! Te la creo.\n**CREAR IMAGEN"), "¡Va! Te la creo.");
+  assert.equal(sinCrearImagen("Hola, ¿qué creamos hoy?"), "Hola, ¿qué creamos hoy?");
+  assert.equal(sinCrearImagen("Quiero crear"), "Quiero crear"); // una frase normal no se corta
+  assert.equal(sinCrearImagen("Texto\nPROMPT DE IMAGEN: a taco"), "Texto\nPROMPT DE IMAGEN: a taco"); // las ideas se tratan aparte
+});

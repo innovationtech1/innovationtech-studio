@@ -229,3 +229,24 @@ test("instruccionesNova: trato prudente (tono, admitir lo que no sabe, no repeti
   // Las reglas que protegen al negocio siguen ahí
   for (const regla of ["Nunca inventes precios", "No prometas resultados", "No pidas datos sensibles"]) assert.ok(t.includes(regla), regla);
 });
+
+/* ---------------- Conversar (plática por voz) ---------------- */
+
+test("conversar: las reglas de la plática por voz solo van cuando se pide, y al final (mandan sobre lo demás)", () => {
+  const base = { english: false, cuenta: null, marca: "Negocio: Tortas Tortuga" };
+  const normalT = instruccionesNova(base);
+  const voz = instruccionesNova({ ...base, conversar: true });
+  assert.ok(!normalT.includes("Conversación en vivo (por voz)"));
+  assert.ok(voz.includes("Conversación en vivo (por voz)"));
+  assert.ok(voz.includes("Mantén la idea principal"));
+  assert.ok(voz.includes("seguimos con esa idea o empezamos una nueva"));
+  assert.ok(voz.indexOf("Conversación en vivo (por voz)") > voz.indexOf("Tortas Tortuga"));
+  assert.ok(voz.startsWith(normalT)); // no cambia nada de lo que NOVA ya sabía
+});
+
+test("conversar: siempre el modelo rápido y respuestas cortas, aunque el cliente haya elegido otro modelo", () => {
+  const rapido = modeloCloudflare("rapida");
+  assert.deepEqual(modeloCloudflare("creativa", "@cf/otro/modelo", true), { modelo: rapido.modelo, maxTokens: 500 });
+  assert.deepEqual(modeloCloudflare("creativa", undefined, true), { modelo: rapido.modelo, maxTokens: 500 });
+  assert.equal(modeloCloudflare("creativa", "@cf/otro/modelo").modelo, "@cf/otro/modelo"); // fuera de la plática, como siempre
+});

@@ -486,6 +486,9 @@ export default function Home() {
           seccion={nova.chat === "sitio" ? undefined : seccionDeNova({ tab, textMode, imageMode, videoMode })}
           encoger={nova.chat === "arriba" ? { encogida: novaEncogida, alternar: alternarNova } : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
+          onGuardarImagen={(url, prompt) => galleryStore.add([{ kind: "imagen", url, prompt }])}
+          onEditarImagen={(src) => (setNovaPanel(false), void openInEditor(src))}
+          onImagenAVideo={(src) => (setNovaPanel(false), setHandoff((h) => ({ url: src, n: (h?.n || 0) + 1 })), setTab("video"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
           onVideo={() => (setNovaPanel(false), go("video"))}
         />
