@@ -309,3 +309,58 @@ test("crearVozNova: callar cancela el pedido que estaba en camino", async () => 
   voz.callar();
   assert.equal(señales[0].aborted, true);
 });
+
+// ---------- Plática por voz: sumar a lo que suena y voz del aparato ----------
+
+test("crearVozNova: agregar suma a lo que está sonando sin cortarlo, y todo suena en orden", async () => {
+  const { deps, log, detenidas } = dobles({ durar: 15 });
+  const cambios: boolean[] = [];
+  const voz = crearVozNova({ ...deps, alCambiar: (h) => cambios.push(h) });
+  voz.decir("Me gusta esa idea.");
+  await hasta(() => log.includes("sonar:Me gusta esa idea."));
+  const cortesAntes = detenidas();
+  voz.agregar("¿La hacemos corta?");
+  await hasta(() => !voz.hablando());
+  assert.deepEqual(log.filter((l) => l.startsWith("sonar:")), ["sonar:Me gusta esa idea.", "sonar:¿La hacemos corta?"]);
+  assert.equal(detenidas(), cortesAntes); // no se cortó lo que sonaba
+  assert.deepEqual(cambios, [true, false]); // una sola vez «hablando», de principio a fin
+});
+
+test("crearVozNova: agregar cuando no suena nada empieza a hablar", async () => {
+  const { deps, log } = dobles();
+  const voz = crearVozNova(deps);
+  voz.agregar("Hola.");
+  assert.equal(voz.hablando(), true);
+  await hasta(() => !voz.hablando());
+  assert.deepEqual(log.filter((l) => l.startsWith("sonar:")), ["sonar:Hola."]);
+  // después de terminar, lo siguiente vuelve a empezar (no se pierde)
+  voz.agregar("Otra cosa.");
+  await hasta(() => log.includes("sonar:Otra cosa."));
+});
+
+test("crearVozNova: después de callar, lo que se agregue no revive el turno cortado", async () => {
+  const { deps, log } = dobles({ durar: -1 });
+  const voz = crearVozNova(deps);
+  voz.decir("Primera parte.");
+  await hasta(() => log.includes("sonar:Primera parte."));
+  voz.callar();
+  assert.equal(voz.hablando(), false);
+  voz.agregar("Algo nuevo.");
+  await hasta(() => log.includes("sonar:Algo nuevo."));
+  assert.equal(log.filter((l) => l === "sonar:Primera parte.").length, 1);
+});
+
+test("crearVozNova: con soloAparato no pide audio ni espera: habla la voz del aparato", async () => {
+  const { deps, log } = dobles();
+  let aparato = true;
+  const voz = crearVozNova({ ...deps, espacioMs: 5000, soloAparato: () => aparato });
+  const inicio = Date.now();
+  voz.decir("Uno. " + "x".repeat(390) + ". Dos.");
+  await hasta(() => !voz.hablando());
+  assert.ok(Date.now() - inicio < 1000); // sin la espera de 5 s entre pedidos
+  assert.equal(log.filter((l) => l.startsWith("pedir:")).length, 0);
+  assert.equal(log.filter((l) => l.startsWith("respaldo:")).length, 2);
+  aparato = false;
+  voz.decir("Tres.");
+  await hasta(() => log.includes("sonar:Tres."));
+});

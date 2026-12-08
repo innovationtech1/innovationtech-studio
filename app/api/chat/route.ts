@@ -25,8 +25,10 @@ export async function POST(req: Request) {
   const cuentasOn = cuentasActivas();
   const cuenta = cuentasOn ? limpiarCuenta(nova?.cuenta) : null;
   const atajo = typeof nova?.atajo === "string" ? nova.atajo : undefined;
-  const velocidad = elegirVelocidad(history[history.length - 1].content, atajo);
-  const system = instruccionesNova({ english, marca: limpiarMarca(brand), cuenta, cuentasOn, velocidad, seccion: limpiarSeccion(nova?.seccion) });
+  // Plática por voz («Conversar»): modelo rápido y respuestas cortas, para contestar cuanto antes
+  const conversar = nova?.conversar === true;
+  const velocidad = conversar ? "rapida" : elegirVelocidad(history[history.length - 1].content, atajo);
+  const system = instruccionesNova({ english, marca: limpiarMarca(brand), cuenta, cuentasOn, velocidad, seccion: limpiarSeccion(nova?.seccion), conversar });
 
   // Guardián: sesión, plan y límite diario, antes de llamar a cualquier proveedor.
   const acceso = await requireAccess(req, {
@@ -47,7 +49,7 @@ export async function POST(req: Request) {
       return jsonError(c.error, c.status);
     }
     // Rápido para dudas de uso o del plan, creativo para textos; el modelo elegido en Configuración manda
-    const { modelo: m, maxTokens } = modeloCloudflare(velocidad, !c.demo && typeof model === "string" ? model : undefined);
+    const { modelo: m, maxTokens } = modeloCloudflare(velocidad, !c.demo && typeof model === "string" ? model : undefined, conversar);
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(c.accountId)}/ai/run/${m}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" },
@@ -73,7 +75,7 @@ export async function POST(req: Request) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: model || "claude-sonnet-5-5", max_tokens: 2000, system, messages: history, stream: true }),
+    body: JSON.stringify({ model: model || "claude-sonnet-5-5", max_tokens: conversar ? 500 : 2000, system, messages: history, stream: true }),
   });
   if (!res.ok || !res.body) {
     await acceso.devolver();
