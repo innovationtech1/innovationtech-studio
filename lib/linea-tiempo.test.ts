@@ -517,3 +517,32 @@ test("descartaToma: avisa solo cuando el cambio tira una toma con IA ya generada
   assert.equal(descartaToma(nuevoClip({ tipo: "toma", image: "foto" }), { movimiento: "paneo" }), false);
   assert.equal(descartaToma(nuevoClip({ image: "foto" }), { image: "otra" }), false);
 });
+
+/* ---------------- Varias fotos de un jalón ---------------- */
+
+test("ponerFotos: llena primero los clips vacíos, en orden, y lo demás entra al final", async () => {
+  const { ponerFotos, nuevoClip } = await import("./linea-tiempo");
+  const clips = [nuevoClip({ image: "a" }), nuevoClip(), nuevoClip({ caption: "Promo" }), nuevoClip({ image: "d" })];
+  const r = ponerFotos(clips, ["x", "y", "z"]);
+  assert.deepEqual(r.clips.map((c) => c.image), ["a", "x", "y", "d", "z"]);
+  assert.equal(r.clips[2].caption, "Promo"); // el clip conserva su texto
+  assert.deepEqual([r.puestas, r.sobraron], [3, 0]);
+  assert.deepEqual(clips.map((c) => c.image), ["a", "", "", "d"]); // no cambia la lista original
+});
+
+test("ponerFotos: no toca clips de video ni los que se están creando, y salta entradas vacías", async () => {
+  const { ponerFotos, nuevoClip, clipDeVideo } = await import("./linea-tiempo");
+  const video = clipDeVideo({ archivoId: "v1", duracion: 6, portada: "" });
+  const r = ponerFotos([video, nuevoClip({ loading: true })], ["x", "", "y"]);
+  assert.deepEqual(r.clips.map((c) => [c.tipo, c.image]), [["video", ""], ["foto", ""], ["foto", "x"], ["foto", "y"]]);
+  assert.deepEqual([r.puestas, r.sobraron], [2, 0]);
+});
+
+test("ponerFotos: deja de agregar cuando el video pasaría del máximo y dice cuántas sobraron", async () => {
+  const { ponerFotos, duracionTotal, MAX_VIDEO } = await import("./linea-tiempo");
+  const r = ponerFotos([], Array.from({ length: 40 }, (_, i) => `f${i}`));
+  assert.ok(duracionTotal(r.clips) <= MAX_VIDEO);
+  assert.ok(r.puestas > 0 && r.puestas < 40);
+  assert.equal(r.sobraron, 40 - r.puestas);
+  assert.equal(r.clips.length, r.puestas);
+});

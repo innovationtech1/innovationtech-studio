@@ -197,6 +197,27 @@ export function validar(clips: Clip[]): string | null {
   return null;
 }
 
+// Varias fotos de un jalón («Agregar fotos» y «De mi galería»): primero llenan los clips de foto vacíos, en orden,
+// y las demás entran como clips nuevos al final mientras el video no pase del máximo. `sobraron`: las que ya no cupieron.
+export function ponerFotos(clips: Clip[], imagenes: string[]): { clips: Clip[]; puestas: number; sobraron: number } {
+  const fotos = imagenes.filter((x) => typeof x === "string" && x);
+  let lista = clips;
+  let puestas = 0;
+  for (const image of fotos) {
+    const vacio = lista.findIndex((c) => c.tipo === "foto" && !c.image && !c.loading && !c.archivoId);
+    if (vacio >= 0) {
+      lista = lista.map((c, i) => (i === vacio ? { ...c, image, imageId: undefined } : c));
+      puestas++;
+      continue;
+    }
+    const conNueva = [...lista, nuevoClip({ image })];
+    if (duracionTotal(conNueva) > MAX_VIDEO) break;
+    lista = conNueva;
+    puestas++;
+  }
+  return { clips: lista, puestas, sobraron: fotos.length - puestas };
+}
+
 const dentro = (clips: Clip[], i: number) => Number.isInteger(i) && i >= 0 && i < clips.length;
 
 export function mover(clips: Clip[], de: number, a: number): Clip[] {
