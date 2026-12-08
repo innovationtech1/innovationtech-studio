@@ -51,10 +51,11 @@ import EditarIA from "./editar-ia";
 import type { FormatoExtension } from "@/lib/editar-ia";
 import ShapeCrop from "./shape-crop";
 import { toDataUrl } from "@/lib/media-store";
+import { alEntrarFoto } from "@/lib/foto-nueva";
 import { aArchivo, compartirArchivos, descargarArchivo } from "@/lib/compartir";
 import CompartirBotones from "./compartir-botones";
 
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, AlignRight, Aperture, BadgeCheck, BringToFront, Check, ChevronDown, ChevronUp, Download, Eraser, Eye, EyeOff, FlipHorizontal2, FlipVertical2, FolderOpen, Frame, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen, Ratio, Redo2, Save, Scissors, SendToBack, Shapes, Share2, SlidersHorizontal, Sparkles, Square, Tag, Trash2, Type, type LucideIcon, Undo2 } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, AlignRight, Aperture, BadgeCheck, BringToFront, Check, ChevronDown, ChevronUp, Download, Eraser, Eye, EyeOff, FlipHorizontal2, FlipVertical2, FolderOpen, Frame, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen, Ratio, Redo2, Save, Scissors, SendToBack, Shapes, Share2, SlidersHorizontal, Sparkles, Square, Tag, Trash2, Type, type LucideIcon, Undo2, X } from "lucide-react";
 type Tool = "plantillas" | "marca" | "ajustes" | "filtros" | "texto" | "stickers" | "formas" | "imagen" | "marco" | "capas";
 
 // A dónde se devuelve el diseño al terminar: una escena del reel o una diapositiva del carrusel.
@@ -246,6 +247,7 @@ export default function ImageEditor({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [showGallery, setShowGallery] = useState(false);
+  const [fotoNueva, setFotoNueva] = useState<string | null>(null); // foto que entró con otra ya abierta: se pregunta qué hacer
   const [exportFmt, setExportFmt] = useState<"png" | "jpg">("jpg");
   const [notice, setNotice] = useState("");
   // Quitar fondo: a qué se aplica (la foto de fondo o una capa de imagen)
@@ -379,7 +381,11 @@ export default function ImageEditor({
       setSelected(null);
       setTool("texto");
     }
-    if (incoming.url) openPhoto(incoming.url);
+    if (incoming.url) {
+      // Con una foto ya abierta se pregunta si la nueva va encima o cambia la de fondo (la escena de un reel abre limpia)
+      if (alEntrarFoto({ hayFoto: !!docRef.current.photo, deReel: !!incoming.returnTo }) === "preguntar") setFotoNueva(incoming.url);
+      else openPhoto(incoming.url);
+    }
     if (incoming.text) {
       const l = textFromCopy(docRef.current, incoming.text, brandRef.current);
       setDoc((d) => ({ ...d, layers: [...d.layers, l] }));
@@ -701,11 +707,16 @@ export default function ImageEditor({
   const keepOnPhoto = () =>
     !!docRef.current.template || (!!docRef.current.layers.length && confirm("¿Mantener los textos y stickers del diseño actual?"));
 
+  // Una foto que la persona trae: si ya hay una abierta, se le pregunta qué hacer con la nueva
+  async function entraFoto(url: string) {
+    if (alEntrarFoto({ hayFoto: !!docRef.current.photo }) === "preguntar") setFotoNueva(url);
+    else await openPhoto(url, keepOnPhoto());
+  }
+
   async function uploadPhoto(file: File | undefined) {
     if (!file) return;
     try {
-      const url = await fileToResizedDataUrl(file, 2048, 0.92);
-      await openPhoto(url, keepOnPhoto());
+      await entraFoto(await fileToResizedDataUrl(file, 2048, 0.92, file.type === "image/png"));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -964,6 +975,44 @@ export default function ImageEditor({
         </div>
       </div>
 
+      {/* Guardar, descargar y compartir: arriba, a la vista */}
+      <div className="editor-export">
+        <select
+          value={outFmt}
+          disabled={!!doc.transparent}
+          onChange={(e) => setExportFmt(e.target.value as "png" | "jpg")}
+          style={{ width: "auto" }}
+          aria-label="Formato de archivo"
+        >
+          <option value="jpg">JPG (más ligero)</option>
+          <option value="png">PNG (máxima calidad)</option>
+        </select>
+        <button className="btn" onClick={download}>
+          <Download size={16} aria-hidden /> Descargar
+        </button>
+        {canShare && (
+          <button className="btn ghost" onClick={share}>
+            <Share2 size={16} aria-hidden /> Compartir
+          </button>
+        )}
+        <CompartirBotones soloDrive src={exportImage} nombre={`innovationtech-diseno.${outFmt}`} />
+        <button className="btn ghost" onClick={saveGallery}>
+          <Save size={16} aria-hidden /> Guardar en galería
+        </button>
+        <button className={`btn ${sizesOpen ? "" : "ghost"}`} onClick={() => setSizesOpen((v) => !v)}>
+          <Ratio size={16} aria-hidden /> Todos los tamaños
+        </button>
+      </div>
+      {sizesOpen && (
+        <SizesPanel
+          doc={doc}
+          measure={measureBoxes}
+          images={images.current}
+          outFmt={outFmt}
+          onOpen={(d) => (setDoc(d), setSelected(null), setSizesOpen(false), wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}
+          onSave={(urls) => urls.forEach((u) => onSaveToGallery(u))}
+        />
+      )}
       <div className="editor-top">
         <label className="btn small" style={{ margin: 0 }}>
           <ImagePlus size={16} aria-hidden /> Abrir foto
@@ -972,6 +1021,25 @@ export default function ImageEditor({
         <button className="btn ghost small" onClick={() => setShowGallery((v) => !v)}>
           <FolderOpen size={16} aria-hidden /> De la galería
         </button>
+        <label className="btn ghost small" style={{ margin: 0 }} title="Pone otra imagen o tu logo encima, sin quitar la foto que ya tienes">
+          <Layers size={16} aria-hidden /> Agregar imagen encima
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              setTool("imagen");
+              try {
+                await addImageLayer(await fileToResizedDataUrl(f, 1200, 0.92, f.type === "image/png"));
+              } catch (err) {
+                setError((err as Error).message);
+              }
+            }}
+          />
+        </label>
         <button
           className="btn small editar-ia-boton"
           onClick={() => {
@@ -1069,23 +1137,84 @@ export default function ImageEditor({
       {editarIA && doc.photo && !cutout && !shapeTarget && (
         <EditarIA key={doc.photo.src.slice(-40)} src={doc.photo.src} lienzo={wrapRef.current} cfHeaders={cfHeaders} onApply={applyEdicion} onClose={() => setEditarIA(false)} />
       )}
+      {fotoNueva && (
+        <div className="welcome-backdrop acct-capa" role="dialog" aria-modal="true" aria-label="Ya tienes una foto abierta">
+          <div className="acct-caja">
+            <button className="acct-cerrar" onClick={() => setFotoNueva(null)} title="Cerrar">
+              <X size={20} aria-hidden />
+            </button>
+            <h2>Ya tienes una foto abierta</h2>
+            <p className="muted">¿Qué hacemos con la imagen nueva? Si la agregas encima, la foto que ya tienes se queda y la nueva la puedes mover y cambiar de tamaño.</p>
+            <img src={fotoNueva} alt="" style={{ maxHeight: 140, maxWidth: "100%", borderRadius: 10, display: "block", margin: "0 auto 12px" }} />
+            <div className="actions">
+              <button
+                className="btn"
+                onClick={() => {
+                  const src = fotoNueva;
+                  setFotoNueva(null);
+                  setTool("imagen");
+                  void addImageLayer(src);
+                }}
+              >
+                Agregarla encima
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  const src = fotoNueva;
+                  setFotoNueva(null);
+                  void openPhoto(src, keepOnPhoto());
+                }}
+              >
+                Cambiar la foto de fondo
+              </button>
+              <button className="btn ghost" onClick={() => setFotoNueva(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showGallery && galleryImages.length > 0 && miniaturas.selector}
       {showGallery && (
         <div className="picker a-medida" style={{ marginBottom: 10, ...miniaturas.columnas }}>
           {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
           {galleryImages.slice(0, 60).map((g, k) => (
-            <img key={g.url + k} src={g.url} alt={g.prompt} onClick={async () => (openPhoto(await toDataUrl(g.url), keepOnPhoto()), setShowGallery(false))} />
+            <img key={g.url + k} src={g.url} alt={g.prompt} onClick={async () => (setShowGallery(false), entraFoto(await toDataUrl(g.url)))} />
           ))}
         </div>
       )}
 
-      <div className="editor-stage-wrap" ref={wrapRef}>
-        <div ref={holderRef} className="editor-stage" />
-        {!doc.photo && !doc.layers.length && (
-          <div className="editor-empty">
-            Abre una foto, elige una de tu galería o empieza a diseñar sobre el fondo de color.
-          </div>
-        )}
+      {/* Herramientas e imagen: en computadora las herramientas van en una barra lateral; en celular, arriba de la imagen */}
+      <div className="editor-cuerpo">
+        <div className="tool-tabs">
+          {(
+            [
+              ["plantillas", LayoutTemplate, "Plantillas"],
+              ["marca", BadgeCheck, "Mi marca"],
+              ["filtros", Aperture, "Filtros"],
+              ["ajustes", SlidersHorizontal, "Ajustar"],
+              ["texto", Type, "Texto"],
+              ["stickers", Tag, "Stickers"],
+              ["formas", Square, "Formas"],
+              ["imagen", ImagePlus, "Logo/imagen"],
+              ["marco", Frame, "Fondo y marco"],
+              ["capas", Layers, "Capas"],
+            ] as [Tool, LucideIcon, string][]
+          ).map(([id, Icon, label]) => (
+            <button key={id} className={tool === id ? "active" : ""} onClick={() => setTool(id)}>
+              <Icon size={15} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <div className="editor-stage-wrap" ref={wrapRef}>
+          <div ref={holderRef} className="editor-stage" />
+          {!doc.photo && !doc.layers.length && (
+            <div className="editor-empty">
+              Abre una foto, elige una de tu galería o empieza a diseñar sobre el fondo de color.
+            </div>
+          )}
+        </div>
       </div>
       {busy && <div className="notice">{busy}</div>}
       {error && <div className="error">{error}</div>}
@@ -1165,28 +1294,7 @@ export default function ImageEditor({
         />
       )}
 
-      {/* Herramientas */}
-      <div className="tool-tabs">
-        {(
-          [
-            ["plantillas", LayoutTemplate, "Plantillas"],
-            ["marca", BadgeCheck, "Mi marca"],
-            ["filtros", Aperture, "Filtros"],
-            ["ajustes", SlidersHorizontal, "Ajustar"],
-            ["texto", Type, "Texto"],
-            ["stickers", Tag, "Stickers"],
-            ["formas", Square, "Formas"],
-            ["imagen", ImagePlus, "Logo/imagen"],
-            ["marco", Frame, "Fondo y marco"],
-            ["capas", Layers, "Capas"],
-          ] as [Tool, LucideIcon, string][]
-        ).map(([id, Icon, label]) => (
-          <button key={id} className={tool === id ? "active" : ""} onClick={() => setTool(id)}>
-            <Icon size={15} aria-hidden /> {label}
-          </button>
-        ))}
-      </div>
-
+      {/* Opciones de la herramienta elegida (los botones de las herramientas están arriba, junto a la imagen) */}
       <div className="tool-panel">
         {tool === "plantillas" && <TemplatePicker brand={brand} format={doc.format === "original" ? "1:1" : doc.format} onPick={applyTemplate} />}
 
@@ -1407,44 +1515,6 @@ export default function ImageEditor({
         )}
       </div>
 
-      {/* Exportar */}
-      <div className="editor-export">
-        <select
-          value={outFmt}
-          disabled={!!doc.transparent}
-          onChange={(e) => setExportFmt(e.target.value as "png" | "jpg")}
-          style={{ width: "auto" }}
-          aria-label="Formato de archivo"
-        >
-          <option value="jpg">JPG (más ligero)</option>
-          <option value="png">PNG (máxima calidad)</option>
-        </select>
-        <button className="btn" onClick={download}>
-          <Download size={16} aria-hidden /> Descargar
-        </button>
-        {canShare && (
-          <button className="btn ghost" onClick={share}>
-            <Share2 size={16} aria-hidden /> Compartir
-          </button>
-        )}
-        <CompartirBotones soloDrive src={exportImage} nombre={`innovationtech-diseno.${outFmt}`} />
-        <button className="btn ghost" onClick={saveGallery}>
-          <Save size={16} aria-hidden /> Guardar en galería
-        </button>
-        <button className={`btn ${sizesOpen ? "" : "ghost"}`} onClick={() => setSizesOpen((v) => !v)}>
-          <Ratio size={16} aria-hidden /> Todos los tamaños
-        </button>
-      </div>
-      {sizesOpen && (
-        <SizesPanel
-          doc={doc}
-          measure={measureBoxes}
-          images={images.current}
-          outFmt={outFmt}
-          onOpen={(d) => (setDoc(d), setSelected(null), setSizesOpen(false), wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}
-          onSave={(urls) => urls.forEach((u) => onSaveToGallery(u))}
-        />
-      )}
       {notice && <div className="ok">{notice}</div>}
       <p className="hint" style={{ marginTop: 10 }}>
         Toca un elemento para seleccionarlo; arrástralo para moverlo y usa las esquinas para cambiar tamaño o girar. Para mover la foto de fondo, tócala primero. Se exporta en {doc.width}×{doc.height} px.
