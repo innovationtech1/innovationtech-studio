@@ -35,3 +35,15 @@ export function listoParaDecir(texto: string, min: number = MIN_PARA_DECIR): { d
 export function tocaEnviar(texto: string, msCallada: number, silencio: number = SILENCIO_MS): boolean {
   return texto.trim().length > 0 && msCallada >= silencio;
 }
+
+// ---------- Pausa: NOVA deja de escuchar y de hablar, pero la plática sigue abierta hasta tocar «Seguir» ----------
+
+// ¿Se abre el micrófono? Solo con la plática activa, sin pausa y si no se está escuchando ya
+export const puedeEscuchar = (o: { activo: boolean; pausada: boolean; escuchando: boolean }): boolean => o.activo && !o.pausada && !o.escuchando;
+
+// ¿NOVA contesta en voz alta? En pausa no: lo que escriba queda en pantalla
+export const puedeHablar = (o: { activo: boolean; pausada: boolean }): boolean => o.activo && !o.pausada;
+
+// ¿Se termina sola por no oír nada? Nunca en pausa (la persona pidió ese silencio)
+export const terminaPorSilencio = (o: { pausada: boolean; escuchando: boolean; dicho: string; msSinOir: number }): boolean =>
+  !o.pausada && o.escuchando && !o.dicho && o.msSinOir > SIN_OIR_MS;

@@ -47,8 +47,10 @@ import {
   sinIdeasDeImagen,
   type Sugerencia,
 } from "@/lib/nova-sugerencias";
+import { OPCIONES_FOTO, PEDIDO_MEJORAR, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
+import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
-import { SILENCIO_MS, SIN_OIR_MS, listoParaDecir, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
+import { SILENCIO_MS, listoParaDecir, puedeEscuchar, puedeHablar, terminaPorSilencio, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
 import {
   CACHE_VIVO,
   CAMBIO_FRASE_MS,
@@ -64,7 +66,7 @@ import {
 } from "@/lib/nova-vivo";
 import { ESTILOS_VOZ, aplicarEstilo, estiloVoz } from "@/lib/estilos-voz";
 import type { Settings } from "@/lib/types";
-import { mensajeConFoto } from "@/lib/foto-contexto";
+import { esFotoSola, mensajeConFoto } from "@/lib/foto-contexto";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
 import { useCuenta, type ValorCuenta } from "./account-context";
 import FotoAdjunta from "./foto-adjunta";
@@ -102,8 +104,10 @@ async function guardarAudio(llave: string, audio: Blob) {
 
 // foto: miniatura de la foto que la persona adjuntó. imagen: la que NOVA creó dentro del chat
 // (mini = miniatura que se guarda con la conversación; la imagen completa queda en la Galería).
-type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string };
-type Msg = { role: "user" | "assistant"; content: string; foto?: string; imagen?: ImagenChat };
+// accion: la imagen salió de trabajar con la foto de la persona (lib/nova-foto.ts), no de una descripción. sinReintento: el aviso no es un error que reintentar
+type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean };
+// fotoId: con qué nombre quedó la foto completa en la memoria de esta visita (para que NOVA trabaje con ella)
+type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat };
 const LADO_MINI = 480; // lado de la miniatura que se guarda con la conversación
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
 
@@ -245,13 +249,14 @@ export default function AssistantChat({
   const [vozSonando, setVozSonando] = useState(false);
   // Conversar (plática de manos libres)
   const [conversando, setConversando] = useState(false);
+  const [pausada, setPausada] = useState(false); // plática en pausa: NOVA no escucha ni habla hasta «Seguir»
   const [faseConv, setFaseConv] = useState<FaseConversar>("escucha");
   const [oido, setOido] = useState(""); // lo que la persona lleva dicho en este turno
   const [avisoConv, setAvisoConv] = useState("");
   const [vozRapida, setVozRapida] = usePersistentState("nova:voz-rapida", false);
   const vozRapidaRef = useRef(vozRapida);
   vozRapidaRef.current = vozRapida;
-  const conv = useRef({ activo: false, rec: null as Reconocedor | null, firmes: [] as string[], parcial: "", reloj: 0, ultimo: 0, desde: 0 });
+  const conv = useRef({ activo: false, pausada: false, rec: null as Reconocedor | null, firmes: [] as string[], parcial: "", reloj: 0, ultimo: 0, desde: 0 });
   const [probando, setProbando] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -535,37 +540,98 @@ export default function AssistantChat({
   const [grande, setGrande] = useState<string | null>(null);
   const ponerImagen = (chatId: string, lugar: number, imagen: ImagenChat) =>
     setChats((all) => all.map((c) => (c.id === chatId ? { ...c, messages: c.messages.map((m, i) => (i === lugar && m.role === "assistant" ? { ...m, imagen } : m)) } : c)));
-  // Crea la imagen (cuenta como una imagen del plan), la guarda en la Galería y la muestra en ese mensaje
+  // Pide una imagen nueva (cuenta como una imagen del plan). references: fotos que el creador usa de referencia
+  async function pedirImagenNueva(prompt: string, references: string[]): Promise<string> {
+    const cf = settings.imageProvider === "cloudflare";
+    const res = await fetch("/api/image", {
+      method: "POST",
+      headers: cf ? { "content-type": "application/json", ...cfHeaders } : { "content-type": "application/json", "x-replicate-key": settings.replicateKey },
+      body: JSON.stringify({
+        prompt,
+        aspectRatio: "1:1",
+        count: 1,
+        provider: settings.imageProvider,
+        model: cf ? settings.cfImageModel : settings.imageModel,
+        refModel: settings.cfRefModel,
+        editModel: settings.editModel,
+        references,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    const url: string | undefined = Array.isArray(data?.urls) ? data.urls[0] : undefined;
+    if (!res.ok || !url) throw new Error(data?.error || `Error ${res.status}`);
+    return url;
+  }
+  // La imagen ya hecha: se guarda completa para esta visita y en la Galería, y se muestra en ese mensaje
+  async function terminarImagen(chatId: string, lugar: number, base: ImagenChat, url: string) {
+    const completa = await toDataUrl(url);
+    completas.current.set(base.id, completa);
+    onGuardarImagen?.(completa, base.prompt);
+    const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => completa);
+    ponerImagen(chatId, lugar, { ...base, estado: "lista", mini, error: undefined, sinReintento: undefined });
+  }
+  // Crea la imagen desde su descripción
   async function crearImagen(chatId: string, lugar: number, base: ImagenChat) {
     ponerImagen(chatId, lugar, { ...base, estado: "creando", error: undefined });
     try {
-      const cf = settings.imageProvider === "cloudflare";
-      const res = await fetch("/api/image", {
-        method: "POST",
-        headers: cf ? { "content-type": "application/json", ...cfHeaders } : { "content-type": "application/json", "x-replicate-key": settings.replicateKey },
-        body: JSON.stringify({
-          prompt: base.prompt,
-          aspectRatio: "1:1",
-          count: 1,
-          provider: settings.imageProvider,
-          model: cf ? settings.cfImageModel : settings.imageModel,
-          refModel: settings.cfRefModel,
-          editModel: settings.editModel,
-          references: [],
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      const url: string | undefined = Array.isArray(data?.urls) ? data.urls[0] : undefined;
-      if (!res.ok || !url) throw new Error(data?.error || `Error ${res.status}`);
-      const completa = await toDataUrl(url);
-      completas.current.set(base.id, completa);
-      onGuardarImagen?.(completa, base.prompt);
-      const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => completa);
-      ponerImagen(chatId, lugar, { ...base, estado: "lista", mini, error: undefined });
+      await terminarImagen(chatId, lugar, base, await pedirImagenNueva(base.prompt, []));
     } catch (e) {
       ponerImagen(chatId, lugar, { ...base, estado: "error", error: friendlyError((e as Error).message) });
     }
   }
+  // ---------- NOVA usa tu foto (lib/nova-foto.ts) ----------
+  // La foto con la que NOVA puede trabajar: la última imagen de la conversación que se tenga completa en esta visita
+  // (una foto adjunta o un resultado). null si no hay (por ejemplo, después de recargar la app).
+  const referencia = (msgs: Msg[]): string | null => {
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i];
+      const id = m.role === "user" ? m.fotoId : m.imagen?.estado === "lista" ? m.imagen.id : undefined;
+      const completa = id ? completas.current.get(id) : undefined;
+      if (completa) return completa;
+    }
+    return null;
+  };
+  // Hace con la foto `ref` lo que pide base.accion: adaptarla o mejorarla (/api/editar) o una idea nueva con ella de
+  // referencia (/api/image). Cuenta 1 imagen del plan; si no sale, el servidor la devuelve.
+  async function hacerConFoto(chatId: string, lugar: number, base: ImagenChat, ref: string) {
+    const accion = base.accion;
+    if (!accion) return;
+    ponerImagen(chatId, lugar, { ...base, estado: "creando", error: undefined, sinReintento: undefined });
+    try {
+      let url: string;
+      if (accion.tipo === "idea") {
+        url = await pedirImagenNueva(accion.prompt, [await dataUrlReducida(ref, settings.imageProvider === "cloudflare" ? 500 : 1280)]);
+      } else {
+        const r = await pedirEdicion(ref, accion.tipo === "mejorar" ? PEDIDO_MEJORAR : accion.pedido, cfHeaders);
+        if (!r.url) {
+          const aviso = avisoDeEdicion(r.codigo, r.error);
+          ponerImagen(chatId, lugar, { ...base, estado: "error", error: aviso.texto, sinReintento: !aviso.reintentar });
+          return;
+        }
+        url = r.url;
+      }
+      await terminarImagen(chatId, lugar, base, url);
+    } catch (e) {
+      ponerImagen(chatId, lugar, { ...base, estado: "error", error: friendlyError((e as Error).message) });
+    }
+  }
+  const SIN_FOTO = "Adjunta la foto otra vez para trabajar con ella.";
+  // «Intentar otra vez» y «Otra versión»: una imagen que salió de la foto se rehace con la foto que había antes de ella
+  const rehacerImagen = (lugar: number, im: ImagenChat) => {
+    if (!im.accion) return void crearImagen(currentId, lugar, im);
+    const ref = referencia(messages.slice(0, lugar));
+    if (!ref) return ponerImagen(currentId, lugar, { ...im, estado: "error", error: tr(SIN_FOTO), sinReintento: true });
+    void hacerConFoto(currentId, lugar, im, ref);
+  };
+  // El botón «Mejorar calidad»: no hace falta preguntarle a NOVA, se hace directo
+  const mejorarDirecto = () => {
+    const ref = referencia(messages);
+    if (!ref || streaming || !currentId) return;
+    const imagen: ImagenChat = { estado: "creando", prompt: tr("Mejorar calidad"), id: newId(), accion: { tipo: "mejorar" } };
+    const msgs: Msg[] = [...messages, { role: "user", content: tr("Mejora la calidad de mi foto") }, { role: "assistant", content: tr("Va, mejoro la calidad de tu foto."), imagen }];
+    saveMessages(currentId, msgs);
+    void hacerConFoto(currentId, msgs.length - 1, imagen, ref);
+  };
   const imagenDe = (im: ImagenChat) => completas.current.get(im.id) ?? im.mini ?? "";
   const descargarImagen = (im: ImagenChat) => {
     const a = document.createElement("a");
@@ -580,16 +646,19 @@ export default function AssistantChat({
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
     let fotoMini: string | undefined; // la foto adjunta, en chiquito, para verla en el chat
+    let fotoId: string | undefined; // la foto completa queda en la memoria de esta visita, para que NOVA trabaje con ella
     // Con una foto adjunta, NOVA primero la ve y lo que vio viaja con el mensaje (lib/foto-contexto.ts)
     if (foto && !base) {
       setViendoFoto(true);
       setError("");
-      const visto = await pedirDescripciones([foto], cfHeaders);
+      const visto = await pedirDescripciones([foto], cfHeaders, undefined, true); // el análisis, no la frase corta
       setViendoFoto(false);
       const descripcion = visto.descripciones[0];
       if (!descripcion) setAvisoFoto(visto.error || "No pude ver la foto.");
       content = mensajeConFoto(content, descripcion);
       fotoMini = await dataUrlReducida(foto, LADO_MINI, 0.8).catch(() => undefined);
+      fotoId = newId();
+      completas.current.set(fotoId, foto);
       setFoto(null);
     }
     if (!content) return;
@@ -600,7 +669,14 @@ export default function AssistantChat({
     setPicker(null);
     const id = currentId && chat ? currentId : newId();
     if (id !== currentId) setCurrentId(id);
-    const history: Msg[] = [...(base ?? messages), { role: "user", content, ...(fotoMini ? { foto: fotoMini } : {}) }];
+    // «Otra respuesta» vuelve a mandar el mismo mensaje: conserva la foto que traía
+    const previo = base ? messages[base.length] : undefined;
+    if (!fotoId && previo?.role === "user" && previo.content === content) {
+      fotoMini = previo.foto;
+      fotoId = previo.fotoId;
+    }
+    const history: Msg[] = [...(base ?? messages), { role: "user", content, ...(fotoMini ? { foto: fotoMini } : {}), ...(fotoId ? { fotoId } : {}) }];
+    const ref = referencia(history); // la foto con la que NOVA puede trabajar en este turno
     const title = base ?? messages.length ? undefined : titleOf(content);
     saveMessages(id, [...history, { role: "assistant", content: "" }], title);
     setInput("");
@@ -622,7 +698,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -638,8 +714,8 @@ export default function AssistantChat({
         out += dec.decode(value, { stream: true });
         saveMessages(id, [...history, { role: "assistant", content: out }]);
         // En la plática, NOVA empieza a hablar con la primera oración completa, sin esperar el resto
-        if (conversar && dichoHasta < 0 && conv.current.activo) {
-          const listo = listoParaDecir(sinCrearImagen(out));
+        if (conversar && dichoHasta < 0 && puedeHablar(conv.current)) {
+          const listo = listoParaDecir(sinAcciones(out));
           if (listo) {
             dichoHasta = listo.corte;
             hablar(listo.decir);
@@ -648,16 +724,36 @@ export default function AssistantChat({
       }
       if (!out.trim()) throw new Error("La IA no respondió. Intenta de nuevo.");
       // ¿Pidió una imagen? La etiqueta se quita de lo que se guarda, se muestra y se lee; la imagen se crea aquí mismo
-      const pedido = imagenPedida(out);
-      const limpio = sinCrearImagen(out) || (pedido ? tr("Va, te la estoy creando.") : out);
-      if (pedido) {
+      // ¿Pidió trabajar con la foto? (EDITAR FOTO / MEJORAR FOTO / IDEA CON FOTO). Manda sobre «CREAR IMAGEN:»
+      const accion = accionDeFoto(out);
+      // Candado: con la foto sola (sin texto de la persona) no se ejecuta ni se crea nada; se muestran las opciones
+      const fotoSola = esFotoSola(content);
+      const decision = queHacer(accion, !!ref, fotoSola);
+      const pedido = decision === "nada" && !fotoSola ? imagenPedida(out) : null;
+      let limpio = sinAcciones(out) || (pedido || decision === "ejecutar" ? tr("Va, te la estoy creando.") : out);
+      if (fotoSola && (accion || imagenPedida(out))) {
+        // NOVA quiso actuar por su cuenta: se guarda solo lo que dijo y la persona elige con los botones
+        limpio = sinAcciones(out) || tr("¿Qué quieres hacer con tu foto?");
+        out = limpio;
+        saveMessages(id, [...history, { role: "assistant", content: out }]);
+      } else if (decision === "pedir-foto") {
+        // Ya no se tiene la foto completa (se recargó la app): no se ejecuta ni se cobra nada
+        limpio = `${sinAcciones(out)} ${tr(SIN_FOTO)}`.trim();
+        out = limpio;
+        saveMessages(id, [...history, { role: "assistant", content: out }]);
+      } else if (decision === "ejecutar" && accion && ref) {
+        out = limpio;
+        const imagen: ImagenChat = { estado: "creando", prompt: accion.tipo === "editar" ? accion.pedido : accion.tipo === "idea" ? accion.prompt : tr("Mejorar calidad"), id: newId(), accion };
+        saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
+        void hacerConFoto(id, history.length, imagen, ref);
+      } else if (pedido) {
         out = limpio;
         const imagen: ImagenChat = { estado: "creando", prompt: pedido, id: newId() };
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void crearImagen(id, history.length, imagen);
       }
       if (conversar) {
-        if (conv.current.activo) {
+        if (puedeHablar(conv.current)) {
           if (dichoHasta < 0) hablar(limpio);
           else if (limpio.slice(dichoHasta).trim()) voz().agregar(limpio.slice(dichoHasta));
         }
@@ -685,13 +781,30 @@ export default function AssistantChat({
     setAvisoConv("");
     setError("");
     callar();
+    conv.current.pausada = false;
+    setPausada(false);
     conv.current.activo = true;
     setMicActivo(true); // mientras se conversa, NOVA no interrumpe con frases ni sugerencias por su cuenta
     setConversando(true);
     escuchar(true);
   };
+  // Pausa: se cierra el micrófono y NOVA se calla; lo que esté escribiendo termina en pantalla, sin voz
+  const pausarConversar = () => {
+    conv.current.pausada = true;
+    setPausada(true);
+    dejarDeEscuchar();
+    callar();
+    setOido("");
+  };
+  // Seguir: quién tiene el turno lo decide el efecto de abajo (si NOVA todavía escribe, se espera a que termine)
+  const seguirConversar = () => {
+    conv.current.pausada = false;
+    setPausada(false);
+  };
   function terminarConversar(motivo = "") {
     conv.current.activo = false;
+    conv.current.pausada = false;
+    setPausada(false);
     dejarDeEscuchar();
     callar();
     setOido("");
@@ -714,7 +827,7 @@ export default function AssistantChat({
   function escuchar(nuevoTurno: boolean) {
     const c = conv.current;
     const Clase = reconocedor();
-    if (!c.activo || c.rec || !Clase) return;
+    if (!puedeEscuchar({ activo: c.activo, pausada: c.pausada, escuchando: !!c.rec }) || !Clase) return;
     if (nuevoTurno) {
       c.firmes = [];
       c.parcial = "";
@@ -776,12 +889,12 @@ export default function AssistantChat({
   sendRef.current = send;
   // Quién tiene el turno: mientras NOVA escribe o habla no se escucha (no se oye a sí misma); al terminar, se vuelve a escuchar
   useEffect(() => {
-    if (!conversando) return;
+    if (!conversando || pausada) return;
     if (vozSonando) return setFaseConv("habla");
     if (streaming) return setFaseConv("piensa");
     escuchar(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversando, streaming, vozSonando]);
+  }, [conversando, pausada, streaming, vozSonando]);
   // Un error (sin internet, límite del plan) termina la plática: no tiene caso seguir escuchando
   useEffect(() => {
     if (conversando && error) terminarConversar();
@@ -794,7 +907,8 @@ export default function AssistantChat({
       const c = conv.current;
       const aLaVista = document.visibilityState === "visible" && !!sectionRef.current && sectionRef.current.offsetParent !== null;
       if (!aLaVista) return terminarConversar();
-      if (c.rec && !textoDictado(c.firmes, c.parcial) && Date.now() - c.desde > SIN_OIR_MS) terminarConversar("Terminé la conversación porque no te escuché. Toca «Conversar» cuando quieras seguir.");
+      if (c.pausada) return; // en pausa no corre el reloj ni se reabre el micrófono
+      if (terminaPorSilencio({ pausada: c.pausada, escuchando: !!c.rec, dicho: textoDictado(c.firmes, c.parcial), msSinOir: Date.now() - c.desde })) terminarConversar("Terminé la conversación porque no te escuché. Toca «Conversar» cuando quieras seguir.");
       // Red de seguridad: si nadie tiene el turno (ni se escucha, ni NOVA escribe o habla), se vuelve a escuchar
       else if (!c.rec && !ahora.current.streaming && !vozRef.current?.hablando()) escuchar(true);
     }, 2000);
@@ -1064,7 +1178,7 @@ export default function AssistantChat({
                 <div className="msg-body" data-no-translate>
                   {m.content ? (
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {streaming && i === messages.length - 1 ? sinCrearImagen(sinIdeaAMedias(m.content)) : stripPrompt(m.content)}
+                      {streaming && i === messages.length - 1 ? sinAcciones(sinIdeaAMedias(m.content)) : sinAcciones(stripPrompt(m.content))}
                     </ReactMarkdown>
                   ) : (
                     <span className="typing" aria-label="Escribiendo">
@@ -1099,15 +1213,17 @@ export default function AssistantChat({
                   <div className="msg-imagen">
                     {m.imagen.estado === "creando" && (
                       <div className="msg-imagen-espera" role="status">
-                        <Loader2 size={18} className="spin" aria-hidden /> Creando tu imagen…
+                        <Loader2 size={18} className="spin" aria-hidden /> {m.imagen.accion && m.imagen.accion.tipo !== "idea" ? "Trabajando en tu foto…" : "Creando tu imagen…"}
                       </div>
                     )}
                     {m.imagen.estado === "error" && (
                       <div className="error" style={{ margin: 0 }}>
                         {m.imagen.error || "No se pudo crear la imagen."}{" "}
-                        <button className="btn ghost small" onClick={() => void crearImagen(currentId, i, m.imagen!)}>
-                          Intentar otra vez
-                        </button>
+                        {!m.imagen.sinReintento && (
+                          <button className="btn ghost small" onClick={() => rehacerImagen(i, m.imagen!)}>
+                            Intentar otra vez
+                          </button>
+                        )}
                       </div>
                     )}
                     {m.imagen.estado === "lista" && m.imagen.mini && (
@@ -1127,15 +1243,35 @@ export default function AssistantChat({
                               <Clapperboard size={15} aria-hidden /> Usar en un video
                             </button>
                           )}
-                          <button onClick={() => void crearImagen(currentId, i, { ...m.imagen!, id: newId() })} title="Crea otra versión con la misma descripción (usa 1 imagen de tu plan)">
-                            <RefreshCw size={15} aria-hidden /> Otra versión
-                          </button>
+                          {m.imagen.accion?.tipo !== "mejorar" && (
+                            <button onClick={() => rehacerImagen(i, { ...m.imagen!, id: newId() })} title="Crea otra versión con la misma descripción (usa 1 imagen de tu plan)">
+                              <RefreshCw size={15} aria-hidden /> Otra versión
+                            </button>
+                          )}
                         </div>
                         <p className="muted msg-imagen-nota">Quedó guardada en tu Galería.</p>
                       </>
                     )}
                   </div>
                 )}
+                {/* NOVA usa tu foto: tras un mensaje con foto, si NOVA todavía no hizo nada con ella, las tres opciones */}
+                {i === lastAssistant &&
+                  !m.imagen &&
+                  ofrecerOpciones({
+                    mensajeTraeFoto: messages[i - 1]?.role === "user" && !!(messages[i - 1].fotoId || messages[i - 1].foto),
+                    respuesta: m.content,
+                    escribiendo: streaming,
+                    hayReferencia: !!referencia(messages),
+                  }) && (
+                    <div className="nova-foto-opciones" role="group" aria-label="Qué hacer con tu foto">
+                      {OPCIONES_FOTO.map((o) => (
+                        <button key={o.id} type="button" className="btn small" onClick={() => (o.mensaje ? void send(tr(o.mensaje)) : mejorarDirecto())}>
+                          {o.etiqueta}
+                        </button>
+                      ))}
+                      <span className="muted">1 imagen cada una</span>
+                    </div>
+                  )}
                 {m.content && !(streaming && i === messages.length - 1) && ideasDeImagen(m.content).length > 0 && (
                   <div className="nova-ideas">
                     <p className="muted">Ideas de imagen</p>
@@ -1255,18 +1391,23 @@ export default function AssistantChat({
         </div>
       </form>
       {conversando && (
-        <div className={`nova-conv ${faseConv}`} role="status" aria-live="polite">
+        <div className={`nova-conv ${pausada ? "pausa" : faseConv}`} role="status" aria-live="polite">
           <span className="nova-conv-punto" aria-hidden />
-          {faseConv === "escucha" ? (
+          {pausada ? (
+            <span className="nova-conv-texto">En pausa. Toca «Seguir» cuando quieras.</span>
+          ) : faseConv === "escucha" ? (
             oido ? <span className="nova-conv-texto" data-no-translate>{oido}</span> : <span className="nova-conv-texto">Te escucho… habla con calma.</span>
           ) : (
             <span className="nova-conv-texto">{faseConv === "piensa" ? "Pensando…" : "NOVA está hablando…"}</span>
           )}
-          {faseConv !== "escucha" && (
+          {!pausada && faseConv !== "escucha" && (
             <button type="button" className="btn ghost small" onClick={interrumpir}>
               Interrumpir
             </button>
           )}
+          <button type="button" className="btn ghost small" onClick={pausada ? seguirConversar : pausarConversar} aria-pressed={pausada}>
+            {pausada ? "Seguir" : "Pausa"}
+          </button>
           <button type="button" className="btn small" onClick={() => terminarConversar()}>
             Terminar
           </button>
@@ -1282,7 +1423,7 @@ export default function AssistantChat({
           NOVA está viendo tu foto…
         </p>
       )}
-      {foto && !viendoFoto && <p className="muted chat-foto-estado">NOVA va a ver tu foto. No se guarda.</p>}
+      {foto && !viendoFoto && <p className="muted chat-foto-estado">NOVA va a analizar tu foto. No se guarda.</p>}
       {avisoFoto && <p className="notice chat-foto-estado">{avisoFoto}</p>}
       <p className="muted chat-foot">Enter para enviar · Shift+Enter para otra línea. La IA puede equivocarse: revisa antes de publicar.</p>
     </section>

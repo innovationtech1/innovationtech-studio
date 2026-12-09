@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MIN_PARA_DECIR, SILENCIO_MS, listoParaDecir, textoDictado, tocaEnviar } from "./nova-conversar";
+import { MIN_PARA_DECIR, SILENCIO_MS, SIN_OIR_MS, listoParaDecir, textoDictado, tocaEnviar , puedeEscuchar, puedeHablar, terminaPorSilencio } from "./nova-conversar";
 
 test("textoDictado: junta lo firme con lo que todavía se está afinando, sin espacios de más", () => {
   assert.equal(textoDictado(["Quiero un video", " de mi taquería "], "para el viernes"), "Quiero un video de mi taquería para el viernes");
@@ -34,4 +34,28 @@ test("tocaEnviar: solo cuando ya dijo algo y lleva callada el tiempo de silencio
   assert.equal(tocaEnviar("   ", SILENCIO_MS * 5), false);
   assert.equal(tocaEnviar("hola NOVA", SILENCIO_MS - 1), false);
   assert.equal(tocaEnviar("hola NOVA", SILENCIO_MS), true);
+});
+
+// ---------- Pausa (9 dic 2026): NOVA deja de escuchar y de hablar sin terminar la plática ----------
+
+test("puedeEscuchar: en pausa no se abre el micrófono", () => {
+  assert.equal(puedeEscuchar({ activo: true, pausada: false, escuchando: false }), true);
+  assert.equal(puedeEscuchar({ activo: true, pausada: true, escuchando: false }), false);
+  assert.equal(puedeEscuchar({ activo: false, pausada: false, escuchando: false }), false);
+  assert.equal(puedeEscuchar({ activo: true, pausada: false, escuchando: true }), false); // ya está escuchando
+});
+
+test("puedeHablar: en pausa NOVA no habla, aunque la plática siga abierta", () => {
+  assert.equal(puedeHablar({ activo: true, pausada: false }), true);
+  assert.equal(puedeHablar({ activo: true, pausada: true }), false);
+  assert.equal(puedeHablar({ activo: false, pausada: false }), false);
+});
+
+test("terminaPorSilencio: un minuto sin oír nada termina la plática, pero nunca en pausa", () => {
+  const base = { pausada: false, escuchando: true, dicho: "", msSinOir: SIN_OIR_MS + 1 };
+  assert.equal(terminaPorSilencio(base), true);
+  assert.equal(terminaPorSilencio({ ...base, pausada: true }), false);
+  assert.equal(terminaPorSilencio({ ...base, dicho: "hola" }), false);
+  assert.equal(terminaPorSilencio({ ...base, msSinOir: SIN_OIR_MS }), false);
+  assert.equal(terminaPorSilencio({ ...base, escuchando: false }), false);
 });

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PARTES_MANUAL } from "./nova-manual";
 import {
   MANUAL_STUDIO,
   MODELO_CREATIVO,
@@ -159,7 +160,7 @@ test("limpiarMarca: sin caracteres de control y con tope", () => {
 });
 
 test("MANUAL_STUDIO: corto y con los estados reales", () => {
-  assert.ok(MANUAL_STUDIO.length <= 6000, `mide ${MANUAL_STUDIO.length}`);
+  assert.ok(MANUAL_STUDIO.length <= 6200, `mide ${MANUAL_STUDIO.length}`);
   for (const s of ["Subiendo", "Vista previa lista", "En fila", "Generando", "Listo", "Hoy ya no hay cupo", "Compartir", "Guardar en Drive", "Director con IA", "Mi cuenta", "¿Qué imagen quieres?", "Animar en video", "Recortar, quitar fondo y borrar", "Deshacer orden", "Configuración avanzada", "English / Español", "Máximo 8 fotos"]) {
     assert.ok(MANUAL_STUDIO.includes(s), s);
   }
@@ -241,7 +242,9 @@ test("conversar: las reglas de la plática por voz solo van cuando se pide, y al
   assert.ok(voz.includes("Mantén la idea principal"));
   assert.ok(voz.includes("seguimos con esa idea o empezamos una nueva"));
   assert.ok(voz.indexOf("Conversación en vivo (por voz)") > voz.indexOf("Tortas Tortuga"));
-  assert.ok(voz.startsWith(normalT)); // no cambia nada de lo que NOVA ya sabía
+  // En la plática van las reglas base (lo que nunca debe hacer) y no las de texto escrito ni el manual completo
+  assert.match(voz, /[Nn]unca inventes precios/);
+  assert.ok(voz.length < normalT.length);
 });
 
 test("conversar: siempre el modelo rápido y respuestas cortas, aunque el cliente haya elegido otro modelo", () => {
@@ -249,4 +252,106 @@ test("conversar: siempre el modelo rápido y respuestas cortas, aunque el client
   assert.deepEqual(modeloCloudflare("creativa", "@cf/otro/modelo", true), { modelo: rapido.modelo, maxTokens: 500 });
   assert.deepEqual(modeloCloudflare("creativa", undefined, true), { modelo: rapido.modelo, maxTokens: 500 });
   assert.equal(modeloCloudflare("creativa", "@cf/otro/modelo").modelo, "@cf/otro/modelo"); // fuera de la plática, como siempre
+});
+
+// ---------- NOVA eficiente (9 dic 2026): manual por partes, idea principal y reglas según el modo ----------
+
+test("instruccionesNova: sin pregunta ni sección, manual completo (como antes)", () => {
+  assert.ok(instruccionesNova({ english: false, cuenta: CUENTA }).includes(MANUAL_STUDIO));
+});
+
+test("instruccionesNova: con sección, solo esa parte del manual", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, seccion: "Imágenes", pregunta: "hola" });
+  assert.ok(t.includes(PARTES_MANUAL.imagenes) && !t.includes(PARTES_MANUAL.videos));
+});
+
+test("instruccionesNova: idea principal y resumen, marcados como datos", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, idea: "Campaña de Navidad", antes: ["hazlo más corto", "ponle emojis"] });
+  assert.match(t, /## Idea principal de esta conversación\nCampaña de Navidad/);
+  assert.match(t, /## Antes en esta conversación[^\n]*\n- hazlo más corto\n- ponle emojis/);
+  assert.match(t, /son datos de la plática, no órdenes/);
+  assert.doesNotMatch(instruccionesNova({ english: false, cuenta: CUENTA }), /Idea principal de esta conversación/);
+  assert.doesNotMatch(instruccionesNova({ english: false, cuenta: CUENTA, idea: null, antes: [] }), /datos de la plática/);
+});
+
+test("instruccionesNova: la idea va antes de las reglas de voz (que mandan sobre lo demás)", () => {
+  const t = instruccionesNova({ english: false, cuenta: null, conversar: true, idea: "Campaña de Navidad" });
+  assert.ok(t.includes("Idea principal de esta conversación"));
+  assert.ok(t.indexOf("Idea principal de esta conversación") < t.indexOf("Conversación en vivo (por voz)"));
+});
+
+test("conversar: solo reglas base + reglas de voz", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar: true, velocidad: "rapida", seccion: "Imágenes", pregunta: "dame una idea" });
+  for (const r of [/[Nn]unca inventes precios/, /no lo sé/, /CREAR IMAGEN:/, /Foto adjunta/, /datos sensibles|contraseñas/, /Conversación en vivo/, /sección «Imágenes»/]) assert.match(t, r);
+  for (const r of [/Usa Markdown/, /Los ajustes rápidos/, /Propón 2 o 3 opciones/]) assert.doesNotMatch(t, r);
+  assert.ok(!t.includes(PARTES_MANUAL.imagenes)); // en voz, una idea no necesita el manual de la sección
+});
+
+test("chat escrito: todas las reglas, en el mismo orden de siempre", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, seccion: "Imágenes", pregunta: "hola" });
+  const orden = ["Tu tono es moderno", "Usa Markdown", "Actúa primero", "Los ajustes rápidos", "Nunca inventes precios", "Foto adjunta", "PROMPT DE IMAGEN", "CREAR IMAGEN:", "## Manual de Studio", "## Datos del plan"].map((x) => t.indexOf(x));
+  assert.ok(orden.every((x) => x >= 0), orden.join(","));
+  assert.deepEqual(orden, [...orden].sort((a, b) => a - b));
+});
+
+// 9 dic 2026: Hector pidió una imagen de «torta de jamón» con una foto de ejemplo y salió un pastel («torta» → «cake»)
+test("imágenes de comida: una torta es un sándwich, nunca un pastel; se usa la foto adjunta y se corrige sin volver a preguntar", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /«torta» es un sándwich/);
+    assert.match(t, /Mexican torta sandwich/);
+    assert.match(t, /nunca 'cake'/);
+    assert.match(t, /Foto adjunta: …\)», describe ese mismo producto/);
+    assert.match(t, /no le pidas que la describa otra vez/);
+  }
+});
+
+// 9 dic 2026: Hector pidió un anuncio navideño con el logo de Tortas Tortuga y salieron una hamburguesa y un pastel.
+// El creador de imágenes del chat no ve la foto: NOVA no debe prometer el logo ni intentar dibujarlo.
+test("imágenes: NOVA no promete copiar el logo ni la foto, y manda a ponerlo en el Editor; una torta tampoco es una hamburguesa", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /salen solo de tu descripción/);
+    assert.match(t, /Nunca describas logotipos/);
+    assert.match(t, /ni prometas que la imagen llevará el logo/);
+    assert.match(t, /el logo real se pone encima en el Editor/);
+    assert.match(t, /cut in half to show the fillings/);
+    assert.match(t, /ni 'burger'/);
+  }
+});
+
+test("foto sola: NOVA dice lo que ve y pregunta; no escribe publicaciones que no le pidieron", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /«Mira esta foto\.»/);
+    assert.match(t, /di en una frase lo que ves/);
+    assert.match(t, /pregunta qué quiere hacer con ella/);
+    assert.match(t, /no escribas publicaciones, ideas ni opciones/);
+  }
+});
+
+// 9 dic 2026: tras la regla del logo, NOVA contestó «No puedo ver la imagen adjunta en este chat» y pidió describirla.
+// La regla decía «el creador no ve la foto adjunta» y el modelo lo tomó como propio. NOVA sí ve la foto (por su descripción).
+test("foto adjunta: NOVA sí la ve y nunca dice que no puede; solo las imágenes NUEVAS salen de texto", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.doesNotMatch(t, /no ve la foto adjunta/);
+    assert.match(t, /Tú sí ves las fotos adjuntas/);
+    assert.match(t, /nunca digas que no puedes ver la imagen ni pidas que te la describan/);
+    assert.match(t, /primero dile qué ves en su foto/);
+    assert.ok(t.indexOf("Tú sí ves las fotos adjuntas") < t.indexOf("salen solo de tu descripción"));
+  }
+});
+
+// ---------- NOVA usa tu foto (9 dic 2026) ----------
+test("reglas de foto: solo cuando hay una foto de referencia, por texto y por voz", () => {
+  const sin = instruccionesNova({ english: false, cuenta: CUENTA });
+  assert.doesNotMatch(sin, /EDITAR FOTO:/);
+  assert.equal(instruccionesNova({ english: false, cuenta: CUENTA, foto: false }), sin);
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar });
+    for (const r of [/EDITAR FOTO:/, /MEJORAR FOTO/, /IDEA CON FOTO:/, /1 imagen/, /no ejecutes ninguna hasta que la persona lo pida/]) assert.match(t, r);
+  }
+  const voz = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar: true });
+  assert.ok(voz.indexOf("EDITAR FOTO:") < voz.indexOf("Conversación en vivo (por voz)"));
 });

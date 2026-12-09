@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PREGUNTA_FOTO, mensajeConFoto, temaConFoto } from "./foto-contexto";
+import { PREGUNTA_FOTO, esFotoSola, mensajeConFoto, temaConFoto } from "./foto-contexto";
 import { instruccionesNova } from "./nova";
 
 test("mensajeConFoto: el mensaje del chat lleva al final lo que se ve en la foto", () => {
@@ -28,4 +28,19 @@ test("instruccionesNova: NOVA sabe usar la foto adjunta y ya no dice que no pued
   assert.match(t, /\(Foto adjunta: …\)/);
   assert.match(t, /no digas que no puedes ver/i);
   assert.match(t, /no se pudo ver/);
+});
+
+// 9 dic 2026: una foto sola ya no pide ideas de publicación por la persona; NOVA dice qué ve y pregunta
+test("una foto sin texto no pide publicaciones: solo la muestra", () => {
+  assert.equal(PREGUNTA_FOTO, "Mira esta foto.");
+  assert.equal(mensajeConFoto("", "Una torta sobre la mesa"), "Mira esta foto.\n\n(Foto adjunta: Una torta sobre la mesa)");
+  assert.equal(mensajeConFoto("hazme un anuncio", "Una torta"), "hazme un anuncio\n\n(Foto adjunta: Una torta)");
+});
+
+test("esFotoSola: el mensaje es solo la foto, sin nada que la persona haya escrito", () => {
+  assert.equal(esFotoSola(mensajeConFoto("", "Una torta")), true);
+  assert.equal(esFotoSola(mensajeConFoto("   ", null)), true);
+  assert.equal(esFotoSola(mensajeConFoto("hazla navideña", "Una torta")), false);
+  assert.equal(esFotoSola("Mira esta foto."), false); // lo escribió la persona, sin foto
+  assert.equal(esFotoSola("hola"), false);
 });
