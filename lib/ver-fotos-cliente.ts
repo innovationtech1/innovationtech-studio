@@ -8,13 +8,14 @@ export type Visto = { descripciones: (string | null)[]; error?: string; codigo?:
 
 const TIEMPO_MAXIMO = 50_000;
 
-export async function pedirDescripciones(fotos: string[], headers: Record<string, string>, senal?: AbortSignal): Promise<Visto> {
+// analisis: en vez de la frase corta, el análisis de una foto (para el chat de NOVA)
+export async function pedirDescripciones(fotos: string[], headers: Record<string, string>, senal?: AbortSignal, analisis = false): Promise<Visto> {
   const nada: (string | null)[] = fotos.map(() => null);
   const corte = AbortSignal.timeout(TIEMPO_MAXIMO);
   const signal = senal ? AbortSignal.any([senal, corte]) : corte;
   try {
     const chicas = await Promise.all(fotos.map((f) => dataUrlReducida(f, LADO_VER, 0.8)));
-    const res = await fetch("/api/ver", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ fotos: chicas }), signal });
+    const res = await fetch("/api/ver", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ fotos: chicas, ...(analisis ? { analisis: true } : {}) }), signal });
     const datos = await res.json().catch(() => ({}));
     const d = Array.isArray(datos?.descripciones) ? (datos.descripciones as unknown[]) : [];
     return {

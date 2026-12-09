@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_ANALISIS,
+  instruccionesAnalisis,
+  limpiarAnalisis,
   MAX_BYTES_FOTO_VER,
   MAX_DESCRIPCION,
   MAX_FOTOS_VER,
@@ -16,7 +19,7 @@ import {
 const foto = (n = 100, tipo = "jpeg") => `data:image/${tipo};base64,${"A".repeat(n)}`;
 
 test("validarFotos: acepta de 1 a 8 fotos JPEG, PNG o WebP en data URL", () => {
-  assert.deepEqual(validarFotos({ fotos: [foto(), foto(50, "png"), foto(50, "webp")] }), { ok: true, fotos: [foto(), foto(50, "png"), foto(50, "webp")] });
+  assert.deepEqual(validarFotos({ fotos: [foto(), foto(50, "png"), foto(50, "webp")] }), { ok: true, fotos: [foto(), foto(50, "png"), foto(50, "webp")], analisis: false });
   assert.equal(validarFotos({ fotos: Array.from({ length: MAX_FOTOS_VER }, () => foto()) }).ok, true);
 });
 
@@ -183,4 +186,46 @@ test("limpiarDescripcion: una frase corta no se toca", () => {
 
 test("instruccionesVer: pide no copiar nombres de personas que aparezcan escritos", () => {
   assert.match(instruccionesVer(), /nombres? de personas? .*escrit/i);
+});
+
+// ---------- Análisis de una foto para el chat de NOVA (9 dic 2026) ----------
+
+test("instruccionesAnalisis: pide concepto, estilo, luz, encuadre, calidad y una mejora; cuida a las personas", () => {
+  const t = instruccionesAnalisis();
+  for (const r of [/producto o la escena/, /estilo/, /luz/, /encuadre/, /borrosa|oscura/, /una mejora concreta/, /no identifiques a nadie/, /No inventes texto, marcas ni precios/]) assert.match(t, r);
+});
+
+test("instruccionesAnalisis: un logotipo se describe como logotipo (forma, colores y lo que dice)", () => {
+  assert.match(instruccionesAnalisis(), /logotipo/);
+  assert.match(instruccionesAnalisis(), /colores/);
+});
+
+test("cuerpoVision: el análisis usa sus instrucciones y más espacio; sin análisis, igual que antes", () => {
+  assert.equal(cuerpoVision(foto()).max_tokens, 60);
+  assert.equal(cuerpoVision(foto()).messages[0].content, instruccionesVer());
+  assert.equal(cuerpoVision(foto(), true).max_tokens, 220);
+  assert.equal(cuerpoVision(foto(), true).messages[0].content, instruccionesAnalisis());
+  assert.equal(cuerpoVision(foto(), true).messages[1].content, "Analiza esta foto.");
+});
+
+test("limpiarAnalisis: una línea, sin comillas ni «En la imagen», y con tope sin partir una idea", () => {
+  assert.equal(limpiarAnalisis('"En la imagen se ve una torta de jamón.\n\nLuz cálida."'), "Una torta de jamón. Luz cálida.");
+  assert.equal(limpiarAnalisis(42), "");
+  assert.equal(limpiarAnalisis("Lo siento, no puedo ayudar con eso."), "");
+  const largo = limpiarAnalisis("Una torta de jamón sobre una mesa de madera. ".repeat(30));
+  assert.ok(largo.length <= MAX_ANALISIS && largo.endsWith("."), largo);
+  const sinPuntos = limpiarAnalisis("palabra ".repeat(200));
+  assert.ok(sinPuntos.length <= MAX_ANALISIS && !sinPuntos.endsWith(" "));
+});
+
+test("validarFotos: el análisis es de una sola foto", () => {
+  assert.deepEqual(validarFotos({ fotos: [foto()], analisis: true }), { ok: true, fotos: [foto()], analisis: true });
+  assert.deepEqual(validarFotos({ fotos: [foto()], analisis: "sí" }), { ok: true, fotos: [foto()], analisis: false });
+  assert.deepEqual(validarFotos({ fotos: [foto(), foto()], analisis: true }), { ok: false, error: "El análisis es de una foto a la vez." });
+});
+
+test("verLote: con otra limpieza (análisis) conserva un texto largo", async () => {
+  const largo = "Una torta de jamón sobre una mesa de madera, con luz cálida de tarde y fondo desenfocado. Se ve apetitosa.";
+  assert.deepEqual(await verLote([foto()], async () => largo, limpiarAnalisis), [largo]);
+  assert.notEqual((await verLote([foto()], async () => largo))[0], largo); // la frase corta de siempre sí la recorta
 });

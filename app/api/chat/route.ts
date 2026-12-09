@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   // Memoria compacta: a la IA viajan los últimos mensajes; la idea principal y lo pedido antes van en las instrucciones.
   // Y del manual, solo la parte que toca (la sección abierta y lo que mencione la pregunta).
   const { idea, antes, recientes: history } = compactar(todos, { conversar });
-  const system = instruccionesNova({ english, marca: limpiarMarca(brand), cuenta, cuentasOn, velocidad, seccion: limpiarSeccion(nova?.seccion), conversar, pregunta, idea, antes });
+  const system = instruccionesNova({ english, marca: limpiarMarca(brand), cuenta, cuentasOn, velocidad, seccion: limpiarSeccion(nova?.seccion), conversar, pregunta, idea, antes, foto: nova?.foto === true });
 
   // Guardián: sesión, plan y límite diario, antes de llamar a cualquier proveedor.
   const acceso = await requireAccess(req, {

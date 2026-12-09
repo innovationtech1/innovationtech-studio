@@ -160,7 +160,7 @@ test("limpiarMarca: sin caracteres de control y con tope", () => {
 });
 
 test("MANUAL_STUDIO: corto y con los estados reales", () => {
-  assert.ok(MANUAL_STUDIO.length <= 6000, `mide ${MANUAL_STUDIO.length}`);
+  assert.ok(MANUAL_STUDIO.length <= 6200, `mide ${MANUAL_STUDIO.length}`);
   for (const s of ["Subiendo", "Vista previa lista", "En fila", "Generando", "Listo", "Hoy ya no hay cupo", "Compartir", "Guardar en Drive", "Director con IA", "Mi cuenta", "¿Qué imagen quieres?", "Animar en video", "Recortar, quitar fondo y borrar", "Deshacer orden", "Configuración avanzada", "English / Español", "Máximo 8 fotos"]) {
     assert.ok(MANUAL_STUDIO.includes(s), s);
   }
@@ -341,4 +341,17 @@ test("foto adjunta: NOVA sí la ve y nunca dice que no puede; solo las imágenes
     assert.match(t, /primero dile qué ves en su foto/);
     assert.ok(t.indexOf("Tú sí ves las fotos adjuntas") < t.indexOf("salen solo de tu descripción"));
   }
+});
+
+// ---------- NOVA usa tu foto (9 dic 2026) ----------
+test("reglas de foto: solo cuando hay una foto de referencia, por texto y por voz", () => {
+  const sin = instruccionesNova({ english: false, cuenta: CUENTA });
+  assert.doesNotMatch(sin, /EDITAR FOTO:/);
+  assert.equal(instruccionesNova({ english: false, cuenta: CUENTA, foto: false }), sin);
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar });
+    for (const r of [/EDITAR FOTO:/, /MEJORAR FOTO/, /IDEA CON FOTO:/, /1 imagen/, /no ejecutes ninguna hasta que la persona lo pida/]) assert.match(t, r);
+  }
+  const voz = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar: true });
+  assert.ok(voz.indexOf("EDITAR FOTO:") < voz.indexOf("Conversación en vivo (por voz)"));
 });

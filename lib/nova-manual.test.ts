@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { MANUAL_STUDIO, PARTES_MANUAL, manualPara, partesPara } from "./nova-manual";
 
-// El manual tal como estaba antes de partirlo (9 dic 2026): no debe cambiar ni una letra
-const LARGO_HOY = 5981;
-const HUELLA_HOY = "f7c8b817b2796f7a051a1dcfcd048d42b0b8e15aafaab699a89c0313a9c351a9";
+// El manual al 9 dic 2026, con la foto de referencia: no debe cambiar ni una letra sin querer
+const LARGO_HOY = 6106;
+const HUELLA_HOY = "312dee34dbeda875dcf4d09959e0199c35780691a92c3bd67e0e86d6216c1f9a";
 
 test("MANUAL_STUDIO no cambió ni una letra", () => {
   assert.equal(MANUAL_STUDIO.length, LARGO_HOY);
