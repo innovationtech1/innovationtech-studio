@@ -293,3 +293,15 @@ test("chat escrito: todas las reglas, en el mismo orden de siempre", () => {
   assert.ok(orden.every((x) => x >= 0), orden.join(","));
   assert.deepEqual(orden, [...orden].sort((a, b) => a - b));
 });
+
+// 9 dic 2026: Hector pidió una imagen de «torta de jamón» con una foto de ejemplo y salió un pastel («torta» → «cake»)
+test("imágenes de comida: una torta es un sándwich, nunca un pastel; se usa la foto adjunta y se corrige sin volver a preguntar", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /«torta» es un sándwich/);
+    assert.match(t, /Mexican torta sandwich/);
+    assert.match(t, /nunca 'cake'/);
+    assert.match(t, /Foto adjunta: …\)», describe ese mismo producto/);
+    assert.match(t, /no le pidas que la describa otra vez/);
+  }
+});
