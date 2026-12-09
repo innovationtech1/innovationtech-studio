@@ -305,3 +305,17 @@ test("imágenes de comida: una torta es un sándwich, nunca un pastel; se usa la
     assert.match(t, /no le pidas que la describa otra vez/);
   }
 });
+
+// 9 dic 2026: Hector pidió un anuncio navideño con el logo de Tortas Tortuga y salieron una hamburguesa y un pastel.
+// El creador de imágenes del chat no ve la foto: NOVA no debe prometer el logo ni intentar dibujarlo.
+test("imágenes: NOVA no promete copiar el logo ni la foto, y manda a ponerlo en el Editor; una torta tampoco es una hamburguesa", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /salen solo de tu descripción/);
+    assert.match(t, /Nunca describas logotipos/);
+    assert.match(t, /ni prometas que la imagen llevará el logo/);
+    assert.match(t, /el logo real se pone encima en el Editor/);
+    assert.match(t, /cut in half to show the fillings/);
+    assert.match(t, /ni 'burger'/);
+  }
+});
