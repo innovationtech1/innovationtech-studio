@@ -329,3 +329,16 @@ test("foto sola: NOVA dice lo que ve y pregunta; no escribe publicaciones que no
     assert.match(t, /no escribas publicaciones, ideas ni opciones/);
   }
 });
+
+// 9 dic 2026: tras la regla del logo, NOVA contestó «No puedo ver la imagen adjunta en este chat» y pidió describirla.
+// La regla decía «el creador no ve la foto adjunta» y el modelo lo tomó como propio. NOVA sí ve la foto (por su descripción).
+test("foto adjunta: NOVA sí la ve y nunca dice que no puede; solo las imágenes NUEVAS salen de texto", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.doesNotMatch(t, /no ve la foto adjunta/);
+    assert.match(t, /Tú sí ves las fotos adjuntas/);
+    assert.match(t, /nunca digas que no puedes ver la imagen ni pidas que te la describan/);
+    assert.match(t, /primero dile qué ves en su foto/);
+    assert.ok(t.indexOf("Tú sí ves las fotos adjuntas") < t.indexOf("salen solo de tu descripción"));
+  }
+});
