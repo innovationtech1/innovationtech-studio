@@ -342,3 +342,16 @@ test("foto adjunta: NOVA sí la ve y nunca dice que no puede; solo las imágenes
     assert.ok(t.indexOf("Tú sí ves las fotos adjuntas") < t.indexOf("salen solo de tu descripción"));
   }
 });
+
+// ---------- NOVA usa tu foto (9 dic 2026) ----------
+test("reglas de foto: solo cuando hay una foto de referencia, por texto y por voz", () => {
+  const sin = instruccionesNova({ english: false, cuenta: CUENTA });
+  assert.doesNotMatch(sin, /EDITAR FOTO:/);
+  assert.equal(instruccionesNova({ english: false, cuenta: CUENTA, foto: false }), sin);
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar });
+    for (const r of [/EDITAR FOTO:/, /MEJORAR FOTO/, /IDEA CON FOTO:/, /1 imagen/, /no ejecutes ninguna hasta que la persona lo pida/]) assert.match(t, r);
+  }
+  const voz = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar: true });
+  assert.ok(voz.indexOf("EDITAR FOTO:") < voz.indexOf("Conversación en vivo (por voz)"));
+});
