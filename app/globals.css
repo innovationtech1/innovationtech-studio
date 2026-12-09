@@ -1295,6 +1295,7 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-conv-texto { flex: 1 1 180px; min-width: 0; font-size: 15px; }
 .nova-conv-punto { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; flex: 0 0 auto; animation: nova-conv-late 1.2s ease-in-out infinite; }
 .nova-conv.piensa .nova-conv-punto { background: #f5b942; }
+.nova-conv.pausa .nova-conv-punto { background: #8b93a1; animation: none; }
 .nova-conv.habla .nova-conv-punto { background: var(--signal); }
 .nova-conv-rapida { margin: 0; font-size: 13px; flex-basis: 100%; }
 .send-btn.nova-conv-boton { background: var(--console); color: var(--paper); border: 1px solid var(--line); box-shadow: none; }

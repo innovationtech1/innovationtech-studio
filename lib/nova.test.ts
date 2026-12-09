@@ -319,3 +319,13 @@ test("imágenes: NOVA no promete copiar el logo ni la foto, y manda a ponerlo en
     assert.match(t, /ni 'burger'/);
   }
 });
+
+test("foto sola: NOVA dice lo que ve y pregunta; no escribe publicaciones que no le pidieron", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /«Mira esta foto\.»/);
+    assert.match(t, /di en una frase lo que ves/);
+    assert.match(t, /pregunta qué quiere hacer con ella/);
+    assert.match(t, /no escribas publicaciones, ideas ni opciones/);
+  }
+});
