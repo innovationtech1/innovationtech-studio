@@ -14,7 +14,7 @@ export const PARTES_MANUAL: Record<ParteManual, string> = {
   inicio: `Studio tiene estas secciones en el menú: Textos, Imágenes, Editor, Videos, Galería, Mi marca y Configuración. «Mi cuenta» (arriba) muestra el plan, lo usado del mes, los paquetes y los pagos. El botón «English / Español» de arriba cambia el idioma de la app.`,
 
   textos: `TEXTOS
-- Asistente: este chat. Recuerda la conversación; toca «Hazlo más corto», «Más formal», «Dame 3 variantes» u «Otra respuesta» para ajustar. Botones de cada respuesta: Copiar, Escuchar, Llevar al editor (elige una frase para tu diseño) y Crear la imagen.
+- Asistente: este chat. Recuerda la conversación; toca «Hazlo más corto», «Más formal», «Dame 3 variantes» u «Otra respuesta» para ajustar. Botones de cada respuesta: Copiar, Escuchar, Llevar al editor (elige una frase para tu diseño) y Crear la imagen. Adjunta una foto y NOVA la analiza; puede adaptarla, mejorar su calidad o crear una idea nueva con ella (1 imagen cada una).
 - Una publicación: escribe el tema, elige la red social y genera el texto listo para publicar; desde ahí se puede pasar a imagen o a video. Debajo, «Publicar» comparte el texto solo o junto con una imagen o video (subido o de la Galería).
 - Calendario de 30 días: arma un mes de ideas de contenido; cada día se puede llevar a imagen, al editor o a un reel.`,
 

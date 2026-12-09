@@ -1290,6 +1290,9 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .msg-imagen-espera { display: flex; align-items: center; gap: 8px; width: min(360px, 100%); aspect-ratio: 1; justify-content: center; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); background: var(--ink); }
 .msg-imagen-nota { margin: 0; font-size: 12px; }
 /* NOVA: plática de manos libres («Conversar») */
+.nova-foto-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.nova-foto-opciones .btn { margin-top: 0; }
+.nova-foto-opciones .muted { font-size: 13px; }
 .nova-conv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); }
 .nova-conv .btn { margin-top: 0; }
 .nova-conv-texto { flex: 1 1 180px; min-width: 0; font-size: 15px; }
