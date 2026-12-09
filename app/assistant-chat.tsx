@@ -66,7 +66,7 @@ import {
 } from "@/lib/nova-vivo";
 import { ESTILOS_VOZ, aplicarEstilo, estiloVoz } from "@/lib/estilos-voz";
 import type { Settings } from "@/lib/types";
-import { mensajeConFoto } from "@/lib/foto-contexto";
+import { esFotoSola, mensajeConFoto } from "@/lib/foto-contexto";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
 import { useCuenta, type ValorCuenta } from "./account-context";
 import FotoAdjunta from "./foto-adjunta";
@@ -726,10 +726,17 @@ export default function AssistantChat({
       // ¿Pidió una imagen? La etiqueta se quita de lo que se guarda, se muestra y se lee; la imagen se crea aquí mismo
       // ¿Pidió trabajar con la foto? (EDITAR FOTO / MEJORAR FOTO / IDEA CON FOTO). Manda sobre «CREAR IMAGEN:»
       const accion = accionDeFoto(out);
-      const decision = queHacer(accion, !!ref);
-      const pedido = decision === "nada" ? imagenPedida(out) : null;
+      // Candado: con la foto sola (sin texto de la persona) no se ejecuta ni se crea nada; se muestran las opciones
+      const fotoSola = esFotoSola(content);
+      const decision = queHacer(accion, !!ref, fotoSola);
+      const pedido = decision === "nada" && !fotoSola ? imagenPedida(out) : null;
       let limpio = sinAcciones(out) || (pedido || decision === "ejecutar" ? tr("Va, te la estoy creando.") : out);
-      if (decision === "pedir-foto") {
+      if (fotoSola && (accion || imagenPedida(out))) {
+        // NOVA quiso actuar por su cuenta: se guarda solo lo que dijo y la persona elige con los botones
+        limpio = sinAcciones(out) || tr("¿Qué quieres hacer con tu foto?");
+        out = limpio;
+        saveMessages(id, [...history, { role: "assistant", content: out }]);
+      } else if (decision === "pedir-foto") {
         // Ya no se tiene la foto completa (se recargó la app): no se ejecuta ni se cobra nada
         limpio = `${sinAcciones(out)} ${tr(SIN_FOTO)}`.trim();
         out = limpio;

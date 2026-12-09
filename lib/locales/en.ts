@@ -1788,6 +1788,7 @@ export const EN: Record<string, string> = {
   "Va, mejoro la calidad de tu foto.": "On it, improving your photo's quality.",
   "Adjunta la foto otra vez para trabajar con ella.": "Attach the photo again so I can work with it.",
   "Trabajando en tu foto…": "Working on your photo…",
+  "¿Qué quieres hacer con tu foto?": "What would you like to do with your photo?",
   "No pude ver la foto.": "I couldn't see the photo.",
   "NOVA va a ver tu foto para escribir sobre ella. No se guarda.": "NOVA will look at your photo to write about it. It isn't saved.",
   "Viendo la foto y escribiendo…": "Looking at the photo and writing…",

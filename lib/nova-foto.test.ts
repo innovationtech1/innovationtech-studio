@@ -71,3 +71,12 @@ test("las opciones: tres botones; «Mejorar calidad» actúa directo y su pedido
 test("REGLAS_FOTO: las tres acciones, el costo, no gastar sin que lo pidan y conservar el logo editando", () => {
   for (const r of [/EDITAR FOTO:/, /MEJORAR FOTO/, /IDEA CON FOTO:/, /1 imagen/, /no ejecutes ninguna hasta que la persona lo pida/, /logotipo/, /Nunca digas que ya quedó/]) assert.match(REGLAS_FOTO, r);
 });
+
+// 9 dic 2026: Hector mandó la foto sola y NOVA la rediseñó sin preguntar (gastó 1 imagen). Candado en el código:
+// con la foto sola nunca se ejecuta nada, diga lo que diga el modelo; se muestran las opciones.
+test("queHacer: con la foto sola nunca se ejecuta; se ofrecen las opciones", () => {
+  assert.equal(queHacer({ tipo: "editar", pedido: "rediséñala" }, true, true), "ofrecer");
+  assert.equal(queHacer({ tipo: "mejorar" }, false, true), "ofrecer");
+  assert.equal(queHacer(null, true, true), "nada");
+  assert.equal(queHacer({ tipo: "editar", pedido: "hazla navideña" }, true, false), "ejecutar"); // con contexto, directo
+});

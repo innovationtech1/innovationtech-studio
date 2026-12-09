@@ -55,8 +55,11 @@ export function ofrecerOpciones(o: { mensajeTraeFoto: boolean; respuesta: string
 }
 
 // Con una acción y sin foto completa (la app se recargó) no se ejecuta nada: se pide adjuntarla otra vez
-export function queHacer(accion: AccionFoto | null, hayReferencia: boolean): "ejecutar" | "pedir-foto" | "nada" {
+// fotoSola: la persona mandó la foto sin escribir nada. Ahí nunca se ejecuta, aunque el modelo lo pida: se le
+// muestran las opciones y decide ella (candado: no se gasta una imagen que nadie pidió).
+export function queHacer(accion: AccionFoto | null, hayReferencia: boolean, fotoSola = false): "ejecutar" | "pedir-foto" | "ofrecer" | "nada" {
   if (!accion) return "nada";
+  if (fotoSola) return "ofrecer";
   return hayReferencia ? "ejecutar" : "pedir-foto";
 }
 
