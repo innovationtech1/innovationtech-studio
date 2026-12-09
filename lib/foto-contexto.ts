@@ -12,6 +12,10 @@ export function mensajeConFoto(texto: string, descripcion: string | null): strin
   return `${texto.trim() || PREGUNTA_FOTO}\n\n(Foto adjunta: ${limpia(descripcion) || "no se pudo ver"})`;
 }
 
+// ¿El mensaje es solo la foto? (la persona no escribió nada: el texto lo puso la app). Con la foto sola NOVA
+// nunca gasta una imagen por su cuenta (lib/nova-foto.ts).
+export const esFotoSola = (contenido: string): boolean => contenido.startsWith(`${PREGUNTA_FOTO}\n\n(Foto adjunta: `);
+
 // El tema de «Una publicación» con lo que se ve en la foto
 export function temaConFoto(tema: string, descripcion: string | null): string {
   const d = limpia(descripcion);
