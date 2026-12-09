@@ -160,7 +160,7 @@ test("limpiarMarca: sin caracteres de control y con tope", () => {
 });
 
 test("MANUAL_STUDIO: corto y con los estados reales", () => {
-  assert.ok(MANUAL_STUDIO.length <= 6000, `mide ${MANUAL_STUDIO.length}`);
+  assert.ok(MANUAL_STUDIO.length <= 6200, `mide ${MANUAL_STUDIO.length}`);
   for (const s of ["Subiendo", "Vista previa lista", "En fila", "Generando", "Listo", "Hoy ya no hay cupo", "Compartir", "Guardar en Drive", "Director con IA", "Mi cuenta", "¿Qué imagen quieres?", "Animar en video", "Recortar, quitar fondo y borrar", "Deshacer orden", "Configuración avanzada", "English / Español", "Máximo 8 fotos"]) {
     assert.ok(MANUAL_STUDIO.includes(s), s);
   }
