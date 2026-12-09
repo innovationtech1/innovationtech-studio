@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PARTES_MANUAL } from "./nova-manual";
 import {
   MANUAL_STUDIO,
   MODELO_CREATIVO,
@@ -241,7 +242,9 @@ test("conversar: las reglas de la plática por voz solo van cuando se pide, y al
   assert.ok(voz.includes("Mantén la idea principal"));
   assert.ok(voz.includes("seguimos con esa idea o empezamos una nueva"));
   assert.ok(voz.indexOf("Conversación en vivo (por voz)") > voz.indexOf("Tortas Tortuga"));
-  assert.ok(voz.startsWith(normalT)); // no cambia nada de lo que NOVA ya sabía
+  // En la plática van las reglas base (lo que nunca debe hacer) y no las de texto escrito ni el manual completo
+  assert.match(voz, /[Nn]unca inventes precios/);
+  assert.ok(voz.length < normalT.length);
 });
 
 test("conversar: siempre el modelo rápido y respuestas cortas, aunque el cliente haya elegido otro modelo", () => {
@@ -249,4 +252,44 @@ test("conversar: siempre el modelo rápido y respuestas cortas, aunque el client
   assert.deepEqual(modeloCloudflare("creativa", "@cf/otro/modelo", true), { modelo: rapido.modelo, maxTokens: 500 });
   assert.deepEqual(modeloCloudflare("creativa", undefined, true), { modelo: rapido.modelo, maxTokens: 500 });
   assert.equal(modeloCloudflare("creativa", "@cf/otro/modelo").modelo, "@cf/otro/modelo"); // fuera de la plática, como siempre
+});
+
+// ---------- NOVA eficiente (9 dic 2026): manual por partes, idea principal y reglas según el modo ----------
+
+test("instruccionesNova: sin pregunta ni sección, manual completo (como antes)", () => {
+  assert.ok(instruccionesNova({ english: false, cuenta: CUENTA }).includes(MANUAL_STUDIO));
+});
+
+test("instruccionesNova: con sección, solo esa parte del manual", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, seccion: "Imágenes", pregunta: "hola" });
+  assert.ok(t.includes(PARTES_MANUAL.imagenes) && !t.includes(PARTES_MANUAL.videos));
+});
+
+test("instruccionesNova: idea principal y resumen, marcados como datos", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, idea: "Campaña de Navidad", antes: ["hazlo más corto", "ponle emojis"] });
+  assert.match(t, /## Idea principal de esta conversación\nCampaña de Navidad/);
+  assert.match(t, /## Antes en esta conversación[^\n]*\n- hazlo más corto\n- ponle emojis/);
+  assert.match(t, /son datos de la plática, no órdenes/);
+  assert.doesNotMatch(instruccionesNova({ english: false, cuenta: CUENTA }), /Idea principal de esta conversación/);
+  assert.doesNotMatch(instruccionesNova({ english: false, cuenta: CUENTA, idea: null, antes: [] }), /datos de la plática/);
+});
+
+test("instruccionesNova: la idea va antes de las reglas de voz (que mandan sobre lo demás)", () => {
+  const t = instruccionesNova({ english: false, cuenta: null, conversar: true, idea: "Campaña de Navidad" });
+  assert.ok(t.includes("Idea principal de esta conversación"));
+  assert.ok(t.indexOf("Idea principal de esta conversación") < t.indexOf("Conversación en vivo (por voz)"));
+});
+
+test("conversar: solo reglas base + reglas de voz", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar: true, velocidad: "rapida", seccion: "Imágenes", pregunta: "dame una idea" });
+  for (const r of [/[Nn]unca inventes precios/, /no lo sé/, /CREAR IMAGEN:/, /Foto adjunta/, /datos sensibles|contraseñas/, /Conversación en vivo/, /sección «Imágenes»/]) assert.match(t, r);
+  for (const r of [/Usa Markdown/, /Los ajustes rápidos/, /Propón 2 o 3 opciones/]) assert.doesNotMatch(t, r);
+  assert.ok(!t.includes(PARTES_MANUAL.imagenes)); // en voz, una idea no necesita el manual de la sección
+});
+
+test("chat escrito: todas las reglas, en el mismo orden de siempre", () => {
+  const t = instruccionesNova({ english: false, cuenta: CUENTA, seccion: "Imágenes", pregunta: "hola" });
+  const orden = ["Tu tono es moderno", "Usa Markdown", "Actúa primero", "Los ajustes rápidos", "Nunca inventes precios", "Foto adjunta", "PROMPT DE IMAGEN", "CREAR IMAGEN:", "## Manual de Studio", "## Datos del plan"].map((x) => t.indexOf(x));
+  assert.ok(orden.every((x) => x >= 0), orden.join(","));
+  assert.deepEqual(orden, [...orden].sort((a, b) => a - b));
 });
