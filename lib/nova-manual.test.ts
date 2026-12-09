@@ -59,3 +59,10 @@ test("manualPara mínimo (voz): sin coincidencias solo va el inicio", () => {
   assert.ok(manualPara({ seccion: "Imágenes", pregunta: "como le hago aqui", minimo: true }).includes(PARTES_MANUAL.imagenes));
   assert.ok(manualPara({ seccion: "Imágenes", pregunta: "ponle música al video", minimo: true }).includes(PARTES_MANUAL.videos));
 });
+
+test("partesPara: dudas comunes desde Textos llegan a su parte", () => {
+  const desdeTextos = (pregunta: string) => partesPara({ seccion: "Textos → Asistente", pregunta });
+  assert.deepEqual(desdeTextos("¿dónde subo mi logo?"), ["inicio", "textos", "editor", "galeria"]);
+  assert.deepEqual(desdeTextos("quiero cambiar la voz"), ["inicio", "textos", "videos"]);
+  assert.deepEqual(desdeTextos("ponle subtítulos"), ["inicio", "textos", "videos"]);
+});

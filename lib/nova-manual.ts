@@ -99,9 +99,9 @@ const CLAVES: Record<Exclude<ParteManual, "inicio">, RegExp> = {
   textos: /\b(textos?|publicacion(es)?|posts?|calendario|calendar|copy|captions?)\b/,
   imagenes: /\b(imagen(es)?|images?|carrusel(es)?|carousels?|fondos?|background|recort\w*|crop\w*|foto de producto)\b/,
   editor: /\b(editor|logos?|disen\w*|design\w*|editar con ia|edit with ai)\b/,
-  videos: /\b(videos?|reels?|clips?|musica|music|voz en off|voice ?over|tomas?|guion(es)?|script|director|secuencia|animar?\w*|animate)\b/,
+  videos: /\b(videos?|reels?|clips?|musica|music|voz|voces|voice\w*|subtitulos?|subtitles?|tomas?|guion(es)?|script|director|secuencia|animar?\w*|animate)\b/,
   compartir: /\b(compart\w*|share|drive|descarg\w*|download\w*|instagram|whatsapp|facebook|tiktok|youtube)\b/,
-  galeria: /\b(galeria|gallery|mi marca|brand|configuracion|settings|colores|colors)\b/,
+  galeria: /\b(galeria|gallery|mi marca|brand|logos?|configuracion|settings|colores|colors)\b/,
   fallas: /\b(error(es)?|fall[ao]\w*|no funciona|no sirve|no puedo|no me deja|no abre|no carga|no sale|limites?|limits?|tarda\w*|not working|doesn'?t work|can'?t|cannot)\b/,
 };
 
