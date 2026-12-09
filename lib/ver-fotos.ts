@@ -7,12 +7,15 @@ export const MAX_FOTOS_VER = 8;
 export const MAX_BYTES_FOTO_VER = 600 * 1024; // ya reducida en el teléfono (768 px de lado mayor)
 export const MAX_DESCRIPCION = 80; // lo mismo que una línea del creador guiado
 export const LADO_VER = 768;
+export const MAX_ANALISIS = 400; // el análisis de una foto para el chat de NOVA
 const A_LA_VEZ = 3;
 
 const FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
-export function validarFotos(cuerpo: unknown): { ok: true; fotos: string[] } | { ok: false; error: string } {
+// analisis: el chat de NOVA pide un análisis (más largo) de UNA foto, en vez de la frase corta
+export function validarFotos(cuerpo: unknown): { ok: true; fotos: string[]; analisis: boolean } | { ok: false; error: string } {
   const fotos = (cuerpo as { fotos?: unknown } | null)?.fotos;
+  const analisis = (cuerpo as { analisis?: unknown } | null)?.analisis === true;
   if (!Array.isArray(fotos) || fotos.length === 0) return { ok: false, error: "Falta la foto." };
   if (fotos.length > MAX_FOTOS_VER) return { ok: false, error: `Son demasiadas fotos: el máximo es ${MAX_FOTOS_VER}.` };
   for (const f of fotos) {
@@ -20,7 +23,8 @@ export function validarFotos(cuerpo: unknown): { ok: true; fotos: string[] } | {
     // base64: cada 4 letras son 3 bytes
     if ((f.length - f.indexOf(",") - 1) * 0.75 > MAX_BYTES_FOTO_VER) return { ok: false, error: "Una de las fotos pesa demasiado." };
   }
-  return { ok: true, fotos: fotos as string[] };
+  if (analisis && fotos.length > 1) return { ok: false, error: "El análisis es de una foto a la vez." };
+  return { ok: true, fotos: fotos as string[], analisis };
 }
 
 // Se describe la escena, nunca a la persona
@@ -34,14 +38,27 @@ export function instruccionesVer(): string {
   ].join(" ");
 }
 
-export function cuerpoVision(foto: string) {
+// Para el chat de NOVA: no una frase, sino el concepto de la foto, para poder adaptarla, mejorarla o partir de ella
+export function instruccionesAnalisis(): string {
+  return [
+    "Analiza la foto en español, en 3 o 4 frases cortas y seguidas (máximo 60 palabras), sin listas:",
+    "qué es el producto o la escena; su estilo y ambiente; cómo son la luz y el encuadre; si se ve borrosa, oscura o con poca calidad; y una mejora concreta para usarla en publicidad.",
+    "Si es un logotipo, dilo: describe su forma, sus colores y lo que dice si se lee con claridad.",
+    "Escribe solo el análisis, sin comillas y sin empezar con «En la imagen».",
+    "Si aparecen personas, no identifiques a nadie ni adivines su nombre, edad, origen, salud u otros datos: di solo lo que hacen.",
+    "No copies nombres de personas que aparezcan escritos en la foto.",
+    "No inventes texto, marcas ni precios que no se lean con claridad.",
+  ].join(" ");
+}
+
+export function cuerpoVision(foto: string, analisis = false) {
   return {
     messages: [
-      { role: "system", content: instruccionesVer() },
-      { role: "user", content: "¿Qué se ve en esta foto?" },
+      { role: "system", content: analisis ? instruccionesAnalisis() : instruccionesVer() },
+      { role: "user", content: analisis ? "Analiza esta foto." : "¿Qué se ve en esta foto?" },
     ],
     image: foto,
-    max_tokens: 60,
+    max_tokens: analisis ? 220 : 60,
     temperature: 0.2,
   };
 }
@@ -84,9 +101,25 @@ export function limpiarDescripcion(texto: unknown): string {
   return t.length > MAX_DESCRIPCION ? acortar(t) : t;
 }
 
+// El análisis: una sola línea, sin comillas ni muletilla, y con tope; se corta donde termina una frase
+export function limpiarAnalisis(texto: unknown): string {
+  if (typeof texto !== "string") return "";
+  let t = texto.replace(/\s+/g, " ").trim().replace(/^["'«“”]+|["'»“”]+$/g, "").trim();
+  if (!t || NEGATIVA.test(t)) return "";
+  t = t.replace(MULETILLA, "").trim();
+  if (!t) return "";
+  t = t[0].toUpperCase() + t.slice(1);
+  if (t.length <= MAX_ANALISIS) return t;
+  const corto = t.slice(0, MAX_ANALISIS);
+  const punto = corto.lastIndexOf(". ");
+  if (corto.endsWith(".")) return corto;
+  if (punto >= MAX_ANALISIS / 2) return corto.slice(0, punto + 1);
+  return corto.replace(/\s+\S*$/, "").replace(/[\s,;:]+$/, "");
+}
+
 // Ve un lote: hasta 3 fotos a la vez, un reintento por foto, y la que no se pudo queda en null
 // (una foto que falla no tumba a las demás). `ver` hace la llamada real y devuelve el texto crudo.
-export async function verLote(fotos: string[], ver: (foto: string) => Promise<string>): Promise<(string | null)[]> {
+export async function verLote(fotos: string[], ver: (foto: string) => Promise<string>, limpiar: (texto: unknown) => string = limpiarDescripcion): Promise<(string | null)[]> {
   const salida: (string | null)[] = fotos.map(() => null);
   let siguiente = 0;
   async function trabajador() {
@@ -95,7 +128,7 @@ export async function verLote(fotos: string[], ver: (foto: string) => Promise<st
       if (i >= fotos.length) return;
       for (let intento = 0; intento < 2 && salida[i] === null; intento++) {
         try {
-          salida[i] = limpiarDescripcion(await ver(fotos[i])) || null;
+          salida[i] = limpiar(await ver(fotos[i])) || null;
         } catch {
           // se reintenta una vez; después queda sin ver
         }

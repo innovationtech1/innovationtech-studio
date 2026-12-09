@@ -1,12 +1,13 @@
 import { jsonAcceso, requireAccess } from "@/lib/account";
 import { clavePropiaCF, getCreds, refund } from "@/lib/cf-auth";
 import { jsonError } from "@/lib/replicate";
-import { cuerpoVision, esFaltaDeLicencia, leerVision, urlVision, validarFotos, verLote } from "@/lib/ver-fotos";
+import { cuerpoVision, esFaltaDeLicencia, leerVision, limpiarAnalisis, limpiarDescripcion, urlVision, validarFotos, verLote } from "@/lib/ver-fotos";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 // «NOVA ve tus fotos»: una frase corta por foto (o null si esa foto no se pudo ver).
+// Con analisis: true (el chat de NOVA), el análisis de UNA foto: concepto, estilo, luz, encuadre y una mejora.
 // Un lote cuenta como 1 texto; si no se vio ninguna, se devuelve. Las fotos no se guardan.
 export async function POST(req: Request) {
   const v = validarFotos(await req.json().catch(() => null));
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
     const res = await fetch(urlVision(c.accountId), {
       method: "POST",
       headers: { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpoVision(foto)),
+      body: JSON.stringify(cuerpoVision(foto, v.analisis)),
       signal: AbortSignal.timeout(20_000),
     });
     const datos = await res.json().catch(() => ({}));
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
       throw new Error(aviso);
     }
     return leerVision(datos);
-  });
+  }, v.analisis ? limpiarAnalisis : limpiarDescripcion);
 
   if (descripciones.every((d) => d === null)) {
     if (c.demo) refund(req, "text");
