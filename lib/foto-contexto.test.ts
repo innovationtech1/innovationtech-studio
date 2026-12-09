@@ -29,3 +29,10 @@ test("instruccionesNova: NOVA sabe usar la foto adjunta y ya no dice que no pued
   assert.match(t, /no digas que no puedes ver/i);
   assert.match(t, /no se pudo ver/);
 });
+
+// 9 dic 2026: una foto sola ya no pide ideas de publicación por la persona; NOVA dice qué ve y pregunta
+test("una foto sin texto no pide publicaciones: solo la muestra", () => {
+  assert.equal(PREGUNTA_FOTO, "Mira esta foto.");
+  assert.equal(mensajeConFoto("", "Una torta sobre la mesa"), "Mira esta foto.\n\n(Foto adjunta: Una torta sobre la mesa)");
+  assert.equal(mensajeConFoto("hazme un anuncio", "Una torta"), "hazme un anuncio\n\n(Foto adjunta: Una torta)");
+});

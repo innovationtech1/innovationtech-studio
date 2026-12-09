@@ -305,3 +305,40 @@ test("imágenes de comida: una torta es un sándwich, nunca un pastel; se usa la
     assert.match(t, /no le pidas que la describa otra vez/);
   }
 });
+
+// 9 dic 2026: Hector pidió un anuncio navideño con el logo de Tortas Tortuga y salieron una hamburguesa y un pastel.
+// El creador de imágenes del chat no ve la foto: NOVA no debe prometer el logo ni intentar dibujarlo.
+test("imágenes: NOVA no promete copiar el logo ni la foto, y manda a ponerlo en el Editor; una torta tampoco es una hamburguesa", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /salen solo de tu descripción/);
+    assert.match(t, /Nunca describas logotipos/);
+    assert.match(t, /ni prometas que la imagen llevará el logo/);
+    assert.match(t, /el logo real se pone encima en el Editor/);
+    assert.match(t, /cut in half to show the fillings/);
+    assert.match(t, /ni 'burger'/);
+  }
+});
+
+test("foto sola: NOVA dice lo que ve y pregunta; no escribe publicaciones que no le pidieron", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /«Mira esta foto\.»/);
+    assert.match(t, /di en una frase lo que ves/);
+    assert.match(t, /pregunta qué quiere hacer con ella/);
+    assert.match(t, /no escribas publicaciones, ideas ni opciones/);
+  }
+});
+
+// 9 dic 2026: tras la regla del logo, NOVA contestó «No puedo ver la imagen adjunta en este chat» y pidió describirla.
+// La regla decía «el creador no ve la foto adjunta» y el modelo lo tomó como propio. NOVA sí ve la foto (por su descripción).
+test("foto adjunta: NOVA sí la ve y nunca dice que no puede; solo las imágenes NUEVAS salen de texto", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.doesNotMatch(t, /no ve la foto adjunta/);
+    assert.match(t, /Tú sí ves las fotos adjuntas/);
+    assert.match(t, /nunca digas que no puedes ver la imagen ni pidas que te la describan/);
+    assert.match(t, /primero dile qué ves en su foto/);
+    assert.ok(t.indexOf("Tú sí ves las fotos adjuntas") < t.indexOf("salen solo de tu descripción"));
+  }
+});
