@@ -76,7 +76,8 @@ no se copia el modelo, se copian sus principios de diseño:
 
 - `compactar(mensajes, { conversar })` devuelve `{ idea, antes, recientes }`:
   - `recientes`: los últimos 8 mensajes (6 en «Conversar»), empezando siempre por uno de la persona.
-    El último mensaje va completo (hasta 8,000); los anteriores, hasta 2,000 caracteres cada uno.
+    Los dos últimos van completos (hasta 8,000 cada uno): lo que la persona acaba de pedir y la respuesta de NOVA
+    sobre la que lo pide (así «hazlo más corto» trabaja con la pieza entera). Los anteriores, hasta 2,000 cada uno.
   - `idea`: el primer mensaje de la persona en la conversación, hasta 300 caracteres. Solo si ese mensaje
     ya no va en `recientes`.
   - `antes`: de los mensajes que ya no van, una línea por cada petición de la persona (hasta 140 caracteres),

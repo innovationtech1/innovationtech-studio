@@ -69,3 +69,12 @@ test("compactar: no cambia los mensajes que recibe", () => {
   compactar(m);
   assert.equal(m[18].content.length, 9000);
 });
+
+test("compactar: la última respuesta de NOVA va completa (los ajustes «hazlo más corto» se aplican a esa pieza)", () => {
+  const m = platica(21); // …, a20 (la pieza), u21 («hazlo más formal»)
+  m[19].content = "guion ".repeat(1000); // 6,000 letras
+  m[17].content = "viejo ".repeat(1000);
+  const r = compactar(m);
+  assert.equal(r.recientes.at(-2)!.content, m[19].content);
+  assert.ok(r.recientes.at(-4)!.content.length <= 2001); // las anteriores sí se acortan
+});

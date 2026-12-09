@@ -7,7 +7,7 @@ export type MsgIA = { role: "user" | "assistant"; content: string };
 
 export const RECIENTES = 8; // mensajes que viajan completos (o casi) en el chat escrito
 export const RECIENTES_CONVERSAR = 6; // en la plática por voz
-export const MAX_ULTIMO = 8000; // letras del último mensaje (lo que la persona acaba de pedir)
+export const MAX_ULTIMO = 8000; // letras de cada uno de los dos últimos mensajes (la pieza de NOVA y lo que la persona pide sobre ella)
 export const MAX_ANTERIOR = 2000; // letras de cada uno de los otros recientes
 export const MAX_IDEA = 300;
 export const MAX_LINEA = 140; // cada petición anterior, en el resumen
@@ -33,7 +33,8 @@ export function compactar(mensajes: MsgIA[], o: { conversar?: boolean } = {}): {
   const ultimo = entrada.length - 1;
   const recientes = entrada
     .slice(desde)
-    .map((m, i) => ({ role: m.role, content: desde + i === ultimo ? m.content.slice(0, MAX_ULTIMO) : m.content.length > MAX_ANTERIOR ? recortar(m.content, MAX_ANTERIOR) : m.content }));
+    // Los dos últimos van completos: lo que la persona acaba de pedir y la pieza de NOVA sobre la que lo pide
+    .map((m, i) => ({ role: m.role, content: desde + i >= ultimo - 1 ? m.content.slice(0, MAX_ULTIMO) : m.content.length > MAX_ANTERIOR ? recortar(m.content, MAX_ANTERIOR) : m.content }));
 
   const fuera = entrada.slice(0, desde);
   if (!fuera.length || !primero) return { idea: null, antes: [], recientes };
