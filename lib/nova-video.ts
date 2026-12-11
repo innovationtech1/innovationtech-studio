@@ -99,3 +99,28 @@ export const REGLAS_VIDEO = [
   "Si pide un cambio al video (música, duración, textos, voz, subtítulos, orden o borrar clips, formato, llamado a la acción), no expliques cómo: contesta en una frase y termina con una línea 'ORDEN AL DIRECTOR:' seguida del cambio, en español, corto y concreto (por ejemplo: ORDEN AL DIRECTOR: ponle música alegre y baja el volumen). El Director lo aplica y, si gasta imágenes, voz o tomas, le avisa el costo antes.",
   "Una sola orden por respuesta, siempre al final. Nunca digas que ya quedó: el Director lo hace y lo muestra en su caja.",
 ].join("\n");
+
+// ---------- Voz de ida y vuelta con el Director ----------
+
+const SI = /^(si|claro( que si)?|dale|adelante|hazlo|va|ok(ay)?|confirmo|de acuerdo|yes|sure|do it|go ahead)\b/;
+const NO = /^(no|cancela\w*|mejor no|espera|detente|alto|cancel|stop|wait)\b/;
+
+// Cuando el Director preguntó antes de gastar: ¿la persona dijo que sí o que no? Solo cuenta una respuesta corta;
+// una frase larga es otra petición y se atiende como tal.
+export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
+  const t = sinAcentos(texto).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+  if (!t || t.split(" ").length > 6) return null;
+  if (/^no (se|entiendo|entendi)\b/.test(t)) return null; // una duda no es un «no»
+  if (NO.test(t)) return "no";
+  if (SI.test(t)) return "si";
+  return null;
+}
+
+// Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla
+export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado"; texto: string }): string {
+  const t = e.texto.trim();
+  if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
+  if (e.tipo === "cancelado") return "Cancelado: el video quedó como estaba.";
+  if (e.tipo === "error") return t || "No pude hacer eso con el video.";
+  return t || "Listo.";
+}

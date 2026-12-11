@@ -4,8 +4,8 @@ import { nuevoClip } from "./linea-tiempo";
 import type { Estado } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
-import { conectarVideo, ordenarAlDirector, proyectoAbierto } from "./puente-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
 const foto = (extra = {}) => nuevoClip({ image: "data:image/png;base64,AAAA", segundos: 6, caption: "Promo", ...extra });
@@ -121,4 +121,40 @@ test("textoProyecto: un proyecto sin fotos se dice vacío (no «nada que corregi
   const t = textoProyecto(vacio, revisarVideo(vacio));
   assert.match(t, /El video todavía no tiene fotos ni videos: primero hay que agregarlos\./);
   assert.doesNotMatch(t, /no encontró nada que corregir/);
+});
+
+// ---------- Voz de ida y vuelta con el Director (11 dic 2026): NOVA dice lo que el Director hizo y se confirma hablando ----------
+
+test("respuestaDeConfirmacion: «sí» y «no» dichos en corto; una frase larga u otra cosa no cuenta", () => {
+  for (const t of ["sí", "Si, hazlo", "sí hazlo por favor", "dale", "adelante", "hazlo", "claro que sí", "ok", "yes, do it", "confirmo"]) assert.equal(respuestaDeConfirmacion(t), "si", t);
+  for (const t of ["no", "No, cancela", "cancela", "mejor no", "espera", "no gracias", "cancel"]) assert.equal(respuestaDeConfirmacion(t), "no", t);
+  for (const t of ["ponle música alegre", "sí pero antes cámbiale el texto al clip 2 por otro más corto", "", "no sé cuál elegir de las dos opciones que me diste", "no sé", "no entiendo"]) assert.equal(respuestaDeConfirmacion(t), null, t);
+});
+
+test("fraseDelDirector: lo que NOVA dice según lo que pasó", () => {
+  assert.equal(fraseDelDirector({ tipo: "hecho", texto: "Listo, le puse música alegre." }), "Listo, le puse música alegre.");
+  assert.equal(fraseDelDirector({ tipo: "hecho", texto: "  " }), "Listo.");
+  assert.equal(fraseDelDirector({ tipo: "costo", texto: "Voy a crear 3 imágenes. Gasta 3 imágenes." }), "Voy a crear 3 imágenes. Gasta 3 imágenes. ¿Lo hago? Di «sí» o «no».");
+  assert.equal(fraseDelDirector({ tipo: "error", texto: "No entendí la orden. Dila de otra forma." }), "No entendí la orden. Dila de otra forma.");
+  assert.equal(fraseDelDirector({ tipo: "cancelado", texto: "" }), "Cancelado: el video quedó como estaba.");
+});
+
+test("puente: el Director avisa y quien escucha se entera; al dejar de escuchar, ya no", () => {
+  const oido: string[] = [];
+  const dejar = escucharDirector((e) => oido.push(`${e.tipo}:${e.texto}`));
+  avisarDirector({ tipo: "hecho", texto: "Listo." });
+  dejar();
+  avisarDirector({ tipo: "hecho", texto: "Otra." });
+  assert.deepEqual(oido, ["hecho:Listo."]);
+});
+
+test("puente: responder «sí» o «no» a lo que el Director preguntó; sin pregunta pendiente o sin editor, false", () => {
+  assert.equal(responderAlDirector(true), false);
+  const dichas: boolean[] = [];
+  let pendiente = true;
+  const cerrar = conectarVideo(() => ESTADO, () => {}, (si) => (pendiente ? (dichas.push(si), (pendiente = false), true) : false));
+  assert.equal(responderAlDirector(true), true);
+  assert.equal(responderAlDirector(false), false); // ya no hay nada pendiente
+  assert.deepEqual(dichas, [true]);
+  cerrar();
 });
