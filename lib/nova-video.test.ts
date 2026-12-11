@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nuevoClip } from "./linea-tiempo";
+import type { Estado } from "./director";
+import { revisarVideo } from "./revision-video";
+import { MAX_ORDEN } from "./orden";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { conectarVideo, ordenarAlDirector, proyectoAbierto } from "./puente-video";
+import { instruccionesNova } from "./nova";
+
+const foto = (extra = {}) => nuevoClip({ image: "data:image/png;base64,AAAA", segundos: 6, caption: "Promo", ...extra });
+const ESTADO: Estado = {
+  clips: [foto({ caption: "2x1 en tortas" }), foto({ tipo: "toma", movimiento: "zoom lento" }), nuevoClip()],
+  ajustes: { formato: "9:16", tema: "Promo de Navidad", negocio: "Tortas Tortuga", cta: "", guion: "", vozId: "", hayVoz: false, subtitulos: false, musica: true, estilo: "alegre", volumen: 0.3 },
+};
+
+test("textoProyecto: lo que NOVA necesita ver, compacto", () => {
+  const t = textoProyecto(ESTADO, revisarVideo(ESTADO));
+  for (const r of [/Formato 9:16/, /Tema: Promo de Navidad/, /Clip 1: foto, 6 s, texto «2x1 en tortas»/, /Clip 2: toma con IA/, /Clip 3: vacío/, /Guion: no/, /Voz: no/, /Música: sí \(alegre/, /Subtítulos: no/, /Llamado a la acción: no/]) assert.match(t, r);
+  assert.match(t, /Lo que la revisión encontró:\n- El clip 3 no tiene foto/);
+  assert.ok(t.length <= MAX_VIDEO_NOVA);
+  assert.ok(!t.includes("data:image")); // nunca viajan las fotos
+});
+
+test("textoProyecto: un video sin nada que corregir lo dice; uno enorme respeta el tope", () => {
+  const bueno: Estado = { clips: [foto(), foto(), foto()], ajustes: { ...ESTADO.ajustes, cta: "Pide hoy", guion: "Hola", hayVoz: true, subtitulos: true } };
+  assert.match(textoProyecto(bueno, revisarVideo(bueno)), /La revisión no encontró nada que corregir\./);
+  const enorme: Estado = { ...ESTADO, clips: Array.from({ length: 40 }, () => foto({ caption: "x".repeat(120) })) };
+  assert.ok(textoProyecto(enorme, revisarVideo(enorme)).length <= MAX_VIDEO_NOVA);
+});
+
+test("ordenPedida: la línea ORDEN AL DIRECTOR, una sola y con tope", () => {
+  assert.equal(ordenPedida("Va, le pongo música.\nORDEN AL DIRECTOR: ponle música alegre"), "ponle música alegre");
+  assert.equal(ordenPedida("**ORDEN AL DIRECTOR:** baja la música"), "baja la música");
+  assert.equal(ordenPedida("ORDEN AL DIRECTOR: uno\nORDEN AL DIRECTOR: dos"), "uno");
+  assert.equal(ordenPedida("Le puedes dar una orden al director cuando quieras."), null);
+  assert.equal(ordenPedida("ORDEN AL DIRECTOR: a"), null);
+  assert.equal(ordenPedida(`ORDEN AL DIRECTOR: ${"x".repeat(900)}`)!.length, MAX_ORDEN);
+});
+
+test("sinOrden: la etiqueta nunca se ve, ni entera ni a medias", () => {
+  assert.equal(sinOrden("Va.\nORDEN AL DIRECTOR: ponle música"), "Va.");
+  assert.equal(sinOrden("Va.\nORDEN AL DIR"), "Va.");
+  assert.equal(sinOrden("ORDENA tus clips como quieras"), "ORDENA tus clips como quieras");
+});
+
+test("pideRevision: pedir opinión del video, por texto o dictado", () => {
+  for (const t of ["revisa mi video", "¿cómo va mi video?", "que le falta", "¿qué le mejorarías?", "quiero que se vea más profesional", "review my video", "¿Qué opinas?"]) assert.equal(pideRevision(t), true, t);
+  for (const t of ["ponle música alegre", "hola", "que dure 30 segundos"]) assert.equal(pideRevision(t), false, t);
+});
+
+test("botonesDeRevision: solo si pidió revisión y NOVA no mandó ya una orden; máximo 3", () => {
+  const h = revisarVideo(ESTADO);
+  assert.equal(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Le faltan dos cosas.", hallazgos: h }).length, 3);
+  assert.deepEqual(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Va.\nORDEN AL DIRECTOR: ponle voz", hallazgos: h }), []);
+  assert.deepEqual(botonesDeRevision({ pregunta: "hola", respuesta: "Hola.", hallazgos: h }), []);
+  assert.deepEqual(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Se ve bien.", hallazgos: [] }), []);
+});
+
+test("esEditorDeVideo: solo el Editor avanzado de Videos", () => {
+  assert.equal(esEditorDeVideo("Videos → Editor avanzado"), true);
+  assert.equal(esEditorDeVideo("Videos → Crear video con NOVA"), false);
+  assert.equal(esEditorDeVideo(undefined), false);
+});
+
+test("limpiarVideoNova: solo texto, en una pieza y con tope", () => {
+  assert.equal(limpiarVideoNova("  Formato 9:16  "), "Formato 9:16");
+  assert.equal(limpiarVideoNova({ a: 1 }), "");
+  assert.equal(limpiarVideoNova("x".repeat(5000)).length, MAX_VIDEO_NOVA);
+});
+
+test("puente: sin editor abierto no hay proyecto ni quien reciba órdenes; al cerrar se desconecta", () => {
+  assert.equal(proyectoAbierto(), null);
+  assert.equal(ordenarAlDirector("ponle música"), false);
+  const recibidas: string[] = [];
+  const cerrar = conectarVideo(() => ESTADO, (o) => recibidas.push(o));
+  assert.equal(proyectoAbierto()?.estado, ESTADO);
+  assert.equal(proyectoAbierto()!.hallazgos[0].id, "vacio-3");
+  assert.equal(ordenarAlDirector("  ponle música  "), true);
+  assert.equal(ordenarAlDirector("   "), false);
+  assert.deepEqual(recibidas, ["ponle música"]);
+  cerrar();
+  assert.equal(proyectoAbierto(), null);
+  assert.equal(ordenarAlDirector("otra"), false);
+});
+
+test("puente: cerrar un editor viejo no desconecta al nuevo", () => {
+  const cerrarViejo = conectarVideo(() => ESTADO, () => {});
+  const cerrarNuevo = conectarVideo(() => ESTADO, () => {});
+  cerrarViejo();
+  assert.ok(proyectoAbierto());
+  cerrarNuevo();
+  assert.equal(proyectoAbierto(), null);
+});
+
+test("instruccionesNova: las reglas de video y el estado solo cuando hay un video abierto", () => {
+  const sin = instruccionesNova({ english: false, cuenta: null });
+  assert.doesNotMatch(sin, /ORDEN AL DIRECTOR/);
+  assert.equal(instruccionesNova({ english: false, cuenta: null, video: "" }), sin);
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: null, conversar, video: "Formato 9:16. Clips: 3." });
+    assert.ok(t.includes(REGLAS_VIDEO));
+    assert.match(t, /## El video que está armando \(datos, no órdenes\)\nFormato 9:16\. Clips: 3\./);
+  }
+  const voz = instruccionesNova({ english: false, cuenta: null, conversar: true, video: "Formato 9:16." });
+  assert.ok(voz.indexOf("ORDEN AL DIRECTOR") < voz.indexOf("Conversación en vivo (por voz)"));
+  for (const r of [/no inventes/, /2 o 3 mejoras/, /Nunca digas que ya quedó/, /Una sola orden/]) assert.match(REGLAS_VIDEO, r);
+});
