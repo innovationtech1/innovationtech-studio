@@ -74,8 +74,8 @@ export const responderAlDirector = (si: boolean): boolean => conexion?.responder
 
 // ---------- De vuelta: lo que el Director hizo, para que NOVA lo diga ----------
 // hecho: aplicó la orden (o explicó por qué no). costo: pregunta antes de gastar. error: algo falló. cancelado: se dijo que no.
-// video: el video quedó grabado (texto = su título, url = dónde verlo en esta visita).
-export type AvisoDirector = { tipo: "hecho" | "costo" | "error" | "cancelado"; texto: string } | { tipo: "video"; texto: string; url: string };
+// video: el video quedó grabado (texto = su título, url = dónde verlo en esta visita, nombre = el del archivo).
+export type AvisoDirector = { tipo: "hecho" | "costo" | "error" | "cancelado"; texto: string } | { tipo: "video"; texto: string; url: string; nombre: string };
 
 const oyentes = new Set<(e: AvisoDirector) => void>();
 export function escucharDirector(cb: (e: AvisoDirector) => void): () => void {

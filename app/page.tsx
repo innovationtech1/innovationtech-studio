@@ -30,6 +30,7 @@ import type { SecuenciaParaVideo } from "./secuencia-fotos";
 import AssistantChat from "./assistant-chat";
 import NovaAvatar from "./nova-avatar";
 import { lugarDeNova, seccionDeNova } from "@/lib/nova-flotante";
+import { alPedirEditor } from "@/lib/puente-video";
 import { extract, phrases } from "@/lib/phrases";
 import { BotonCuenta, CUENTAS_ON, MejorarPro, ProTag, useCuenta } from "./account-context";
 import Camara from "./camara";
@@ -332,6 +333,9 @@ export default function Home() {
   const marca = `${tab}|${tab === "video" ? (videoMode === "secuencia" ? "secuencia" : videoMode === "guiado" ? "guiado" : "reel") : tab === "texto" ? textMode : ""}`;
   useEffect(() => setAbiertas((a) => (a.includes(marca) ? a : [...a, marca])), [marca]);
   const abierta = (m: string) => abiertas.includes(m) || marca === m;
+  // NOVA pidió un video desde otra pantalla: el Editor avanzado se abre en segundo plano, sin cambiar de pestaña
+  const [editorPedido, setEditorPedido] = useState(false);
+  useEffect(() => alPedirEditor(() => setEditorPedido(true)), []);
   const go = (id: Tab) => {
     setTab(id);
     window.scrollTo({ top: 0 });
@@ -491,6 +495,7 @@ export default function Home() {
           onImagenAVideo={(src) => (setNovaPanel(false), setHandoff((h) => ({ url: src, n: (h?.n || 0) + 1 })), setTab("video"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
           onVideo={() => (setNovaPanel(false), go("video"))}
+          onAbrirEditor={() => (setNovaPanel(false), setVideoMode("video"), go("video"))}
         />
       </div>
       {nova.boton && ready && (
@@ -599,7 +604,7 @@ export default function Home() {
         </div>
           <div hidden={videoMode !== "video"}>
             <MejorarPro h="reels" />
-            {abierta("video|reel") && (
+            {(abierta("video|reel") || editorPedido) && (
             <ReelProyectos
               settings={settings}
               brand={brand}

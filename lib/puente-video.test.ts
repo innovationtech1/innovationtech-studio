@@ -63,7 +63,7 @@ test("si el editor nunca toma la orden, se avisa el error una vez", async () => 
 test("el video terminado viaja con su dirección", () => {
   const avisos: AvisoDirector[] = [];
   const dejar = escucharDirector((e) => avisos.push(e));
-  avisarDirector({ tipo: "video", texto: "Reel: tacos", url: "blob:x" });
-  assert.deepEqual(avisos, [{ tipo: "video", texto: "Reel: tacos", url: "blob:x" }]);
+  avisarDirector({ tipo: "video", texto: "Reel: tacos", url: "blob:x", nombre: "reel.mp4" });
+  assert.deepEqual(avisos, [{ tipo: "video", texto: "Reel: tacos", url: "blob:x", nombre: "reel.mp4" }]);
   dejar();
 });
