@@ -101,6 +101,8 @@ import {
 } from "@/lib/secuencia-video";
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
+import { avisarDirector, conectarVideo } from "@/lib/puente-video";
+import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
 import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
@@ -1380,6 +1382,56 @@ export default function ReelStudio({
       else confirmarOrden({ r, mensaje, sobre });
     });
 
+  // ---------- «NOVA ve tu video» (lib/puente-video.ts): el chat de NOVA lee este proyecto y le pasa órdenes al Director ----------
+  const cajaDirector = useRef<HTMLDivElement>(null);
+  const leerProyecto = useRef<() => Estado | null>(() => null);
+  leerProyecto.current = () => ({ clips: clipsRef.current, ajustes: ajustesActuales() });
+  const ordenDeNova = useRef<(orden: string) => boolean>(() => false);
+  // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
+  const deNova = useRef(false);
+  ordenDeNova.current = (orden) => {
+    if (busy || propuesta) return false; // ocupado o esperando un «Hacerlo»: la orden no se pierde, se pide otra vez
+    aLaVista(cajaDirector.current);
+    deNova.current = true;
+    void enviarOrden(orden).then((entendida) => {
+      if (!entendida && deNova.current) avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
+    });
+    return true;
+  };
+  // «Sí» o «no» dichos a NOVA cuando el Director preguntó antes de gastar
+  const respuestaDeNova = useRef<(si: boolean) => boolean>(() => false);
+  respuestaDeNova.current = (si) => {
+    if (!propuesta || busy) return false;
+    if (si) confirmarOrden(propuesta);
+    else {
+      setPropuesta(null);
+      avisarDirector({ tipo: "cancelado", texto: "" });
+    }
+    return true;
+  };
+  useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si)), []);
+  // De vuelta a NOVA: lo que el Director hizo o lo que pregunta (solo si la orden vino de ella)
+  useEffect(() => {
+    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: `${propuesta.mensaje} ${propuesta.costo}`.trim() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propuesta]);
+  useEffect(() => {
+    if (deNova.current && resultadoDir) avisarDirector({ tipo: "hecho", texto: resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultadoDir]);
+
+  // La revisión automática antes de crear el video: reglas (gratis, al instante). Con algo que mejorar se muestra
+  // la tarjeta; aceptada una vez («Crear así»), no vuelve a salir mientras los puntos sean los mismos.
+  const [revision, setRevision] = useState<{ hallazgos: Hallazgo[]; seguir: () => void } | null>(null);
+  const revisionAceptada = useRef("");
+  const tarjetaRevision = useRef<HTMLDivElement>(null);
+  const conRevision = (seguir: () => void) => {
+    const hallazgos = revisarVideo({ clips: clipsRef.current, ajustes: ajustesActuales() }).slice(0, 3);
+    if (!hallazgos.length || firmaDe(hallazgos) === revisionAceptada.current) return seguir();
+    setRevision({ hallazgos, seguir });
+    setTimeout(() => aLaVista(tarjetaRevision.current), 50);
+  };
+
   function confirmarOrden(p: { r: Resultado; mensaje: string; sobre: Clip[] }) {
     setPropuesta(null);
     if (clipsRef.current !== p.sobre) return setError("Tu video cambió mientras esperaba tu respuesta. Envía la orden otra vez.");
@@ -2007,15 +2059,17 @@ export default function ReelStudio({
         <div className="error">Este navegador no puede grabar video. Usa Chrome, Edge o Safari actualizados.</div>
       )}
 
+      <div ref={cajaDirector}>
       <Director
         sugerida={incomingTopic ?? null}
         ocupado={!!busy}
         cfHeaders={cfHeaders}
-        onEnviar={enviarOrden}
+        onEnviar={(o) => ((deNova.current = false), enviarOrden(o))}
         confirmar={propuesta ? { texto: propuesta.costo, onSi: () => confirmarOrden(propuesta), onNo: () => setPropuesta(null) } : null}
         resultado={resultadoDir}
         onDeshacer={hayDeshacerOrden ? deshacerOrden : null}
       />
+      </div>
 
       {tarjetaDeNova}
 
@@ -2535,6 +2589,52 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
           </div>
         )}
         {error && <div className="error">{error}</div>}
+        {revision && (
+          <div ref={tarjetaRevision} className="notice revision-video" role="status" aria-live="polite">
+            <div className="revision-titulo">
+              <NovaAvatar estado="aviso" tamano={36} />
+              <strong>NOVA revisó tu video</strong>
+              <span className="muted">Antes de crearlo, esto lo haría verse más profesional:</span>
+            </div>
+            <ul>
+              {revision.hallazgos.map((h) => (
+                <li key={h.id}>
+                  <span>{h.texto}</span>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setRevision(null);
+                      aLaVista(cajaDirector.current);
+                      void enviarOrden(h.orden);
+                    }}
+                  >
+                    {h.hazlo}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="actions">
+              <button
+                type="button"
+                className="btn small"
+                disabled={!!busy}
+                onClick={() => {
+                  revisionAceptada.current = firmaDe(revision.hallazgos);
+                  const seguir = revision.seguir;
+                  setRevision(null);
+                  seguir();
+                }}
+              >
+                Crear así
+              </button>
+              <button type="button" className="btn ghost small" onClick={() => setRevision(null)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        )}
         <div className="reel-barra-fila">
           <span className={`lt-tiempo${total > MAX_VIDEO ? " pasado" : ""}`} data-no-translate>
             {formatoTiempo(total)}
@@ -2548,11 +2648,11 @@ Si la voz dura más que el video, te avisamos en el paso 2 para alargar las foto
               <Eye size={15} aria-hidden /> Vista previa
             </button>
           )}
-          <button className="btn" disabled={!!busy || viendo || !canRecord || !clips.some(presente)} onClick={buildReel}>
+          <button className="btn" disabled={!!busy || viendo || !canRecord || !clips.some(presente)} onClick={() => conRevision(() => void buildReel())}>
             <Clapperboard size={16} aria-hidden /> Crear reel
           </button>
           {conCuenta && tomasMarcadas > 0 && (
-            <button className="btn" disabled={!!busy || viendo || !canRecord || animando.length > 0} onClick={generarConIa} title="Anima las fotos marcadas que faltan (usa tus tomas) y graba el video">
+            <button className="btn" disabled={!!busy || viendo || !canRecord || animando.length > 0} onClick={() => conRevision(() => void generarConIa())} title="Anima las fotos marcadas que faltan (usa tus tomas) y graba el video">
               <Sparkles size={16} aria-hidden /> Generar con IA
               {esDemo && <span className="acct-pro">Demo gratis</span>}
             </button>
