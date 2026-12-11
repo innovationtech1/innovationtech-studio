@@ -12,7 +12,7 @@ export function mensajeCamara(nombre: string): string {
       return "No encontramos una cámara en este dispositivo. Puedes subir la foto desde tus archivos.";
     case "NotReadableError":
     case "AbortError":
-      return "La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentar.";
+      return "La cámara la está usando otra aplicación (una videollamada, la cámara del teléfono u otra pestaña) y el sistema solo deja que una la use a la vez. Ciérrala y toca «Buscar la cámara otra vez», o graba ahí y sube el archivo desde tu dispositivo.";
     case "SinMicrofono":
       return "No hay permiso de micrófono: el video se grabará sin sonido.";
     case "SinCamaras":
@@ -75,6 +75,36 @@ export function pedidoDeCamara(o: { id?: string; frente: boolean; ancho?: number
   if (o.id) return { deviceId: { exact: o.id }, ...medida };
   return { facingMode: o.frente ? "user" : { ideal: "environment" }, ...medida };
 }
+
+// ---------- Abrir la cámara: qué se intenta y en qué orden ----------
+
+export type IntentoCamara = { video: unknown; audio: boolean };
+
+// De lo más preciso a lo más general: la cámara pedida con sonido, sin sonido (el micrófono puede estar ocupado
+// o sin permiso), y después cualquier cámara que el navegador quiera dar.
+export function intentosDeCamara(pedida: unknown, sonido: boolean): IntentoCamara[] {
+  const lista: IntentoCamara[] = [{ video: pedida, audio: sonido }];
+  if (sonido) lista.push({ video: pedida, audio: false });
+  lista.push({ video: true, audio: sonido });
+  if (sonido) lista.push({ video: true, audio: false });
+  return lista;
+}
+
+// Si la pedida está ocupada, las demás cámaras detectadas, una por una y por su id: puede que la otra esté libre
+// (por ejemplo, la delantera mientras otra aplicación usa la trasera, o una cámara USB).
+export function intentosConOtras(lista: CamaraDetectada[], pedida: string, sonido: boolean): IntentoCamara[] {
+  return lista
+    .filter((c) => c.id !== pedida)
+    .flatMap((c) => {
+      const video = { deviceId: { exact: c.id } };
+      return sonido ? [{ video, audio: true }, { video, audio: false }] : [{ video, audio: false }];
+    });
+}
+
+// ¿El navegador dijo que la cámara está ocupada? Solo entonces vale esperar un momento y volver a intentar:
+// al cambiar de cámara o cerrar otra pantalla, el sistema puede tardar en soltarla.
+export const estaOcupada = (nombre: string): boolean => nombre === "NotReadableError" || nombre === "AbortError";
+export const ESPERA_OCUPADA_MS = 700;
 
 // La cámara que sigue en la lista (para el botón «Cambiar»). null = no hay otra.
 export function siguienteCamara(lista: CamaraDetectada[], actual: string): string | null {
