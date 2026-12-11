@@ -5,12 +5,13 @@
 import type { Estado } from "./director";
 import { revisarVideo, type Hallazgo } from "./revision-video";
 
-type Conexion = { leer: () => Estado | null; ordenar: (orden: string) => void };
+// ordenar devuelve false si no pudo tomar la orden (el editor está ocupado con otra cosa)
+type Conexion = { leer: () => Estado | null; ordenar: (orden: string) => boolean | void };
 let conexion: Conexion | null = null;
 
 // El Editor avanzado se conecta: cómo leer su proyecto ahora mismo y cómo mandarle una orden a su Director.
 // Devuelve cómo desconectarse (al cerrarse); cerrar un editor viejo no desconecta a uno más nuevo.
-export function conectarVideo(leer: () => Estado | null, ordenar: (orden: string) => void): () => void {
+export function conectarVideo(leer: () => Estado | null, ordenar: (orden: string) => boolean | void): () => void {
   const mia: Conexion = { leer, ordenar };
   conexion = mia;
   return () => {
@@ -24,10 +25,9 @@ export function proyectoAbierto(): { estado: Estado; hallazgos: Hallazgo[] } | n
   return estado ? { estado, hallazgos: revisarVideo(estado) } : null;
 }
 
-// Le pasa una orden al Director del editor abierto. false = no había a quién dársela (o venía vacía)
+// Le pasa una orden al Director del editor abierto. false = no había a quién dársela, venía vacía o no la tomó
 export function ordenarAlDirector(orden: string): boolean {
   const limpia = orden.trim();
   if (!conexion || !limpia) return false;
-  conexion.ordenar(limpia);
-  return true;
+  return conexion.ordenar(limpia) !== false;
 }

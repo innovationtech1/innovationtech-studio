@@ -43,10 +43,10 @@ NOVA conversa, pero solo sabe en qué sección está la persona. Son dos cajas q
 ## Diseño
 
 1. **`lib/revision-video.ts`** (puro): `revisarVideo(estado)` → hallazgos ordenados por importancia, cada uno
-   con `id`, `texto`, `hazlo` (etiqueta del botón) y `orden` (lo que se le dice al Director). Reglas: clip sin
-   foto; sin llamado a la acción; sin voz ni guion / guion sin voz; voz sin subtítulos; sin música / música alta
-   con voz; texto en pantalla largo (más de 60 letras); foto fija de más de 10 s; video de menos de 8 s o de
-   más de 60 s; un solo clip; ningún texto y sin voz.
+   con `id`, `texto`, `hazlo` (etiqueta del botón) y `orden` (lo que se le dice al Director). Reglas: sin llamado a la acción; sin voz ni guion / guion sin voz; voz sin subtítulos; sin música / música muy alta
+   con voz (más de 75 %; el 60 % con que viene la app no se marca); texto en pantalla largo (más de 60 letras); foto fija de más de 10 s; video de menos de 8 s o de
+   más de 60 s; un solo clip; ningún texto y sin voz. Los clips vacíos no se marcan (son espacios del editor y no salen
+   en el video).
 2. **`lib/puente-video.ts`**: el Editor avanzado se registra (cómo leer el proyecto y cómo mandar una orden al
    Director). El chat de NOVA lo consulta. Sin editor abierto no hay nada que leer.
 3. **`lib/nova-video.ts`** (puro): el texto compacto del proyecto para NOVA (tope 1,500 letras), las reglas

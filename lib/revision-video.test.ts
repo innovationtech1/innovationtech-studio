@@ -19,11 +19,9 @@ test("un proyecto sin ninguna foto no se revisa (no hay video que crear)", () =>
   assert.deepEqual(revisarVideo(video([nuevoClip(), nuevoClip()], { cta: "" })), []);
 });
 
-test("clip sin foto: se avisa con su número y se ofrece borrarlo", () => {
-  const h = revisarVideo(video([foto(), nuevoClip(), foto(), foto()]))[0];
-  assert.equal(h.id, "vacio-2");
-  assert.equal(h.texto, "El clip 2 no tiene foto: no va a salir en el video.");
-  assert.equal(h.orden, "Borra el clip 2");
+// Un clip vacío es solo un espacio por llenar del editor (empieza con 4): no sale en el video, así que no se marca
+test("los clips vacíos no se marcan: no salen en el video", () => {
+  assert.deepEqual(revisarVideo(video([foto(), nuevoClip(), foto(), foto()])), []);
 });
 
 test("sin llamado a la acción", () => {
@@ -72,7 +70,8 @@ test("lo más importante primero y con tope; cada hallazgo trae su botón y su o
   const malo = video([foto({ caption: "" }), nuevoClip()], { cta: "", guion: "", hayVoz: false, subtitulos: false, musica: false });
   const h = revisarVideo(malo);
   assert.ok(h.length <= MAX_HALLAZGOS);
-  assert.equal(h[0].id, "vacio-2"); // lo que rompe el video va primero
+  assert.equal(h[0].id, "sin-cta"); // lo que más cambia el resultado va primero
+  assert.ok(!h.some((x) => x.id.startsWith("vacio")));
   for (const x of h) assert.ok(x.texto && x.hazlo && x.orden, JSON.stringify(x));
 });
 
@@ -88,4 +87,9 @@ test("firmaDe: la misma lista de hallazgos da la misma firma; otra lista, otra",
   assert.equal(firmaDe(a), firmaDe(revisarVideo(video(BUENO, { cta: "" }))));
   assert.notEqual(firmaDe(a), firmaDe(revisarVideo(video(BUENO, { cta: "", musica: false }))));
   assert.equal(firmaDe([]), "");
+});
+
+test("el volumen de música con el que viene la app (60 %) no se marca como alto", () => {
+  assert.deepEqual(ids(video(BUENO, { volumen: 0.6 })), []);
+  assert.deepEqual(ids(video(BUENO, { volumen: 0.75 })), []);
 });

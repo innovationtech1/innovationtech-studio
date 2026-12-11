@@ -17,7 +17,7 @@ const ESTADO: Estado = {
 test("textoProyecto: lo que NOVA necesita ver, compacto", () => {
   const t = textoProyecto(ESTADO, revisarVideo(ESTADO));
   for (const r of [/Formato 9:16/, /Tema: Promo de Navidad/, /Clip 1: foto, 6 s, texto «2x1 en tortas»/, /Clip 2: toma con IA/, /Clip 3: vacío/, /Guion: no/, /Voz: no/, /Música: sí \(alegre/, /Subtítulos: no/, /Llamado a la acción: no/]) assert.match(t, r);
-  assert.match(t, /Lo que la revisión encontró:\n- El clip 3 no tiene foto/);
+  assert.match(t, /Lo que la revisión encontró:\n- No tiene llamado a la acción/);
   assert.ok(t.length <= MAX_VIDEO_NOVA);
   assert.ok(!t.includes("data:image")); // nunca viajan las fotos
 });
@@ -51,7 +51,10 @@ test("pideRevision: pedir opinión del video, por texto o dictado", () => {
 
 test("botonesDeRevision: solo si pidió revisión y NOVA no mandó ya una orden; máximo 3", () => {
   const h = revisarVideo(ESTADO);
-  assert.equal(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Le faltan dos cosas.", hallazgos: h }).length, 3);
+  assert.deepEqual(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Le faltan dos cosas.", hallazgos: h }).map((x) => x.id), ["sin-cta", "sin-voz"]);
+  const peor = revisarVideo({ clips: [foto({ caption: "", segundos: 2 })], ajustes: { ...ESTADO.ajustes, musica: false } });
+  assert.ok(peor.length > 3);
+  assert.equal(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Varias cosas.", hallazgos: peor }).length, 3);
   assert.deepEqual(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Va.\nORDEN AL DIRECTOR: ponle voz", hallazgos: h }), []);
   assert.deepEqual(botonesDeRevision({ pregunta: "hola", respuesta: "Hola.", hallazgos: h }), []);
   assert.deepEqual(botonesDeRevision({ pregunta: "revisa mi video", respuesta: "Se ve bien.", hallazgos: [] }), []);
@@ -73,9 +76,9 @@ test("puente: sin editor abierto no hay proyecto ni quien reciba órdenes; al ce
   assert.equal(proyectoAbierto(), null);
   assert.equal(ordenarAlDirector("ponle música"), false);
   const recibidas: string[] = [];
-  const cerrar = conectarVideo(() => ESTADO, (o) => recibidas.push(o));
+  const cerrar = conectarVideo(() => ESTADO, (o) => void recibidas.push(o));
   assert.equal(proyectoAbierto()?.estado, ESTADO);
-  assert.equal(proyectoAbierto()!.hallazgos[0].id, "vacio-3");
+  assert.equal(proyectoAbierto()!.hallazgos[0].id, "sin-cta");
   assert.equal(ordenarAlDirector("  ponle música  "), true);
   assert.equal(ordenarAlDirector("   "), false);
   assert.deepEqual(recibidas, ["ponle música"]);
@@ -105,4 +108,17 @@ test("instruccionesNova: las reglas de video y el estado solo cuando hay un vide
   const voz = instruccionesNova({ english: false, cuenta: null, conversar: true, video: "Formato 9:16." });
   assert.ok(voz.indexOf("ORDEN AL DIRECTOR") < voz.indexOf("Conversación en vivo (por voz)"));
   for (const r of [/no inventes/, /2 o 3 mejoras/, /Nunca digas que ya quedó/, /Una sola orden/]) assert.match(REGLAS_VIDEO, r);
+});
+
+test("puente: si el editor está ocupado y no toma la orden, se sabe (el botón no se da por enviado)", () => {
+  const cerrar = conectarVideo(() => ESTADO, () => false);
+  assert.equal(ordenarAlDirector("ponle música"), false);
+  cerrar();
+});
+
+test("textoProyecto: un proyecto sin fotos se dice vacío (no «nada que corregir»)", () => {
+  const vacio: Estado = { ...ESTADO, clips: [nuevoClip(), nuevoClip()] };
+  const t = textoProyecto(vacio, revisarVideo(vacio));
+  assert.match(t, /El video todavía no tiene fotos ni videos: primero hay que agregarlos\./);
+  assert.doesNotMatch(t, /no encontró nada que corregir/);
 });

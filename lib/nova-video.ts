@@ -34,7 +34,11 @@ export function textoProyecto(estado: Estado, hallazgos: Hallazgo[]): string {
     `Guion: ${a.guion.trim() ? "sí" : "no"}. Voz: ${a.hayVoz ? "sí, ya generada" : "no"}. Subtítulos: ${a.subtitulos ? "sí" : "no"}.`,
     `Música: ${a.musica ? `sí (${a.estilo || "sin estilo"}, volumen ${Math.round(a.volumen * 100)} %)` : "no"}.`,
     `Llamado a la acción: ${a.cta.trim() ? `«${recorte(a.cta.trim(), 60)}»` : "no"}. Negocio en el cierre: ${a.negocio.trim() || "no"}.`,
-    hallazgos.length ? `Lo que la revisión encontró:\n${hallazgos.map((h) => `- ${h.texto}`).join("\n")}` : "La revisión no encontró nada que corregir.",
+    !clips.some(presente)
+      ? "El video todavía no tiene fotos ni videos: primero hay que agregarlos."
+      : hallazgos.length
+        ? `Lo que la revisión encontró:\n${hallazgos.map((h) => `- ${h.texto}`).join("\n")}`
+        : "La revisión no encontró nada que corregir.",
   ];
   // Los clips entran mientras quepan: la cabeza y el pie nunca se sacrifican
   const fijo = [...cabeza, ...pie].join("\n").length + 1;
