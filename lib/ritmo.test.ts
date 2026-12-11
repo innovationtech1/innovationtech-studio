@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cortesAlRitmo, detectarRitmo, ritmoDeBpm, tiempoDeGolpe } from "./ritmo";
+import { cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm, tiempoDeGolpe } from "./ritmo";
 
 const RATE = 11025;
 // Pista de prueba: un golpe corto en cada pulso, con algo de ruido de fondo.
@@ -97,4 +97,42 @@ test("cortesAlRitmo: con un tempo muy rápido corta cada dos golpes", () => {
 test("cortesAlRitmo: si ya estaban al ritmo no cuenta cambios; sin fotos no hace nada", () => {
   assert.equal(cortesAlRitmo([2, 3], [true, true], ritmoDeBpm(120)).cambiadas, 0);
   assert.deepEqual(cortesAlRitmo([], [], ritmoDeBpm(120)), { segundos: [], cambiadas: 0 });
+});
+
+// ---------- Imán al ritmo (10 dic 2026): al cambiar a mano la duración de una foto, el corte se pega al golpe ----------
+
+test("duracionAlGolpe: el final del clip cae en el golpe más cercano", () => {
+  const r = ritmoDeBpm(120); // un golpe cada 0.5 s
+  assert.equal(duracionAlGolpe(0, 3.2, r), 3);
+  assert.equal(duracionAlGolpe(0, 3.3, r), 3.5);
+  // el clip no empieza en un golpe (antes hay un video de 2.2 s): lo que se alinea es su FINAL
+  assert.equal(duracionAlGolpe(2.2, 3, r), 2.8); // 2.2 + 2.8 = 5.0
+});
+
+test("duracionAlGolpe: con la música desfasada, el golpe cuenta desde su fase", () => {
+  const r = { periodo: 0.5, fase: 0.2, bpm: 120 };
+  assert.equal(duracionAlGolpe(0, 3, r), 3.2); // golpes en 0.2, 0.7, … 3.2
+});
+
+test("duracionAlGolpe: respeta el mínimo y el máximo de una foto sin salirse del golpe", () => {
+  const r = ritmoDeBpm(60); // un golpe por segundo
+  assert.equal(duracionAlGolpe(0, 1.5, r, { min: 1.5, max: 15 }), 2); // 1 queda corto: el siguiente golpe
+  assert.equal(duracionAlGolpe(0, 15, r, { min: 1.5, max: 15 }), 15);
+  assert.equal(duracionAlGolpe(0.4, 15, r, { min: 1.5, max: 15 }), 14.6); // 15.4 se pasa: un golpe antes
+});
+
+test("duracionAlGolpe: con un tempo muy rápido se pega cada dos golpes (como «Fotos al ritmo»)", () => {
+  const r = ritmoDeBpm(170); // 0.353 s por golpe → paso de 0.706
+  const d = duracionAlGolpe(0, 3, r);
+  assert.ok(Math.abs(d / (r.periodo * 2) - Math.round(d / (r.periodo * 2))) < 0.02, String(d));
+});
+
+test("duracionAlGolpe y cortesAlRitmo dan lo mismo para la primera foto", () => {
+  const r = ritmoDeBpm(100);
+  for (const s of [2.7, 3.3, 4.2, 7.9]) assert.equal(duracionAlGolpe(0, s, r), cortesAlRitmo([s], [true], r).segundos[0]);
+});
+
+test("inicioDeClip: en qué segundo empieza cada clip", () => {
+  assert.equal(inicioDeClip([3, 2.5, 4], 0), 0);
+  assert.equal(inicioDeClip([3, 2.5, 4], 2), 5.5);
 });
