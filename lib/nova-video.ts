@@ -147,7 +147,7 @@ export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
 }
 
 // Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla
-export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string }): string {
+export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; url?: string }): string {
   const t = e.texto.trim();
   if (e.tipo === "video") return "Tu video está listo. Ya quedó guardado en tu Galería.";
   if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
