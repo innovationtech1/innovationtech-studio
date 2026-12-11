@@ -49,7 +49,8 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, esEditorDeVideo, fraseDelDirector, ordenPedida, respuestaDeConfirmacion, sinOrden, textoProyecto } from "@/lib/nova-video";
+import { botonesDeRevision, fraseDelDirector, ordenPedida, respuestaDeConfirmacion, sinOrden, videoParaNova } from "@/lib/nova-video";
+import CompartirBotones from "./compartir-botones";
 import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -111,7 +112,7 @@ async function guardarAudio(llave: string, audio: Blob) {
 type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean };
 // fotoId: con qué nombre quedó la foto completa en la memoria de esta visita (para que NOVA trabaje con ella)
 // hazlo: mejoras de la revisión del video que van como botones bajo esta respuesta (lib/nova-video.ts)
-type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[] };
+type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[]; video?: { id: string; nombre: string } };
 const LADO_MINI = 480; // lado de la miniatura que se guarda con la conversación
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
 
@@ -200,6 +201,7 @@ export default function AssistantChat({
   onImage,
   onEditor,
   onVideo,
+  onAbrirEditor,
   seccion,
   encoger,
   onGuardarImagen,
@@ -211,6 +213,7 @@ export default function AssistantChat({
   onImage: (prompt: string) => void;
   onEditor: (text: string) => void;
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
+  onAbrirEditor?: () => void; // del video terminado en el chat al Editor avanzado, para seguir ajustándolo
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
   // Imagen creada dentro del chat: guardarla en la Galería, llevarla al Editor o a un video
@@ -655,20 +658,30 @@ export default function AssistantChat({
   const charla = useRef({ id: currentId, messages });
   charla.current = { id: currentId, messages };
   // Agrega texto de NOVA al final de la conversación (se une a su último mensaje, para no dejar dos seguidos)
-  const agregarDeNova = (texto: string, antes: Msg[] = []) => {
+  const agregarDeNova = (texto: string, antes: Msg[] = [], extra: Partial<Msg> = {}) => {
     const { id, messages: m } = charla.current;
     if (!id) return;
     const base = [...m, ...antes];
     const ultimo = base[base.length - 1];
-    if (ultimo?.role === "assistant" && !ultimo.imagen) saveMessages(id, [...base.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${texto}`.trim() }]);
-    else saveMessages(id, [...base, { role: "assistant", content: texto }]);
+    const siguiente = ultimo?.role === "assistant" && !ultimo.imagen ? [...base.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${texto}`.trim(), ...extra }] : [...base, { role: "assistant" as const, content: texto, ...extra }];
+    saveMessages(id, siguiente);
+    charla.current = { id, messages: siguiente }; // dos avisos seguidos del Director no se pisan
   };
+  // Video desde cualquier pantalla: los videos terminados de esta visita (la conversación solo guarda que hubo uno)
+  const videosListos = useRef(new Map<string, string>());
+  // Cuántos mensajes más llevan el estado del video aunque no lo nombren («más corto», «otra música»)
+  const videoEnCurso = useRef(0);
   useEffect(
     () =>
       escucharDirector((e) => {
         esperaSiNo.current = e.tipo === "costo";
+        videoEnCurso.current = 2;
         const frase = tr(fraseDelDirector(e));
-        agregarDeNova(frase);
+        if (e.tipo === "video") {
+          const idVideo = newId();
+          videosListos.current.set(idVideo, e.url);
+          agregarDeNova(frase, [], { video: { id: idVideo, nombre: e.nombre } });
+        } else agregarDeNova(frase);
         if (puedeHablar(conv.current)) decir.current(frase);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -683,7 +696,7 @@ export default function AssistantChat({
     if (esperaSiNo.current && !base && !foto) {
       esperaSiNo.current = false;
       const r = respuestaDeConfirmacion(content);
-      if (r && esEditorDeVideo(seccion)) {
+      if (r) {
         const { id, messages: m } = charla.current;
         if (id) saveMessages(id, [...m, { role: "user", content }]);
         charla.current = { id, messages: [...m, { role: "user", content }] };
@@ -725,7 +738,11 @@ export default function AssistantChat({
     const history: Msg[] = [...(base ?? messages), { role: "user", content, ...(fotoMini ? { foto: fotoMini } : {}), ...(fotoId ? { fotoId } : {}) }];
     const ref = referencia(history); // la foto con la que NOVA puede trabajar en este turno
     // «NOVA ve tu video»: en el Editor avanzado viaja el estado del video abierto y lo que la revisión le encontró
-    const proyecto = esEditorDeVideo(seccion) ? proyectoAbierto() : null;
+    // Desde cualquier otra pantalla, lo de video viaja solo si el mensaje trata de un video (lib/nova-video.ts)
+    const abierto = proyectoAbierto();
+    const vid = videoParaNova({ seccion, pregunta: content, enCurso: videoEnCurso.current > 0, proyecto: abierto });
+    if (videoEnCurso.current > 0) videoEnCurso.current--;
+    const proyecto = vid.video ? abierto : null;
     const title = base ?? messages.length ? undefined : titleOf(content);
     saveMessages(id, [...history, { role: "assistant", content: "" }], title);
     setInput("");
@@ -747,7 +764,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(proyecto ? { video: textoProyecto(proyecto.estado, proyecto.hallazgos) } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -775,7 +792,7 @@ export default function AssistantChat({
       // ¿Pidió una imagen? La etiqueta se quita de lo que se guarda, se muestra y se lee; la imagen se crea aquí mismo
       // ¿Pidió trabajar con la foto? (EDITAR FOTO / MEJORAR FOTO / IDEA CON FOTO). Manda sobre «CREAR IMAGEN:»
       // ¿Le pasó una orden al Director? Se quita de lo que se ve y se entrega al terminar
-      const ordenDir = proyecto ? ordenPedida(out) : null;
+      const ordenDir = vid.video || vid.crearVideo ? ordenPedida(out) : null;
       const hazlo = proyecto ? botonesDeRevision({ pregunta: content, respuesta: out, hallazgos: proyecto.hallazgos }) : [];
       if (ordenPedida(out)) {
         out = sinOrden(out) || tr("Va, se lo paso al Director.");
@@ -810,7 +827,11 @@ export default function AssistantChat({
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void crearImagen(id, history.length, imagen);
       }
-      if (ordenDir) ordenarAlDirector(ordenDir);
+      if (ordenDir) {
+        videoEnCurso.current = 2;
+        // Ocupado con otra cosa: se dice aquí, porque desde otra pantalla no se ve la caja del Director
+        if (!ordenarAlDirector(ordenDir)) setTimeout(() => agregarDeNova(tr("El editor de video está ocupado. Pídemelo otra vez en un momento.")), 50);
+      }
       if (conversar) {
         if (puedeHablar(conv.current)) {
           if (dichoHasta < 0) hablar(limpio);
@@ -1314,6 +1335,23 @@ export default function AssistantChat({
                     )}
                   </div>
                 )}
+                {/* Video pedido a NOVA: terminado, se ve aquí mismo. Tras recargar la app solo queda el aviso (está en la Galería) */}
+                {m.role === "assistant" && m.video && videosListos.current.get(m.video.id) && (
+                  <div className="nova-video-listo">
+                    <video src={videosListos.current.get(m.video.id)} controls playsInline preload="metadata" />
+                    <div className="nova-foto-opciones">
+                      <a className="btn small" href={videosListos.current.get(m.video.id)} download={m.video.nombre}>
+                        <Download size={15} aria-hidden /> Descargar
+                      </a>
+                      <CompartirBotones src={videosListos.current.get(m.video.id)!} nombre={m.video.nombre} compacto />
+                      {onAbrirEditor && (
+                        <button type="button" className="btn ghost small" onClick={onAbrirEditor}>
+                          <Clapperboard size={15} aria-hidden /> Abrir en el editor
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {/* NOVA ve tu video: las mejoras de la revisión, cada una con su botón; el Director las aplica */}
                 {m.role === "assistant" && !!m.hazlo?.length && !(streaming && i === messages.length - 1) && (
                   <div className="nova-foto-opciones" role="group" aria-label="Mejoras para tu video">
@@ -1324,7 +1362,7 @@ export default function AssistantChat({
                           key={h.id}
                           type="button"
                           className="btn small"
-                          disabled={ya || streaming || !esEditorDeVideo(seccion)}
+                          disabled={ya || streaming}
                           title={h.texto}
                           onClick={() => ordenarAlDirector(h.orden) && setEnviadas((e) => [...e, `${i}:${h.id}`])}
                         >

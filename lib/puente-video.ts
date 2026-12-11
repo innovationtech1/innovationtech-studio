@@ -15,9 +15,41 @@ let conexion: Conexion | null = null;
 export function conectarVideo(leer: () => Estado | null, ordenar: (orden: string) => boolean | void, responder?: (si: boolean) => boolean): () => void {
   const mia: Conexion = { leer, ordenar, responder };
   conexion = mia;
+  entregarGuardada(mia);
   return () => {
     if (conexion === mia) conexion = null;
   };
+}
+
+// ---------- NOVA pide un video desde otra pantalla: el editor se abre en segundo plano ----------
+// La página dice cómo abrir el Editor avanzado sin cambiar de pestaña. Con eso, una orden sin editor abierto no se
+// pierde: se guarda (solo la última), se pide el editor y se le entrega en cuanto se conecta.
+export const ESPERA_EDITOR = { cada: 300, tope: 15000 }; // ms entre intentos y lo más que se espera a que la tome
+let pedirEditor: (() => void) | null = null;
+let guardada: string | null = null;
+
+export function alPedirEditor(cb: () => void): () => void {
+  pedirEditor = cb;
+  return () => {
+    if (pedirEditor === cb) pedirEditor = null;
+  };
+}
+
+// El editor recién abierto puede estar cargando su proyecto: se reintenta hasta que tome la orden
+function entregarGuardada(a: Conexion) {
+  if (guardada === null) return;
+  const desde = Date.now();
+  const intento = () => {
+    const orden = guardada;
+    if (orden === null || conexion !== a) return; // ya se entregó, llegó otro editor o este se cerró
+    if (a.ordenar(orden) !== false) return void (guardada = null);
+    if (Date.now() - desde >= ESPERA_EDITOR.tope) {
+      guardada = null;
+      return avisarDirector({ tipo: "error", texto: "No pude abrir el editor de video. Inténtalo de nuevo." });
+    }
+    setTimeout(intento, ESPERA_EDITOR.cada);
+  };
+  setTimeout(intento, 0);
 }
 
 // El video que está abierto en el editor, con lo que la revisión le encuentra; null si no hay editor
@@ -29,8 +61,12 @@ export function proyectoAbierto(): { estado: Estado; hallazgos: Hallazgo[] } | n
 // Le pasa una orden al Director del editor abierto. false = no había a quién dársela, venía vacía o no la tomó
 export function ordenarAlDirector(orden: string): boolean {
   const limpia = orden.trim();
-  if (!conexion || !limpia) return false;
-  return conexion.ordenar(limpia) !== false;
+  if (!limpia) return false;
+  if (conexion) return conexion.ordenar(limpia) !== false;
+  if (!pedirEditor) return false;
+  guardada = limpia;
+  pedirEditor();
+  return true;
 }
 
 // Contesta por la persona (de viva voz) a lo que el Director preguntó antes de gastar
@@ -38,11 +74,14 @@ export const responderAlDirector = (si: boolean): boolean => conexion?.responder
 
 // ---------- De vuelta: lo que el Director hizo, para que NOVA lo diga ----------
 // hecho: aplicó la orden (o explicó por qué no). costo: pregunta antes de gastar. error: algo falló. cancelado: se dijo que no.
-export type AvisoDirector = { tipo: "hecho" | "costo" | "error" | "cancelado"; texto: string };
+// video: el video quedó grabado (texto = su título, url = dónde verlo en esta visita, nombre = el del archivo).
+export type AvisoDirector = { tipo: "hecho" | "costo" | "error" | "cancelado"; texto: string } | { tipo: "video"; texto: string; url: string; nombre: string };
 
 const oyentes = new Set<(e: AvisoDirector) => void>();
 export function escucharDirector(cb: (e: AvisoDirector) => void): () => void {
   oyentes.add(cb);
   return () => void oyentes.delete(cb);
 }
-export const avisarDirector = (e: AvisoDirector): void => oyentes.forEach((cb) => cb(e));
+export function avisarDirector(e: AvisoDirector): void {
+  oyentes.forEach((cb) => cb(e));
+}
