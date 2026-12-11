@@ -1968,6 +1968,18 @@ export const EN: Record<string, string> = {
   "Acortarlo": "Make it shorter",
   "Ningún clip tiene texto en pantalla y tampoco hay voz: no se entiende el mensaje.": "No clip has on-screen text and there's no voice either: the message doesn't come across.",
   "Poner textos": "Add text",
+  // Imán al ritmo y estilos de montaje
+  "Estilo de transiciones:": "Transition style:",
+  "Estilo de transiciones": "Transition style",
+  "Rápido": "Fast",
+  "Dinámico": "Dynamic",
+  "Cortes secos y golpes cortos: para música movida y promociones.": "Hard cuts and short hits: for upbeat music and promos.",
+  "Fundidos lentos: para un tono elegante o emotivo.": "Slow fades: for an elegant or emotional tone.",
+  "Movimiento variado sin repetir: para que se vea producido.": "Varied motion without repeats: for a produced look.",
+  "Imán al ritmo": "Snap to the beat",
+  "Al cambiar la duración de una foto, el corte se pega solo al golpe de la música": "When you change a photo's length, the cut snaps to the music's beat",
+  "Imán al ritmo: el corte se pega al golpe de la música.": "Snap to the beat: the cut lands on the music's beat.",
+  "El imán necesita música con un ritmo claro: con esta no puede pegar los cortes.": "Snapping needs music with a clear beat: it can't snap cuts with this one.",
 };
 
 // Textos con números u otras partes que cambian
@@ -1980,6 +1992,7 @@ export const EN_PATTERNS: [RegExp, string][] = [
   [/^Acortar el clip (\d+)$/, "Shorten clip $1"],
   [/^Dura solo (\d+) segundos: casi no da tiempo de entenderlo\.$/, "It's only $1 seconds long: barely enough time to get it."],
   [/^Dura (\d+) segundos: para un reel funciona mejor de 15 a 45\.$/, "It's $1 seconds long: 15 to 45 works best for a reel."],
+  [/^Imán al ritmo \((\d+) BPM\)$/, "Snap to the beat ($1 BPM)"],
   [/^Subiendo a Drive… (\d+)%$/, "Uploading to Drive… $1%"],
   [/^Conectada \(cuenta …([0-9a-f]{4})\) · Sin límites del mes$/i, "Connected (account …$1) · No monthly limits"],
   [/^Invitación lista\. Pídele a (.+) que entre a Studio con ese correo\.$/, "Invitation ready. Ask $1 to sign in to Studio with that email."],

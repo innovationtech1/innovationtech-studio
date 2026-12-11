@@ -136,17 +136,31 @@ export function medirRitmo(muestras: Float32Array, rate: number, maxSeg = 60): {
   return { ritmo: { periodo: 60 / bpm, fase: fino.lugar / fps, bpm }, claridad: todo.claridad, estable };
 }
 
+const cent = (x: number) => Math.round(x * 100) / 100;
+// Con tempos muy rápidos se corta cada dos golpes
+const pasoDe = (r: Ritmo) => (r.periodo < 0.4 ? r.periodo * 2 : r.periodo);
+
+// Imán al ritmo: la duración que hace que un clip que empieza en `inicio` TERMINE en el golpe más cercano,
+// sin salirse del mínimo y el máximo de una foto.
+export function duracionAlGolpe(inicio: number, segundos: number, r: Ritmo, limites: { min: number; max: number } = { min: 1.5, max: 15 }): number {
+  const paso = pasoDe(r);
+  let fin = tiempoDeGolpe(inicio + segundos, r, paso);
+  while (fin - inicio < limites.min - 0.005) fin += paso;
+  while (fin - inicio > limites.max + 0.005 && fin - paso - inicio >= limites.min - 0.005) fin -= paso;
+  return cent(fin - inicio);
+}
+
+// En qué segundo empieza el clip `i`, dadas las duraciones de todos
+export const inicioDeClip = (segundos: number[], i: number): number => cent(segundos.slice(0, i).reduce((a, b) => a + b, 0));
+
 // Acomoda las duraciones para que cada cambio de foto caiga en un golpe.
 // `ajustable[i]` = false para videos y tomas (su duración no se toca; la foto siguiente compensa).
-// Con tempos muy rápidos se corta cada dos golpes.
 export function cortesAlRitmo(
   segundos: number[],
   ajustable: boolean[],
   r: Ritmo,
   limites: { min: number; max: number } = { min: 1.5, max: 15 },
 ): { segundos: number[]; cambiadas: number } {
-  const paso = r.periodo < 0.4 ? r.periodo * 2 : r.periodo;
-  const cent = (x: number) => Math.round(x * 100) / 100;
   let t = 0;
   let cambiadas = 0;
   const salida = segundos.map((s, i) => {
@@ -154,10 +168,7 @@ export function cortesAlRitmo(
       t += s;
       return s;
     }
-    let fin = tiempoDeGolpe(t + s, r, paso);
-    while (fin - t < limites.min - 0.005) fin += paso;
-    while (fin - t > limites.max + 0.005 && fin - paso - t >= limites.min - 0.005) fin -= paso;
-    const nuevo = cent(fin - t);
+    const nuevo = duracionAlGolpe(t, s, r, limites);
     if (Math.abs(nuevo - s) > 0.005) cambiadas++;
     t += nuevo;
     return nuevo;
