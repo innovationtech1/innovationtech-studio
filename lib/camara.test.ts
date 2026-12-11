@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mensajeCamara, tamanoCaptura, MAX_GRABACION, formatoGrabacion, relojGrabacion, camarasDe, esFrontal, pedidoDeCamara, siguienteCamara, nombreArchivoCamara, guardarCelularEncendido } from "./camara";
+import { estaOcupada, intentosConOtras, intentosDeCamara, mensajeCamara, tamanoCaptura, MAX_GRABACION, formatoGrabacion, relojGrabacion, camarasDe, esFrontal, pedidoDeCamara, siguienteCamara, nombreArchivoCamara, guardarCelularEncendido } from "./camara";
 
 test("mensajeCamara: cada problema de la cámara se explica en palabras claras", () => {
   assert.match(mensajeCamara("NotAllowedError"), /Permite el uso de la cámara/);
@@ -94,4 +94,48 @@ test("guardarCelularEncendido: encendido hasta que la persona lo apaga", () => {
   assert.equal(guardarCelularEncendido(null), true);
   assert.equal(guardarCelularEncendido("1"), true);
   assert.equal(guardarCelularEncendido("0"), false);
+});
+
+// ---------- Cámara ocupada (10 dic 2026): antes de rendirse, esperar a que se suelte y probar las otras cámaras ----------
+
+test("intentosDeCamara: de lo más preciso a lo más general, con y sin sonido", () => {
+  const pedida = { deviceId: { exact: "a" } };
+  assert.deepEqual(intentosDeCamara(pedida, true), [
+    { video: pedida, audio: true },
+    { video: pedida, audio: false },
+    { video: true, audio: true },
+    { video: true, audio: false },
+  ]);
+  assert.deepEqual(intentosDeCamara(pedida, false), [
+    { video: pedida, audio: false },
+    { video: true, audio: false },
+  ]);
+});
+
+test("intentosConOtras: cada una de las otras cámaras detectadas, por su id, con y sin sonido", () => {
+  const lista = [{ id: "a", nombre: "Delantera" }, { id: "b", nombre: "Trasera" }, { id: "c", nombre: "USB" }];
+  assert.deepEqual(intentosConOtras(lista, "a", true), [
+    { video: { deviceId: { exact: "b" } }, audio: true },
+    { video: { deviceId: { exact: "b" } }, audio: false },
+    { video: { deviceId: { exact: "c" } }, audio: true },
+    { video: { deviceId: { exact: "c" } }, audio: false },
+  ]);
+  // sin saber cuál se pidió, se prueban todas
+  assert.equal(intentosConOtras(lista, "", false).length, 3);
+  assert.deepEqual(intentosConOtras([{ id: "a", nombre: "Única" }], "a", true), []);
+});
+
+test("estaOcupada: solo «ocupada» amerita esperar y volver a intentar", () => {
+  assert.equal(estaOcupada("NotReadableError"), true);
+  assert.equal(estaOcupada("AbortError"), true);
+  assert.equal(estaOcupada("NotAllowedError"), false);
+  assert.equal(estaOcupada("NotFoundError"), false);
+  assert.equal(estaOcupada(""), false);
+});
+
+test("mensaje de cámara ocupada: dice por qué, qué hacer y que se puede subir el archivo", () => {
+  const m = mensajeCamara("NotReadableError");
+  assert.match(m, /otra aplicación/);
+  assert.match(m, /solo deja que una la use a la vez/);
+  assert.match(m, /sube el archivo/);
 });

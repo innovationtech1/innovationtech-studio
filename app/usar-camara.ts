@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { camarasDe, esFrontal, mensajeCamara, pedidoDeCamara, siguienteCamara, type CamaraDetectada } from "@/lib/camara";
+import { ESPERA_OCUPADA_MS, camarasDe, esFrontal, estaOcupada, intentosConOtras, intentosDeCamara, mensajeCamara, pedidoDeCamara, siguienteCamara, type CamaraDetectada, type IntentoCamara } from "@/lib/camara";
 
 // Abre la cámara para las dos cámaras de Studio (fotos y video) y detecta cuáles hay.
-// Si la cámara pedida no abre, intenta con cualquiera; si el micrófono no abre, sigue sin sonido.
+// Si la cámara pedida no abre, intenta con cualquiera; si el micrófono no abre, sigue sin sonido; si está ocupada,
+// prueba las otras cámaras y espera un momento antes de rendirse.
 export function usarCamara(o: { sonido: boolean; ancho?: number; alto?: number; pausada?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const flujo = useRef<MediaStream | null>(null);
@@ -27,44 +28,57 @@ export function usarCamara(o: { sonido: boolean; ancho?: number; alto?: number; 
       const md = navigator.mediaDevices;
       if (!md?.getUserMedia) return setError(mensajeCamara("SinSoporte"));
       const pedida = pedidoDeCamara({ id: elegida || undefined, frente, ancho: o.ancho, alto: o.alto });
-      // De lo más preciso a lo más general: la cámara pedida con sonido, sin sonido, y cualquier cámara
-      const intentos: { video: unknown; audio: boolean }[] = [{ video: pedida, audio: o.sonido }];
-      if (o.sonido) intentos.push({ video: pedida, audio: false });
-      intentos.push({ video: true, audio: o.sonido });
-      if (o.sonido) intentos.push({ video: true, audio: false });
       let s: MediaStream | null = null;
       let fallo = "";
       let sinSonido = false;
-      for (const i of intentos) {
-        try {
-          s = await md.getUserMedia(i as MediaStreamConstraints);
-          sinSonido = o.sonido && !i.audio;
-          break;
-        } catch (e) {
-          const nombre = (e as { name?: string }).name ?? "";
-          fallo = fallo || nombre;
-          // Permiso de cámara negado: no se insiste (cada intento volvería a molestar con el permiso).
-          // Si el intento pedía micrófono, sí se prueba sin sonido: puede que solo se negó el micrófono.
-          if ((nombre === "NotAllowedError" || nombre === "SecurityError") && !i.audio) break;
+      let negado = false;
+      // Prueba una lista de intentos, en orden; se queda con el primero que abra
+      const probar = async (intentos: IntentoCamara[]) => {
+        for (const i of intentos) {
+          if (s || negado || !vivo) return;
+          try {
+            s = await md.getUserMedia(i as MediaStreamConstraints);
+            sinSonido = o.sonido && !i.audio;
+          } catch (e) {
+            const nombre = (e as { name?: string }).name ?? "";
+            fallo = fallo || nombre;
+            // Permiso de cámara negado: no se insiste (cada intento volvería a molestar con el permiso).
+            // Si el intento pedía micrófono, sí se prueba sin sonido: puede que solo se negó el micrófono.
+            if ((nombre === "NotAllowedError" || nombre === "SecurityError") && !i.audio) negado = true;
+          }
+        }
+      };
+      // 1) La cámara pedida (con sonido, sin sonido) y cualquier cámara
+      const base = intentosDeCamara(pedida, o.sonido);
+      await probar(base);
+      if (!s && !negado && estaOcupada(fallo)) {
+        // 2) Ocupada: quizá la otra cámara está libre (se prueban todas las detectadas, por su id)
+        const otras = camarasDe(await md.enumerateDevices().catch(() => []));
+        await probar(intentosConOtras(otras, elegida, o.sonido));
+        // 3) O el sistema todavía no la suelta (pasa al cambiar de cámara): esperar un momento y repetir
+        if (!s && vivo) {
+          await new Promise((r) => setTimeout(r, ESPERA_OCUPADA_MS));
+          await probar(base);
         }
       }
+      const abierto = s as MediaStream | null; // (se asigna dentro de «probar»)
       const detectadas = camarasDe(await md.enumerateDevices().catch(() => []));
-      if (!vivo) return s?.getTracks().forEach((t) => t.stop());
+      if (!vivo) return abierto?.getTracks().forEach((t) => t.stop());
       setLista(detectadas);
-      if (!s) {
+      if (!abierto) {
         // Sin permiso el navegador no dice qué cámaras hay: solo se afirma «ninguna» si de verdad no encontró
         const ninguna = fallo === "NotFoundError" || fallo === "OverconstrainedError";
         return setError(mensajeCamara(ninguna && detectadas.length === 0 ? "SinCamaras" : fallo));
       }
-      flujo.current = s;
-      const pista = s.getVideoTracks()[0];
+      flujo.current = abierto;
+      const pista = abierto.getVideoTracks()[0];
       const ajustes = pista?.getSettings?.() ?? {};
       const id = ajustes.deviceId ?? "";
       setActiva(id);
       setEspejo(esFrontal(ajustes.facingMode, detectadas.find((c) => c.id === id)?.nombre ?? pista?.label ?? ""));
       setAviso(sinSonido ? mensajeCamara("SinMicrofono") : "");
       if (video.current) {
-        video.current.srcObject = s;
+        video.current.srcObject = abierto;
         await video.current.play().catch(() => {});
       }
       setListo(true);
