@@ -1941,10 +1941,23 @@ export const EN: Record<string, string> = {
   "Cálida y lenta, con un poco de sala, para contar la historia de tu negocio.": "Warm and slow, with a little room sound, to tell the story of your business.",
   "Muy grave y pausada, como la voz que cuenta un documental.": "Very deep and unhurried, like the voice that narrates a documentary.",
   "Cálida, a ritmo normal y con eco de sala, como quien cuenta una historia en voz alta.": "Warm, at a normal pace and with room echo, like someone telling a story out loud.",
+  // Imán al ritmo y estilos de montaje
+  "Estilo de transiciones:": "Transition style:",
+  "Estilo de transiciones": "Transition style",
+  "Rápido": "Fast",
+  "Dinámico": "Dynamic",
+  "Cortes secos y golpes cortos: para música movida y promociones.": "Hard cuts and short hits: for upbeat music and promos.",
+  "Fundidos lentos: para un tono elegante o emotivo.": "Slow fades: for an elegant or emotional tone.",
+  "Movimiento variado sin repetir: para que se vea producido.": "Varied motion without repeats: for a produced look.",
+  "Imán al ritmo": "Snap to the beat",
+  "Al cambiar la duración de una foto, el corte se pega solo al golpe de la música": "When you change a photo's length, the cut snaps to the music's beat",
+  "Imán al ritmo: el corte se pega al golpe de la música.": "Snap to the beat: the cut lands on the music's beat.",
+  "El imán necesita música con un ritmo claro: con esta no puede pegar los cortes.": "Snapping needs music with a clear beat: it can't snap cuts with this one.",
 };
 
 // Textos con números u otras partes que cambian
 export const EN_PATTERNS: [RegExp, string][] = [
+  [/^Imán al ritmo \((\d+) BPM\)$/, "Snap to the beat ($1 BPM)"],
   [/^Subiendo a Drive… (\d+)%$/, "Uploading to Drive… $1%"],
   [/^Conectada \(cuenta …([0-9a-f]{4})\) · Sin límites del mes$/i, "Connected (account …$1) · No monthly limits"],
   [/^Invitación lista\. Pídele a (.+) que entre a Studio con ese correo\.$/, "Invitation ready. Ask $1 to sign in to Studio with that email."],

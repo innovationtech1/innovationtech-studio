@@ -1,7 +1,7 @@
 "use client";
 
 import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
-import { type Ritmo, cortesAlRitmo, detectarRitmo, ritmoDeBpm } from "@/lib/ritmo";
+import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -101,6 +101,7 @@ import {
 } from "@/lib/secuencia-video";
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
+import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 
 import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
 // Cada clip guarda su foto en el dispositivo (IndexedDB) con imageId, para que no se pierda
@@ -430,23 +431,35 @@ export default function ReelStudio({
   // «Fotos al ritmo de la música»: acomoda la duración de cada foto para que el cambio caiga en el golpe
   const [midiendoRitmo, setMidiendoRitmo] = useState(false);
   const [avisoRitmo, setAvisoRitmo] = useState("");
+  const [songId, setSongId] = usePersistentState("reel:cancion", "advertime");
+  // El ritmo de la música que está puesta. Se mide una vez y se guarda mientras no cambie la música.
+  const ritmoMedido = useRef<{ de: string; ritmo: Ritmo | null } | null>(null);
+  const musicaActual = `${musicSource}|${musicStyle}|${musicSeed}|${songId}|${urlCancion ?? ""}`;
+  // null = no hay un ritmo claro. Lanza si no se pudo escuchar la música. "sin-cancion" = falta subirla.
+  async function ritmoDeLaMusica(): Promise<Ritmo | null | "sin-cancion"> {
+    if (ritmoMedido.current?.de === musicaActual) return ritmoMedido.current.ritmo;
+    let ritmo: Ritmo | null;
+    if (musicSource === "generated") ritmo = ritmoDeBpm(bpmDeMusica(musicStyle, musicSeed));
+    else {
+      // Canción grabada: se mide su pulso aquí mismo, en el dispositivo
+      let buf: AudioBuffer;
+      if (musicSource === "library") buf = await loadSong(songId);
+      else {
+        if (!urlCancion) return "sin-cancion";
+        const ctx = new OfflineAudioContext(1, 44100, 44100);
+        buf = await ctx.decodeAudioData(await (await fetch(urlCancion)).arrayBuffer());
+      }
+      ritmo = detectarRitmo(buf.getChannelData(0), buf.sampleRate);
+    }
+    ritmoMedido.current = { de: musicaActual, ritmo };
+    return ritmo;
+  }
   async function fotosAlRitmo() {
     setAvisoRitmo("");
     setMidiendoRitmo(true);
     try {
-      let ritmo: Ritmo | null;
-      if (musicSource === "generated") ritmo = ritmoDeBpm(bpmDeMusica(musicStyle, musicSeed));
-      else {
-        // Canción grabada: se mide su pulso aquí mismo, en el dispositivo
-        let buf: AudioBuffer;
-        if (musicSource === "library") buf = await loadSong(songId);
-        else {
-          if (!urlCancion) return setAvisoRitmo(tr("Primero sube tu canción."));
-          const ctx = new OfflineAudioContext(1, 44100, 44100);
-          buf = await ctx.decodeAudioData(await (await fetch(urlCancion)).arrayBuffer());
-        }
-        ritmo = detectarRitmo(buf.getChannelData(0), buf.sampleRate);
-      }
+      const ritmo = await ritmoDeLaMusica();
+      if (ritmo === "sin-cancion") return setAvisoRitmo(tr("Primero sube tu canción."));
       if (!ritmo) return setAvisoRitmo(tr("No encontré un ritmo claro en esta canción. Prueba con otra o con la música compuesta por la app."));
       const r = cortesAlRitmo(clips.map(duracionClip), clips.map((c) => c.tipo === "foto" && presente(c)), ritmo, { min: MIN_FOTO, max: MAX_FOTO });
       if (r.cambiadas === 0) return setAvisoRitmo(tr("Tus fotos ya cambian al ritmo de la música."));
@@ -458,7 +471,27 @@ export default function ReelStudio({
       setMidiendoRitmo(false);
     }
   }
-  const [songId, setSongId] = usePersistentState("reel:cancion", "advertime");
+  // «Imán al ritmo»: mientras está encendido, al cambiar a mano la duración de una foto el corte se pega al golpe.
+  // ritmoIman = el ritmo con el que trabaja el imán (null: apagado, o la música no tiene un ritmo claro)
+  const [iman, setIman] = usePersistentState("reel:iman", false);
+  const [ritmoIman, setRitmoIman] = useState<Ritmo | null>(null);
+  const [avisoIman, setAvisoIman] = useState("");
+  useEffect(() => {
+    if (!iman || !musicOn) return setRitmoIman(null);
+    let vivo = true;
+    ritmoDeLaMusica()
+      .then((r) => {
+        if (!vivo) return;
+        const ritmo = r && r !== "sin-cancion" ? r : null;
+        setRitmoIman(ritmo);
+        setAvisoIman(ritmo ? "" : tr("El imán necesita música con un ritmo claro: con esta no puede pegar los cortes."));
+      })
+      .catch(() => vivo && setRitmoIman(null));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [iman, musicOn, musicaActual]);
   const listenNode = useRef<AudioBufferSourceNode | null>(null);
   const listenCtx = useRef<AudioContext | null>(null);
   const stopListen = () => {
@@ -1836,6 +1869,11 @@ export default function ReelStudio({
     confirm("Este clip ya tiene su toma con IA. Con este cambio se quita y habrá que animarlo otra vez. ¿Continuar?");
   const alCambiar = (i: number, cambios: Partial<Clip>) => {
     if (!seguroDe(clipsRef.current[i], cambios)) return;
+    const actual = clipsRef.current[i];
+    if (ritmoIman && typeof cambios.segundos === "number" && actual?.tipo === "foto" && presente(actual)) {
+      const inicio = inicioDeClip(clipsRef.current.map(duracionClip), i);
+      cambios = { ...cambios, segundos: duracionAlGolpe(inicio, cambios.segundos, ritmoIman, { min: MIN_FOTO, max: MAX_FOTO }) };
+    }
     const campo = Object.keys(cambios).join(",");
     // Escribir o arrastrar la duración: varios cambios seguidos cuentan como un solo paso
     const seguido = campo === "caption" || campo === "movimiento" || campo === "segundos" || campo === "prompt";
@@ -2111,6 +2149,28 @@ export default function ReelStudio({
         </button>
       </div>
       {total > MAX_VIDEO && <div className="error">{validar(clips)}</div>}
+      {clips.filter(presente).length >= 2 && (
+        <div className="estilos-montaje" role="group" aria-label="Estilo de transiciones">
+          <span className="muted">Estilo de transiciones:</span>
+          {ESTILOS_MONTAJE.map((e) => (
+            <button key={e.id} type="button" className={`btn ghost small${montajeActual(clips) === e.id ? " active" : ""}`} aria-pressed={montajeActual(clips) === e.id} disabled={!!busy} title={e.ayuda} onClick={() => editar((c) => aplicarMontaje(c, e.id))}>
+              {e.nombre}
+            </button>
+          ))}
+          {/* El imán va aquí, junto a los clips: es donde se cambia la duración de cada foto */}
+          {musicOn && (
+            <label className="check" style={{ margin: 0 }} title="Al cambiar la duración de una foto, el corte se pega solo al golpe de la música">
+              <input type="checkbox" checked={iman} disabled={!!busy} onChange={(e) => (setAvisoIman(""), setIman(e.target.checked))} />
+              <span>{iman && ritmoIman ? `Imán al ritmo (${Math.round(ritmoIman.bpm)} BPM)` : "Imán al ritmo"}</span>
+            </label>
+          )}
+          {iman && avisoIman && (
+            <span className="muted" role="status" aria-live="polite">
+              {avisoIman}
+            </span>
+          )}
+        </div>
+      )}
       <LineaTiempo
         clips={clips}
         elegido={elegido}
@@ -2128,6 +2188,7 @@ export default function ReelStudio({
         onVolver={(i) => interno((l) => volverAnterior(l, i))}
         onTransicionATodos={(i) => editar((c) => transicionATodos(c, i))}
         onSorpresa={() => editar((c) => transicionesAlAzar(c))}
+        iman={!!ritmoIman}
         ocupado={!!busy}
         panelImagen={panelImagen}
         videoDe={(id) => urlsVideo[id]}

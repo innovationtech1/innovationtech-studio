@@ -37,6 +37,7 @@ export default function LineaTiempo({
   onVolver,
   onTransicionATodos,
   onSorpresa,
+  iman,
 }: {
   clips: Clip[];
   elegido: number; // índice del clip abierto (−1 = ninguno)
@@ -61,6 +62,7 @@ export default function LineaTiempo({
   onVolver: (i: number) => void; // vuelve a la toma anterior (no cuesta)
   onTransicionATodos: (i: number) => void; // la transición de ese clip pasa a todos
   onSorpresa: () => void; // transiciones distintas al azar por todo el video
+  iman?: boolean; // «Imán al ritmo» encendido: la duración de una foto se pega al golpe de la música
 }) {
   const [arrastrando, setArrastrando] = useState<number | null>(null);
   const [encima, setEncima] = useState<number | null>(null);
@@ -317,6 +319,7 @@ export default function LineaTiempo({
                       value={clip.segundos}
                       onChange={(e) => onCambiar(elegido, { segundos: Number(e.target.value) })}
                     />
+                    {iman && <p className="muted" style={{ margin: "4px 0 0" }}>Imán al ritmo: el corte se pega al golpe de la música.</p>}
                   </div>
                 )}
 

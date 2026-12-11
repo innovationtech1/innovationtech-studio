@@ -414,6 +414,9 @@ label.btn.small { font-size: 13.5px; margin-top: 8px; }
 .seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .seg button { background: var(--navy-800); color: var(--text); border: 1px solid var(--navy-600); border-radius: 6px; padding: 8px 10px; cursor: pointer; min-width: 38px; }
 .seg button.active { background: var(--red); border-color: var(--red); }
+.estilos-montaje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.estilos-montaje .btn { margin-top: 0; }
+.estilos-montaje .btn.active { border-color: var(--accent, currentColor); font-weight: 600; }
 label.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin: 10px 0 4px; }
 label.check input { width: auto; }
 .layers { display: flex; flex-direction: column; gap: 6px; }
