@@ -47,7 +47,7 @@ import {
   sinIdeasDeImagen,
   type Sugerencia,
 } from "@/lib/nova-sugerencias";
-import { OPCIONES_FOTO, PEDIDO_MEJORAR, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
+import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import { botonesDeRevision, esEditorDeVideo, ordenPedida, sinOrden, textoProyecto } from "@/lib/nova-video";
 import { ordenarAlDirector, proyectoAbierto } from "@/lib/puente-video";
@@ -744,7 +744,9 @@ export default function AssistantChat({
       const fotoSola = esFotoSola(content);
       const decision = queHacer(accion, !!ref, fotoSola);
       const pedido = decision === "nada" && !fotoSola ? imagenPedida(out) : null;
-      let limpio = sinAcciones(out) || (pedido || decision === "ejecutar" ? tr("Va, te la estoy creando.") : out);
+      // Al crear o editar una imagen, en el chat queda solo una confirmación corta (ejecución directa)
+      const editaFoto = decision === "ejecutar" && accion?.tipo !== "idea";
+      let limpio = pedido || decision === "ejecutar" ? tr(textoAlActuar(out, editaFoto ? "editar" : "crear")) : sinAcciones(out) || out;
       if (fotoSola && (accion || imagenPedida(out))) {
         // NOVA quiso actuar por su cuenta: se guarda solo lo que dijo y la persona elige con los botones
         limpio = sinAcciones(out) || tr("¿Qué quieres hacer con tu foto?");
@@ -770,7 +772,8 @@ export default function AssistantChat({
       if (conversar) {
         if (puedeHablar(conv.current)) {
           if (dichoHasta < 0) hablar(limpio);
-          else if (limpio.slice(dichoHasta).trim()) voz().agregar(limpio.slice(dichoHasta));
+          // Si ya iba hablando y terminó en una acción, no se agrega nada: el texto se cambió por la confirmación corta
+          else if (!(pedido || decision === "ejecutar") && limpio.slice(dichoHasta).trim()) voz().agregar(limpio.slice(dichoHasta));
         }
       } else if (vozActual.current.habla && !document.hidden) hablar(limpio);
     } catch (e) {
