@@ -1440,6 +1440,8 @@ export default function ReelStudio({
   const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
   const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
   ordenDeNova.current = (orden) => {
+    // Recién abierto (NOVA lo pidió desde otra pantalla) todavía carga el video guardado: la orden espera a que termine
+    if (!recuperado) return false;
     if (busy || propuesta) return false; // ocupado o esperando un «Hacerlo»: la orden no se pierde, se pide otra vez
     aLaVista(cajaDirector.current);
     deNova.current = true;
