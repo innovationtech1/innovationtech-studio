@@ -49,8 +49,8 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, esEditorDeVideo, ordenPedida, sinOrden, textoProyecto } from "@/lib/nova-video";
-import { ordenarAlDirector, proyectoAbierto } from "@/lib/puente-video";
+import { botonesDeRevision, esEditorDeVideo, fraseDelDirector, ordenPedida, respuestaDeConfirmacion, sinOrden, textoProyecto } from "@/lib/nova-video";
+import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
 import { SILENCIO_MS, listoParaDecir, puedeEscuchar, puedeHablar, terminaPorSilencio, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
@@ -646,10 +646,52 @@ export default function AssistantChat({
   };
 
   // conversar: el mensaje viene de la plática por voz (respuesta corta, rápida y siempre en voz alta)
+  // ---------- Voz de ida y vuelta con el Director (lib/puente-video.ts) ----------
+  // Lo que el Director hizo, preguntó o no pudo hacer con una orden de NOVA queda en el chat y, en la plática por
+  // voz, NOVA lo dice. Si preguntó antes de gastar, la siguiente respuesta corta («sí» / «no») se le entrega tal cual.
+  const esperaSiNo = useRef(false);
+  const decir = useRef(hablar);
+  decir.current = hablar;
+  const charla = useRef({ id: currentId, messages });
+  charla.current = { id: currentId, messages };
+  // Agrega texto de NOVA al final de la conversación (se une a su último mensaje, para no dejar dos seguidos)
+  const agregarDeNova = (texto: string, antes: Msg[] = []) => {
+    const { id, messages: m } = charla.current;
+    if (!id) return;
+    const base = [...m, ...antes];
+    const ultimo = base[base.length - 1];
+    if (ultimo?.role === "assistant" && !ultimo.imagen) saveMessages(id, [...base.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${texto}`.trim() }]);
+    else saveMessages(id, [...base, { role: "assistant", content: texto }]);
+  };
+  useEffect(
+    () =>
+      escucharDirector((e) => {
+        esperaSiNo.current = e.tipo === "costo";
+        const frase = tr(fraseDelDirector(e));
+        agregarDeNova(frase);
+        if (puedeHablar(conv.current)) decir.current(frase);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   async function send(text: string, base?: Msg[], atajo?: string, conversar = false) {
     if (streaming || viendoFoto) return;
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
+    // El Director preguntó antes de gastar: un «sí» o un «no» corto se le entrega directo, sin pasar por la IA
+    if (esperaSiNo.current && !base && !foto) {
+      esperaSiNo.current = false;
+      const r = respuestaDeConfirmacion(content);
+      if (r && esEditorDeVideo(seccion)) {
+        const { id, messages: m } = charla.current;
+        if (id) saveMessages(id, [...m, { role: "user", content }]);
+        charla.current = { id, messages: [...m, { role: "user", content }] };
+        setInput("");
+        if (!responderAlDirector(r === "si")) agregarDeNova(tr("Ya no hay nada pendiente por confirmar."));
+        return;
+      }
+    }
     let fotoMini: string | undefined; // la foto adjunta, en chiquito, para verla en el chat
     let fotoId: string | undefined; // la foto completa queda en la memoria de esta visita, para que NOVA trabaje con ella
     // Con una foto adjunta, NOVA primero la ve y lo que vio viaja con el mensaje (lib/foto-contexto.ts)

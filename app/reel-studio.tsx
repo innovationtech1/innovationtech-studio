@@ -101,7 +101,7 @@ import {
 } from "@/lib/secuencia-video";
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
-import { conectarVideo } from "@/lib/puente-video";
+import { avisarDirector, conectarVideo } from "@/lib/puente-video";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 
@@ -1420,13 +1420,38 @@ export default function ReelStudio({
   const leerProyecto = useRef<() => Estado | null>(() => null);
   leerProyecto.current = () => ({ clips: clipsRef.current, ajustes: ajustesActuales() });
   const ordenDeNova = useRef<(orden: string) => boolean>(() => false);
+  // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
+  const deNova = useRef(false);
   ordenDeNova.current = (orden) => {
     if (busy || propuesta) return false; // ocupado o esperando un «Hacerlo»: la orden no se pierde, se pide otra vez
     aLaVista(cajaDirector.current);
-    void enviarOrden(orden);
+    deNova.current = true;
+    void enviarOrden(orden).then((entendida) => {
+      if (!entendida && deNova.current) avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
+    });
     return true;
   };
-  useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o)), []);
+  // «Sí» o «no» dichos a NOVA cuando el Director preguntó antes de gastar
+  const respuestaDeNova = useRef<(si: boolean) => boolean>(() => false);
+  respuestaDeNova.current = (si) => {
+    if (!propuesta || busy) return false;
+    if (si) confirmarOrden(propuesta);
+    else {
+      setPropuesta(null);
+      avisarDirector({ tipo: "cancelado", texto: "" });
+    }
+    return true;
+  };
+  useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si)), []);
+  // De vuelta a NOVA: lo que el Director hizo o lo que pregunta (solo si la orden vino de ella)
+  useEffect(() => {
+    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: `${propuesta.mensaje} ${propuesta.costo}`.trim() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propuesta]);
+  useEffect(() => {
+    if (deNova.current && resultadoDir) avisarDirector({ tipo: "hecho", texto: resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultadoDir]);
 
   // La revisión automática antes de crear el video: reglas (gratis, al instante). Con algo que mejorar se muestra
   // la tarjeta; aceptada una vez («Crear así»), no vuelve a salir mientras los puntos sean los mismos.
@@ -2077,7 +2102,7 @@ export default function ReelStudio({
         sugerida={incomingTopic ?? null}
         ocupado={!!busy}
         cfHeaders={cfHeaders}
-        onEnviar={enviarOrden}
+        onEnviar={(o) => ((deNova.current = false), enviarOrden(o))}
         confirmar={propuesta ? { texto: propuesta.costo, onSi: () => confirmarOrden(propuesta), onNo: () => setPropuesta(null) } : null}
         resultado={resultadoDir}
         onDeshacer={hayDeshacerOrden ? deshacerOrden : null}
