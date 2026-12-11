@@ -103,6 +103,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo } from "@/lib/puente-video";
+import { esDeshacer } from "@/lib/nova-video";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
 import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
@@ -463,7 +464,8 @@ export default function ReelStudio({
       const ritmo = await ritmoDeLaMusica();
       if (ritmo === "sin-cancion") return setAvisoRitmo(tr("Primero sube tu canción."));
       if (!ritmo) return setAvisoRitmo(tr("No encontré un ritmo claro en esta canción. Prueba con otra o con la música compuesta por la app."));
-      const r = cortesAlRitmo(clips.map(duracionClip), clips.map((c) => c.tipo === "foto" && presente(c)), ritmo, { min: MIN_FOTO, max: MAX_FOTO });
+      const ahora = clipsRef.current; // los de este momento: una orden pudo cambiarlos justo antes
+      const r = cortesAlRitmo(ahora.map(duracionClip), ahora.map((c) => c.tipo === "foto" && presente(c)), ritmo, { min: MIN_FOTO, max: MAX_FOTO });
       if (r.cambiadas === 0) return setAvisoRitmo(tr("Tus fotos ya cambian al ritmo de la música."));
       editar((c) => c.map((x, i) => (x.tipo === "foto" && presente(x) ? { ...x, segundos: r.segundos[i] } : x)));
       setAvisoRitmo(`${tr("Listo: tus fotos ahora cambian al ritmo")} (${Math.round(ritmo.bpm)} BPM). ${tr("Si no te gusta, toca «Deshacer».")}`);
@@ -1230,7 +1232,13 @@ export default function ReelStudio({
     setAvisosVideo([...avisos, ...r.avisos]);
     setVozCambio(false);
     setTimeout(() => aLaVista(salida.current), 100);
-    onVideo(r.blob, `Reel: ${topic || brandName || "sin título"}`); // se guarda solo en la galería
+    const titulo = `Reel: ${topic || brandName || "sin título"}`;
+    onVideo(r.blob, titulo); // se guarda solo en la galería
+    // Lo pidió NOVA (por texto o por voz): el video terminado también aparece en su chat
+    if (grabaParaNova.current) {
+      grabaParaNova.current = false;
+      avisarDirector({ tipo: "video", texto: titulo, url: r.url, nombre: `reel-studio.${r.ext}` });
+    }
   }
 
   const buildReel = () =>
@@ -1362,6 +1370,13 @@ export default function ReelStudio({
   }
 
   const enviarOrden = async (orden: string): Promise<boolean> => {
+    // «Deshaz»: sin IA y al instante, devuelve el video a como estaba antes de la última orden
+    if (esDeshacer(orden)) {
+      const habia = hayDeshacerOrden;
+      if (habia) deshacerOrden();
+      setResultadoDir({ mensaje: tr(habia ? "Deshice lo último: tu video quedó como estaba." : "No hay nada que deshacer."), hecho: [], avisos: [] });
+      return true;
+    }
     let entendida = false;
     await enviarLaOrden(orden, () => (entendida = true));
     return entendida;
@@ -1422,7 +1437,11 @@ export default function ReelStudio({
   const ordenDeNova = useRef<(orden: string) => boolean>(() => false);
   // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
   const deNova = useRef(false);
+  const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
+  const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
   ordenDeNova.current = (orden) => {
+    // Recién abierto (NOVA lo pidió desde otra pantalla) todavía carga el video guardado: la orden espera a que termine
+    if (!recuperado) return false;
     if (busy || propuesta) return false; // ocupado o esperando un «Hacerlo»: la orden no se pierde, se pide otra vez
     aLaVista(cajaDirector.current);
     deNova.current = true;
@@ -1449,9 +1468,19 @@ export default function ReelStudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propuesta]);
   useEffect(() => {
-    if (deNova.current && resultadoDir) avisarDirector({ tipo: "hecho", texto: resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ") });
+    if (!deNova.current || !resultadoDir) return;
+    const texto = resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ");
+    avisarDirector({ tipo: "hecho", texto: faltaGrabar.current ? `${texto} ${tr("Estoy grabando tu video: aparece aquí en cuanto termine.")}`.trim() : texto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoDir]);
+
+  // Un error al hacer lo que NOVA pidió (crear imágenes, grabar) también se le avisa: desde otra pantalla no se ve aquí
+  useEffect(() => {
+    if (!deNova.current || !error) return;
+    grabaParaNova.current = false;
+    avisarDirector({ tipo: "error", texto: error });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   // La revisión automática antes de crear el video: reglas (gratis, al instante). Con algo que mejorar se muestra
   // la tarjeta; aceptada una vez («Crear así»), no vuelve a salir mientras los puntos sean los mismos.
@@ -1474,6 +1503,7 @@ export default function ReelStudio({
     ponerAjustes(p.r.estado.ajustes);
     setElegido(-1);
     setResultadoDir({ mensaje: p.mensaje, hecho: p.r.hecho, avisos: p.r.avisos });
+    faltaGrabar.current = p.r.pendientes.some((x) => x.tipo === "crear_video" || x.tipo === "generar_ia");
     if (p.r.pendientes.length) setCola(p.r.pendientes);
   }
 
@@ -1524,6 +1554,7 @@ export default function ReelStudio({
         }
       }
       if (fallas.length) setResultadoDir((r) => (r ? { ...r, avisos: [...r.avisos, ...fallas] } : r));
+      if (pendientes.some((p) => p.tipo === "ritmo")) await fotosAlRitmo(); // gratis: mide la música y reparte las fotos
       const fin = pendientes.find((p) => p.tipo === "vista_previa" || p.tipo === "crear_video" || p.tipo === "generar_ia");
       if (fin) setAlFinal(fin.tipo as "vista_previa" | "crear_video" | "generar_ia");
     });
@@ -1544,6 +1575,7 @@ export default function ReelStudio({
     if (voice && vozSegundos === 0) return; // falta medir la voz recién generada
     const que = alFinal;
     setAlFinal(null);
+    grabaParaNova.current = deNova.current && que !== "vista_previa";
     if (que === "vista_previa") void verPrevia();
     else if (que === "generar_ia") void generarConIa(); // sube las fotos marcadas, espera las tomas y graba el video
     else void buildReel();

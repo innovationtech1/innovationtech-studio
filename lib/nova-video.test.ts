@@ -158,3 +158,61 @@ test("puente: responder «sí» o «no» a lo que el Director preguntó; sin pre
   assert.deepEqual(dichas, [true]);
   cerrar();
 });
+
+// ---------- NOVA con todas las habilidades: video desde cualquier pantalla ----------
+import { REGLAS_VIDEO_NUEVO, esDeshacer, hablaDeVideo, videoParaNova } from "./nova-video";
+
+test("deshacer: se reconoce la orden corta, no una frase que solo lo menciona", () => {
+  for (const o of ["deshaz", "Deshaz eso", "deshacer", "deshaz lo último", "regrésalo como estaba", "undo", "undo that"]) assert.equal(esDeshacer(o), true, o);
+  for (const o of ["ponle música", "deshaz el clip 2 y ponle otro texto más largo por favor", "no quiero deshacer nada de esto", ""]) assert.equal(esDeshacer(o), false, o);
+});
+
+test("hablaDeVideo: pedidos de video sí, lo demás no", () => {
+  for (const t of ["hazme un video de tacos", "Quiero un reel para Navidad", "ponle música alegre", "quítale los subtítulos", "que las fotos vayan al ritmo", "grábalo ya", "make me a video"]) assert.equal(hablaDeVideo(t), true, t);
+  for (const t of ["escríbeme un texto para Facebook", "créame una imagen de torta", "¿qué hora es?", ""]) assert.equal(hablaDeVideo(t), false, t);
+});
+
+test("videoParaNova: en el editor viaja el estado, como siempre", () => {
+  const proyecto = { estado: ESTADO, hallazgos: revisarVideo(ESTADO) };
+  const r = videoParaNova({ seccion: "Videos → Editor avanzado", pregunta: "hola", enCurso: false, proyecto });
+  assert.ok(r.video?.includes("Clip 1"));
+  assert.equal(r.crearVideo, undefined);
+});
+
+test("videoParaNova: fuera del editor, un mensaje sin relación no lleva nada de video", () => {
+  const proyecto = { estado: ESTADO, hallazgos: [] };
+  assert.deepEqual(videoParaNova({ seccion: "Imágenes", pregunta: "créame una imagen de torta", enCurso: false, proyecto }), {});
+  assert.deepEqual(videoParaNova({ seccion: "Textos → Asistente", pregunta: "hola", enCurso: false, proyecto: null }), {});
+});
+
+test("videoParaNova: fuera del editor y sin video armado, se le dice que puede crearlo", () => {
+  assert.deepEqual(videoParaNova({ seccion: "Textos → Asistente", pregunta: "hazme un video de tacos", enCurso: false, proyecto: null }), { crearVideo: true });
+  const vacio: Estado = { ...ESTADO, clips: [nuevoClip({})] };
+  assert.deepEqual(videoParaNova({ seccion: undefined, pregunta: "quiero un reel", enCurso: false, proyecto: { estado: vacio, hallazgos: [] } }), { crearVideo: true });
+});
+
+test("videoParaNova: fuera del editor con video armado, viaja su estado si habla de video o hay un pedido en curso", () => {
+  const proyecto = { estado: ESTADO, hallazgos: [] };
+  assert.ok(videoParaNova({ seccion: "Galería", pregunta: "ponle música alegre", enCurso: false, proyecto }).video);
+  assert.ok(videoParaNova({ seccion: "Galería", pregunta: "más corto", enCurso: true, proyecto }).video);
+});
+
+test("las reglas dicen cómo pedir un video nuevo, el ritmo, los estilos y deshacer", () => {
+  assert.match(REGLAS_VIDEO_NUEVO, /ORDEN AL DIRECTOR:/);
+  assert.match(REGLAS_VIDEO_NUEVO, /graba el video/);
+  assert.match(REGLAS_VIDEO, /ritmo/);
+  assert.match(REGLAS_VIDEO, /deshaz/i);
+  assert.ok(REGLAS_VIDEO_NUEVO.length < 700);
+});
+
+test("instruccionesNova: crearVideo agrega la regla corta y no el estado de ningún video", () => {
+  const con = instruccionesNova({ english: false, cuenta: null, crearVideo: true });
+  const sin = instruccionesNova({ english: false, cuenta: null });
+  assert.ok(con.includes(REGLAS_VIDEO_NUEVO));
+  assert.ok(!sin.includes(REGLAS_VIDEO_NUEVO));
+  assert.ok(!con.includes("El video que está armando"));
+});
+
+test("fraseDelDirector: el video terminado", () => {
+  assert.match(fraseDelDirector({ tipo: "video", texto: "Reel: tacos", url: "blob:x" }), /Galería/);
+});
