@@ -355,3 +355,11 @@ test("reglas de foto: solo cuando hay una foto de referencia, por texto y por vo
   const voz = instruccionesNova({ english: false, cuenta: CUENTA, foto: true, conversar: true });
   assert.ok(voz.indexOf("EDITAR FOTO:") < voz.indexOf("Conversación en vivo (por voz)"));
 });
+
+test("ejecución directa: al crear una imagen NOVA no la describe ni repite el pedido", () => {
+  for (const conversar of [false, true]) {
+    const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
+    assert.match(t, /no repitas lo que pidió ni describas la imagen/);
+    assert.doesNotMatch(t, /contesta con UNA frase corta diciendo que ya la estás creando/);
+  }
+});

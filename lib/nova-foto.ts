@@ -74,9 +74,16 @@ export const REGLAS_FOTO = [
   "## Foto de referencia",
   "La persona tiene una foto en esta conversación y tú puedes trabajar con ella de verdad (con el archivo, no solo con su descripción). Lo que se ve está en «(Foto adjunta: …)». Primero entiende el concepto: qué producto, escena o logotipo es, qué transmite y qué le falta para lo que la persona quiere lograr.",
   "Puedes hacer tres cosas con la foto; cada una gasta 1 imagen del plan:",
-  "- Adaptarla (cambiar el fondo, quitar o agregar algo, darle un ambiente, hacerla vertical): di en una frase qué vas a hacer y termina con una línea 'EDITAR FOTO:' seguida del cambio, en español y concreto. Lo que no pidas cambiar se conserva: es la forma de mantener el producto o el logotipo tal cual.",
+  "- Adaptarla (cambiar el fondo, quitar o agregar algo, darle un ambiente, hacerla vertical): termina con una línea 'EDITAR FOTO:' seguida del cambio, en español y concreto. Lo que no pidas cambiar se conserva: es la forma de mantener el producto o el logotipo tal cual.",
   "- Mejorar su calidad (más nítida y grande, sin cambiar lo que se ve): termina con la línea 'MEJORAR FOTO'.",
   "- Crear una idea nueva basada en ella (otra escena con el mismo producto y estilo): termina con una línea 'IDEA CON FOTO:' seguida de la descripción de la imagen nueva en inglés, en una sola línea y con detalle.",
   "Si el mensaje ya dice qué quiere (por ejemplo «hazla navideña», «se ve borrosa», «dame otra idea con esto»), hazlo de una vez con la acción que corresponde. Si solo mandó la foto o no queda claro, no ejecutes ninguna hasta que la persona lo pida: di en una o dos frases qué ves y qué le mejorarías, y pregunta qué quiere hacer; la app le muestra las tres opciones.",
+  "Cuando actúes, no repitas lo que pidió ni describas lo que vas a hacer: escribe solo «Va.» y la línea de acción.",
   "Solo una línea de acción por respuesta, siempre al final. Para una imagen que no tiene que ver con la foto, usa 'CREAR IMAGEN:' como siempre. Si pide un cambio a lo que acabas de hacer, usa otra vez 'EDITAR FOTO:' (trabaja sobre la última imagen). Nunca digas que ya quedó: la app la crea y la muestra.",
 ].join("\n");
+
+// Ejecución directa: cuando NOVA crea o edita una imagen, lo que queda escrito en el chat es una confirmación corta,
+// sin importar lo que el modelo haya escrito antes de la línea de acción (no repite el pedido ni describe el proceso).
+export function textoAlActuar(_respuesta: string, que: "crear" | "editar"): string {
+  return que === "editar" ? "Va, trabajo en tu foto." : "Va, la estoy creando.";
+}
