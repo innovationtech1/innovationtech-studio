@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OPCIONES_FOTO, PEDIDO_MEJORAR, REGLAS_FOTO, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones } from "./nova-foto";
+import { OPCIONES_FOTO, PEDIDO_MEJORAR, REGLAS_FOTO, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones } from "./nova-foto";
 import { clasificarEdicion } from "./editar-ia";
 
 test("accionDeFoto: lee cada acción", () => {
@@ -79,4 +79,17 @@ test("queHacer: con la foto sola nunca se ejecuta; se ofrecen las opciones", () 
   assert.equal(queHacer({ tipo: "mejorar" }, false, true), "ofrecer");
   assert.equal(queHacer(null, true, true), "nada");
   assert.equal(queHacer({ tipo: "editar", pedido: "hazla navideña" }, true, false), "ejecutar"); // con contexto, directo
+});
+
+// 10 dic 2026 (ejecución directa): al crear o editar una imagen, NOVA no repite ni describe: solo confirma en corto
+test("textoAlActuar: cuando NOVA actúa, lo que se ve es una confirmación corta, diga lo que diga el modelo", () => {
+  const largo = "Claro, voy a crear una imagen de una torta de jamón navideña con luces, un fondo cálido y…";
+  assert.equal(textoAlActuar(largo, "crear"), "Va, la estoy creando.");
+  assert.equal(textoAlActuar(largo, "editar"), "Va, trabajo en tu foto.");
+  assert.equal(textoAlActuar("", "crear"), "Va, la estoy creando.");
+});
+
+test("REGLAS_FOTO: al actuar, sin descripciones previas", () => {
+  assert.match(REGLAS_FOTO, /no repitas lo que pidió ni describas lo que vas a hacer/);
+  assert.doesNotMatch(REGLAS_FOTO, /di en una frase qué vas a hacer/);
 });
