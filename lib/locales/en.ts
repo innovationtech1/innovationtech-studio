@@ -1973,6 +1973,8 @@ export const EN: Record<string, string> = {
   "El editor de video está ocupado. Pídemelo otra vez en un momento.": "The video editor is busy. Ask me again in a moment.",
   "No pude abrir el editor de video. Inténtalo de nuevo.": "I couldn't open the video editor. Try again.",
   "Abrir en el editor": "Open in the editor",
+  "Hablar en vivo con NOVA": "Talk live with NOVA",
+  "Habla con NOVA en tiempo real: te escucha, te contesta y crea lo que le pidas": "Talk with NOVA in real time: she listens, answers and creates what you ask for",
   "Preparando tu video…": "Getting your video ready…",
   "Va, ya estoy armando y grabando tu video: aparece aquí en cuanto termine.": "On it: I'm building and recording your video. It will show up here as soon as it's done.",
   "Todavía no hay ningún video en proceso. Dime de qué lo quieres y lo armo.": "There's no video in progress yet. Tell me what it's about and I'll make it.",

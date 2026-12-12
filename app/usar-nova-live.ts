@@ -231,10 +231,18 @@ export function useNovaLive(o: Opciones) {
     }, 1000);
   };
 
+  // Una foto que la persona adjuntó: NOVA la ve (dataUrl en JPEG)
+  const mostrar = (dataUrl: string) => {
+    const b64 = dataUrl.split(",")[1];
+    if (!b64) return;
+    mandar(mensajeFoto(b64));
+    mandar(mensajeTexto("[Studio] La persona adjuntó esta foto. Dile en una frase qué ves y pregúntale qué quiere hacer con ella."));
+  };
+
   // Un aviso de Studio (lo que hizo el Director, un costo por confirmar): NOVA lo recibe y lo cuenta
   const avisar = (texto: string) => mandar(mensajeTexto(texto));
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar };
+  return { estado, activa: estado !== "apagada", iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar };
 }

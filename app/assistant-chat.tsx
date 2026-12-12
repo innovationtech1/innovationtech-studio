@@ -52,6 +52,7 @@ import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
+import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -203,6 +204,7 @@ export default function AssistantChat({
   onEditor,
   onVideo,
   onAbrirEditor,
+  onIr,
   seccion,
   encoger,
   onGuardarImagen,
@@ -215,6 +217,7 @@ export default function AssistantChat({
   onEditor: (text: string) => void;
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
   onAbrirEditor?: () => void; // del video terminado en el chat al Editor avanzado, para seguir ajustándolo
+  onIr?: (seccion: SeccionLive) => void; // NOVA en vivo abre una sección cuando se lo piden
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
   // Imagen creada dentro del chat: guardarla en la Galería, llevarla al Editor o a un video
@@ -881,6 +884,7 @@ export default function AssistantChat({
 
   // ---------- NOVA en vivo (cerebro nuevo, a prueba): voz en tiempo real con herramientas (lib/nova-live.ts) ----------
   const [avisoLive, setAvisoLive] = useState("");
+  const sinLive = useRef(false); // el cerebro nuevo no está disponible ahora: toca usar el respaldo
   // Deja escrito en la conversación lo que se dijo o se hizo en vivo; devuelve dónde quedó
   const anotarLive = (m: Msg): { id: string; lugar: number } => {
     const id = charla.current.id || newId();
@@ -916,6 +920,31 @@ export default function AssistantChat({
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
     }
+    if (nombre === "mostrar_texto") {
+      const texto = typeof args.texto === "string" ? args.texto.trim() : "";
+      if (!texto) return { error: "Falta el texto." };
+      anotarLive({ role: "assistant", content: texto });
+      return { ok: true, nota: "El texto ya está escrito en el chat, con botones para copiarlo." };
+    }
+    if (nombre === "usar_foto") {
+      const tipo = accionFotoLive(args.accion);
+      const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
+      const ref = referencia(charla.current.messages);
+      if (!tipo) return { error: "La acción debe ser adaptar, mejorar o idea." };
+      if (!ref) return { error: "No hay ninguna foto en esta conversación. Pídele a la persona que adjunte una con el botón de foto." };
+      if (tipo !== "mejorar" && !pedido) return { error: "Falta decir qué cambio o qué idea quiere." };
+      const accion: AccionFoto = tipo === "mejorar" ? { tipo: "mejorar" } : tipo === "adaptar" ? { tipo: "editar", pedido } : { tipo: "idea", prompt: pedido };
+      const imagen: ImagenChat = { estado: "creando", prompt: pedido || tr("Mejorar calidad"), id: newId(), accion };
+      const { id, lugar } = anotarLive({ role: "assistant", content: tr("Va, trabajo en tu foto."), imagen });
+      await hacerConFoto(id, lugar, imagen, ref);
+      return { ok: true, nota: "El resultado está en el chat; si algo falló, ahí se ve el motivo." };
+    }
+    if (nombre === "abrir_seccion") {
+      const seccion = seccionLive(args.seccion);
+      if (!seccion || !onIr) return { error: "Esa sección no existe." };
+      onIr(seccion);
+      return { ok: true };
+    }
     if (nombre === "responder_costo") {
       esperaSiNo.current = false;
       return responderAlDirector(args.aceptar === true) ? { ok: true } : { error: "Ya no hay nada pendiente por confirmar." };
@@ -930,7 +959,10 @@ export default function AssistantChat({
         body: JSON.stringify({ brand: brandContext(brand), nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}) } }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || typeof data?.token !== "string") throw new Error(friendlyError(data?.error || `Error ${res.status}`));
+      if (!res.ok || typeof data?.token !== "string") {
+        sinLive.current = res.status === 503 || res.status === 429;
+        throw new Error(friendlyError(data?.error || `Error ${res.status}`));
+      }
       return { token: data.token, instrucciones: String(data.instrucciones || "") };
     },
     alDecir: (quien, texto) => void anotarLive({ role: quien === "persona" ? "user" : "assistant", content: texto }),
@@ -938,10 +970,29 @@ export default function AssistantChat({
     alTerminar: (motivo) => {
       setMicActivo(false);
       if (motivo) setAvisoLive(motivo);
+      // Respaldo: sin el cerebro nuevo (no configurado o sin cupo hoy), sigue la plática de voz de siempre
+      if (sinLive.current) {
+        sinLive.current = false;
+        iniciarConversar();
+      }
     },
   });
   const liveRef = useRef(live);
   liveRef.current = live;
+  // Una foto adjunta durante la plática en vivo: NOVA la ve al momento y queda lista para trabajar sobre ella
+  useEffect(() => {
+    if (!live.activa || !foto) return;
+    const completa = foto;
+    setFoto(null);
+    void (async () => {
+      const fotoId = newId();
+      completas.current.set(fotoId, completa);
+      const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => undefined);
+      anotarLive({ role: "user", content: tr("Mira esta foto."), ...(mini ? { foto: mini } : {}), fotoId });
+      liveRef.current.mostrar(await dataUrlReducida(completa, 768, 0.8).catch(() => completa));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.activa, foto]);
   const alternarLive = () => {
     if (live.activa) return live.terminar();
     if (conversando) terminarConversar();
@@ -1321,19 +1372,8 @@ export default function AssistantChat({
               ))}
             </p>
             <div className="nova-vivo-fila">
-              <button
-                className={`btn ghost small nova-vivo ${vivo ? "on" : ""}`}
-                onClick={alternarVivo}
-                aria-pressed={vivo}
-                aria-label={vivo ? "Apagar NOVA en vivo" : "Activar NOVA en vivo"}
-              >
-                <Radio size={15} aria-hidden /> En vivo
-              </button>
-              <button className="btn small nova-conversar" onClick={conversando ? () => terminarConversar() : iniciarConversar} aria-pressed={conversando}>
-                <AudioLines size={15} aria-hidden /> {conversando ? "Terminar" : "Conversar"}
-              </button>
-              <button className="btn ghost small nova-live-boton" onClick={alternarLive} aria-pressed={live.activa} title="A prueba: NOVA con el cerebro nuevo, que escucha, ve y habla en tiempo real">
-                <Sparkles size={15} aria-hidden /> {live.activa ? "Terminar en vivo" : "En vivo (nuevo)"}
+              <button className="btn small nova-conversar" onClick={alternarLive} aria-pressed={live.activa} title="Habla con NOVA en tiempo real: te escucha, te contesta y crea lo que le pidas">
+                <AudioLines size={15} aria-hidden /> {live.activa ? "Terminar" : "En vivo"}
               </button>
               {accion && (accion.tipo === "mensaje" || onVideo) && (
                 <button className="btn small" onClick={hacerFrase}>
@@ -1582,11 +1622,11 @@ export default function AssistantChat({
         <div className="composer-actions">
           <button
             type="button"
-            className={`send-btn nova-conv-boton${conversando ? " on" : ""}`}
-            onClick={conversando ? () => terminarConversar() : iniciarConversar}
-            title={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
-            aria-label={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
-            aria-pressed={conversando}
+            className={`send-btn nova-conv-boton${conversando || live.activa ? " on" : ""}`}
+            onClick={conversando ? () => terminarConversar() : alternarLive}
+            title={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
+            aria-label={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
+            aria-pressed={conversando || live.activa}
           >
             <AudioLines size={18} aria-hidden />
           </button>
