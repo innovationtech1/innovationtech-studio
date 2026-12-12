@@ -16,11 +16,15 @@ export default function FotoAdjunta({
   onFoto,
   disabled,
   redondo,
+  etiqueta = "Adjuntar foto",
+  conTexto,
 }: {
   foto: string | null;
   onFoto: (src: string | null) => void;
   disabled?: boolean;
   redondo?: boolean; // botón de solo icono (la caja del chat)
+  etiqueta?: string; // cómo se llama el botón (en el panel de NOVA: «Crear con mi foto»)
+  conTexto?: boolean; // en la caja del chat, el nombre se ve siempre junto al icono (en el celular no hay cursor)
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +44,7 @@ export default function FotoAdjunta({
   }
 
   return (
-    <span className={`foto-adj${redondo ? " redondo" : ""}`}>
+    <span className={`foto-adj${redondo ? " redondo" : ""}${conTexto ? " con-texto" : ""}`}>
       {foto && (
         <span className="foto-adj-previa">
           <img src={foto} alt={tr("Foto adjunta")} />
@@ -49,9 +53,9 @@ export default function FotoAdjunta({
           </button>
         </span>
       )}
-      <label className={`foto-adj-boton${disabled || ocupado ? " disabled" : ""}`} title={tr("Adjuntar foto")}>
+      <label className={`foto-adj-boton${disabled || ocupado ? " disabled" : ""}`} title={tr(etiqueta)}>
         {ocupado ? <Loader2 size={18} className="spin" aria-hidden /> : <ImagePlus size={18} aria-hidden />}
-        {redondo ? <span className="sr-only">Adjuntar foto</span> : <span>{foto ? "Cambiar foto" : "Adjuntar foto"}</span>}
+        {redondo ? <span className={conTexto ? undefined : "sr-only"}>{etiqueta}</span> : <span>{foto ? "Cambiar foto" : etiqueta}</span>}
         <input
           type="file"
           accept="image/*"

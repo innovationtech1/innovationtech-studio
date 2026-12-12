@@ -1497,3 +1497,50 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .sop-escribiendo { margin: 0; color: var(--fog); font-size: 14px; font-style: italic; }
 
 .adm-encabezado-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* NOVA con todas las habilidades: el video terminado dentro del chat */
+.nova-video-listo { margin-top: 10px; display: grid; gap: 8px; }
+.nova-video-listo video { width: 100%; max-width: 320px; max-height: 60vh; border-radius: 12px; background: #000; }
+
+/* NOVA en vivo (cerebro nuevo, a prueba) */
+.nova-live-camara { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; background: #000; flex: 0 0 auto; }
+
+/* NOVA al frente: sin pestañas a la vista; todo se le pide a NOVA y las secciones quedan en «Herramientas» */
+.solo-nova-barra { position: relative; display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+.solo-nova-velo { position: fixed; inset: 0; z-index: 60; }
+.solo-nova-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 61; min-width: 230px; display: grid; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: #0c1430; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+.solo-nova-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.solo-nova-menu button:hover, .solo-nova-menu button.active { background: rgba(255, 255, 255, 0.08); }
+.solo-nova-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line-soft); margin: 4px 0; }
+.solo-nova-barra .btn { margin-top: 0; }
+.app.solo-nova .tabs, .app.solo-nova .bottom-nav, .app.solo-nova .modos-texto { display: none; }
+
+/* El avance del video que NOVA está armando */
+.nova-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); font-size: 15px; }
+.nova-avance progress { flex: 1 1 120px; height: 8px; accent-color: #22c55e; }
+
+/* «Crear con mi foto» con su nombre a la vista en la caja del chat; en pantallas angostas los botones bajan a su renglón */
+.foto-adj.redondo.con-texto .foto-adj-boton { width: auto; height: 40px; padding: 0 14px; border-radius: 20px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .composer:has(.foto-adj.con-texto) { flex-wrap: wrap; }
+  .composer:has(.foto-adj.con-texto) textarea { flex: 1 1 100%; }
+  .composer:has(.foto-adj.con-texto) .composer-actions { margin-left: auto; }
+}
+
+/* Panel de NOVA con lo esencial: En vivo, Crear con mi foto, Cámara, escribir y enviar; lo demás en «Más» y en el menú */
+.app.solo-nova .nova-en-menu { display: none; }
+.caja-boton { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--deck); color: var(--paper); font: 600 14px var(--body); cursor: pointer; white-space: nowrap; }
+.caja-boton:hover { border-color: var(--signal); }
+.caja-boton.on { background: var(--signal); border-color: var(--signal); color: #fff; }
+.caja-boton:disabled { opacity: 0.55; cursor: default; }
+.msg-mas { margin-top: 4px; }
+.composer:has(.caja-boton) { flex-wrap: wrap; }
+.composer:has(.caja-boton) textarea { flex: 1 1 100%; }
+.composer:has(.caja-boton) .composer-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+
+/* Grabadora de NOVA: la nota de voz en la Galería y la barra mientras se graba */
+.gallery-voz { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--deck); color: var(--signal); }
+.nova-graba .nova-conv-punto { background: #ef4444; }
+.nova-grabacion { margin-top: 10px; display: grid; gap: 8px; }
+.nova-grabacion video { width: 100%; max-width: 420px; border-radius: 12px; background: #000; }
+.nova-grabacion audio { width: 100%; max-width: 420px; }

@@ -158,3 +158,132 @@ test("puente: responder «sí» o «no» a lo que el Director preguntó; sin pre
   assert.deepEqual(dichas, [true]);
   cerrar();
 });
+
+// ---------- NOVA con todas las habilidades: video desde cualquier pantalla ----------
+import { REGLAS_VIDEO_NUEVO, esDeshacer, hablaDeVideo, videoParaNova } from "./nova-video";
+
+test("deshacer: se reconoce la orden corta, no una frase que solo lo menciona", () => {
+  for (const o of ["deshaz", "Deshaz eso", "deshacer", "deshaz lo último", "regrésalo como estaba", "undo", "undo that"]) assert.equal(esDeshacer(o), true, o);
+  for (const o of ["ponle música", "deshaz el clip 2 y ponle otro texto más largo por favor", "no quiero deshacer nada de esto", ""]) assert.equal(esDeshacer(o), false, o);
+});
+
+test("hablaDeVideo: pedidos de video sí, lo demás no", () => {
+  for (const t of ["hazme un video de tacos", "Quiero un reel para Navidad", "ponle música alegre", "quítale los subtítulos", "que las fotos vayan al ritmo", "grábalo ya", "make me a video"]) assert.equal(hablaDeVideo(t), true, t);
+  for (const t of ["escríbeme un texto para Facebook", "créame una imagen de torta", "¿qué hora es?", ""]) assert.equal(hablaDeVideo(t), false, t);
+});
+
+test("videoParaNova: en el editor viaja el estado, como siempre", () => {
+  const proyecto = { estado: ESTADO, hallazgos: revisarVideo(ESTADO) };
+  const r = videoParaNova({ seccion: "Videos → Editor avanzado", pregunta: "hola", enCurso: false, proyecto });
+  assert.ok(r.video?.includes("Clip 1"));
+  assert.equal(r.crearVideo, undefined);
+});
+
+test("videoParaNova: fuera del editor, un mensaje sin relación no lleva nada de video", () => {
+  const proyecto = { estado: ESTADO, hallazgos: [] };
+  assert.deepEqual(videoParaNova({ seccion: "Imágenes", pregunta: "créame una imagen de torta", enCurso: false, proyecto }), {});
+  assert.deepEqual(videoParaNova({ seccion: "Textos → Asistente", pregunta: "hola", enCurso: false, proyecto: null }), {});
+});
+
+test("videoParaNova: fuera del editor y sin video armado, se le dice que puede crearlo", () => {
+  assert.deepEqual(videoParaNova({ seccion: "Textos → Asistente", pregunta: "hazme un video de tacos", enCurso: false, proyecto: null }), { crearVideo: true });
+  const vacio: Estado = { ...ESTADO, clips: [nuevoClip({})] };
+  assert.deepEqual(videoParaNova({ seccion: undefined, pregunta: "quiero un reel", enCurso: false, proyecto: { estado: vacio, hallazgos: [] } }), { crearVideo: true });
+});
+
+test("videoParaNova: fuera del editor con video armado, viaja su estado si habla de video o hay un pedido en curso", () => {
+  const proyecto = { estado: ESTADO, hallazgos: [] };
+  assert.ok(videoParaNova({ seccion: "Galería", pregunta: "ponle música alegre", enCurso: false, proyecto }).video);
+  assert.ok(videoParaNova({ seccion: "Galería", pregunta: "más corto", enCurso: true, proyecto }).video);
+});
+
+test("las reglas dicen cómo pedir un video nuevo, el ritmo, los estilos y deshacer", () => {
+  assert.match(REGLAS_VIDEO_NUEVO, /ORDEN AL DIRECTOR:/);
+  assert.match(REGLAS_VIDEO_NUEVO, /graba el video/);
+  assert.match(REGLAS_VIDEO, /ritmo/);
+  assert.match(REGLAS_VIDEO, /deshaz/i);
+  assert.ok(REGLAS_VIDEO_NUEVO.length < 900);
+});
+
+test("instruccionesNova: crearVideo agrega la regla corta y no el estado de ningún video", () => {
+  const con = instruccionesNova({ english: false, cuenta: null, crearVideo: true });
+  const sin = instruccionesNova({ english: false, cuenta: null });
+  assert.ok(con.includes(REGLAS_VIDEO_NUEVO));
+  assert.ok(!sin.includes(REGLAS_VIDEO_NUEVO));
+  assert.ok(!con.includes("El video que está armando"));
+});
+
+test("fraseDelDirector: el video terminado", () => {
+  assert.match(fraseDelDirector({ tipo: "video", texto: "Reel: tacos", url: "blob:x" }), /Galería/);
+});
+
+test("NOVA pregunta cuando no sabe qué crear, por escrito y por voz", () => {
+  for (const conversar of [false, true]) {
+    const s = instruccionesNova({ english: false, cuenta: null, conversar });
+    assert.match(s, /texto, una imagen o un video/);
+    assert.match(s, /una sola pregunta corta/);
+  }
+});
+
+// ---------- Lo que falló en la prueba real del 11 de diciembre ----------
+import { estadoTrasAviso, preguntaPorElVideo, respuestaDeEstado, limpiarEstadoVideo, type EstadoVideoNova } from "./nova-video";
+import { imagenPedida, sinCrearImagen } from "./nova-sugerencias";
+
+test("la orden se entiende aunque el modelo la escriba en la misma línea que «Va.»", () => {
+  const t = "Va. ORDEN AL DIRECTOR: arma un video de 30 segundos de tacos con 4 imágenes, voz en off y música alegre, y graba el video.";
+  assert.equal(ordenPedida(t), "arma un video de 30 segundos de tacos con 4 imágenes, voz en off y música alegre, y graba el video.");
+  assert.equal(sinOrden(t), "Va.");
+  assert.equal(sinOrden("Claro.\nVa. Orden al Director: ponle música\nGracias"), "Claro.\nVa.\nGracias");
+  assert.equal(ordenPedida("El Director aplica los cambios que le pidas."), null);
+});
+
+test("mientras llega la respuesta, la etiqueta a medias tampoco se ve cuando viene en la misma línea", () => {
+  assert.equal(sinOrden("Va. ORDEN AL DIR"), "Va.");
+  assert.equal(sinOrden("Va. ORDEN"), "Va. ORDEN"); // muy corto para saberlo: una palabra suelta no se esconde
+});
+
+test("la imagen se crea aunque la etiqueta venga en la misma línea o mal escrita", () => {
+  assert.equal(imagenPedida("Va. CREATAR IMAGEN: Un estudio de creación de contenido"), "Un estudio de creación de contenido");
+  assert.equal(sinCrearImagen("Va. CREATAR IMAGEN: Un estudio de creación de contenido"), "Va.");
+  assert.equal(imagenPedida("Va. CREAR UNA IMAGEN: tacos"), "tacos");
+  assert.equal(imagenPedida("Puedo crear una imagen: dime de qué."), null); // prosa normal, no es la etiqueta
+  assert.equal(imagenPedida("CREAR IMAGEN: torta"), "torta");
+});
+
+test("estado del video: sigue a los avisos del Director", () => {
+  assert.equal(estadoTrasAviso({ tipo: "costo", texto: "x" }), "costo");
+  assert.equal(estadoTrasAviso({ tipo: "hecho", texto: "x", grabando: true }), "trabajando");
+  assert.equal(estadoTrasAviso({ tipo: "hecho", texto: "x" }), "nada");
+  assert.equal(estadoTrasAviso({ tipo: "video", texto: "x" }), "listo");
+  assert.equal(estadoTrasAviso({ tipo: "error", texto: "x" }), "error");
+  assert.equal(estadoTrasAviso({ tipo: "cancelado", texto: "" }), "nada");
+});
+
+test("preguntar por el video se reconoce; pedir uno nuevo no", () => {
+  for (const t of ["Okay sigo a la espera del video", "Y dónde está el video", "Quiero ver el video estoy esperando", "Y qué esperas porque no veo nada", "Quiero ver la vista previa aquí en el panel", "¿ya está?", "no lo veo", "cuánto falta"]) assert.equal(preguntaPorElVideo(t), true, t);
+  for (const t of ["hazme un video de tacos", "quiero ver un video nuevo de mi negocio, hazlo de 30 segundos con música", "sí", "ponle música alegre", "hola", ""]) assert.equal(preguntaPorElVideo(t), false, t);
+});
+
+test("la respuesta sale del estado real, nunca inventada", () => {
+  assert.match(respuestaDeEstado("nada"), /no hay ningún video en proceso/);
+  assert.match(respuestaDeEstado("pedido"), /Director/);
+  assert.match(respuestaDeEstado("costo", "Esta orden usa 1 voz. ¿Lo hago? Di «sí» o «no»."), /espera tu respuesta.*¿Lo hago\?/);
+  assert.match(respuestaDeEstado("trabajando"), /grabando/);
+  assert.match(respuestaDeEstado("listo"), /Galería/);
+  assert.match(respuestaDeEstado("error"), /no se pudo/);
+});
+
+test("el estado real viaja a NOVA con la orden de no inventar", () => {
+  const s = instruccionesNova({ english: false, cuenta: null, crearVideo: true, videoEstado: "trabajando" });
+  assert.match(s, /Estado real del video ahora: se está grabando/);
+  assert.match(s, /Nunca digas que un video está listo/);
+  assert.equal(limpiarEstadoVideo("listo"), "listo");
+  assert.equal(limpiarEstadoVideo("lo que sea"), undefined);
+  const e: EstadoVideoNova = "nada";
+  assert.ok(!instruccionesNova({ english: false, cuenta: null }).includes("Estado real del video"), e);
+});
+
+test("las reglas piden la orden en su propia línea y no inventar el tema", () => {
+  assert.match(REGLAS_VIDEO_NUEVO, /en su propia línea/);
+  assert.match(REGLAS_VIDEO_NUEVO, /nunca inventes el tema/i);
+});

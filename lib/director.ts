@@ -27,6 +27,7 @@ import { TRANSICIONES, esDuracionTransicion, esTransicion, nombreTransicion, typ
 export const MAX_ACCIONES = 20;
 export { MAX_ORDEN } from "./orden";
 import { MAX_ORDEN } from "./orden";
+import { ESTILOS_MONTAJE, aplicarEstilo, type IdEstilo } from "./estilos-montaje";
 // Al armar un video cada foto dura de 7 a 10 s: pocas imágenes, bien aprovechadas (se gasta menos)
 export const FOTO_DIRECTOR = 8;
 export const MIN_FOTO_DIRECTOR = 7;
@@ -61,6 +62,8 @@ export type Accion =
   | { tipo: "voz"; genero?: "mujer" | "hombre"; voz?: string; generar?: boolean; quitar?: boolean }
   | { tipo: "subtitulos"; activar: boolean }
   | { tipo: "musica"; activar?: boolean; estilo?: string; volumen?: number | "subir" | "bajar" }
+  | { tipo: "estilo_montaje"; valor: IdEstilo } // transiciones de un toque para todo el video
+  | { tipo: "al_ritmo" } // las fotos cambian al ritmo de la música
   | { tipo: "vista_previa" }
   | { tipo: "crear_video" }
   | { tipo: "generar_ia" }; // genera las tomas con IA de las fotos marcadas y graba el video
@@ -84,6 +87,8 @@ export const TIPOS_DE_ACCION: Accion["tipo"][] = [
   "voz",
   "subtitulos",
   "musica",
+  "estilo_montaje",
+  "al_ritmo",
   "vista_previa",
   "crear_video",
   "generar_ia",
@@ -240,6 +245,10 @@ function validarUna(a: Cruda, cat: Catalogo): Accion | null {
       else if (num(a.volumen) !== null) r.volumen = entre(num(a.volumen)!, 0, 100);
       return Object.keys(r).length > 1 ? r : null;
     }
+    case "estilo_montaje":
+      return ESTILOS_MONTAJE.some((e) => e.id === a.valor) ? { tipo: "estilo_montaje", valor: a.valor as IdEstilo } : null;
+    case "al_ritmo":
+      return { tipo: "al_ritmo" };
     case "vista_previa":
       return { tipo: "vista_previa" };
     case "crear_video":
@@ -292,6 +301,7 @@ export type Pendiente =
   | { tipo: "imagen"; clipId: string; descripcion: string }
   | { tipo: "voz"; ajustarFotos: boolean } // ajustarFotos: al generarla, repartir las fotos para cubrirla (al armar)
   | { tipo: "quitar_voz" }
+  | { tipo: "ritmo" } // medir la música y repartir las fotos a su ritmo (gratis)
   | { tipo: "vista_previa" }
   | { tipo: "crear_video" }
   | { tipo: "generar_ia"; tomas: number }; // tomas: cuántas fotos animadas se pedirán (las ya generadas no se cobran)
@@ -310,6 +320,7 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   let voz: { ajustarFotos: boolean } | null = null;
   let quitarVoz = false;
   let final: "vista_previa" | "crear_video" | null = null;
+  let alRitmo = false;
   let generarIa = false;
 
   const aviso = (t: string) => void (avisos.includes(t) || avisos.push(t));
@@ -595,6 +606,13 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
       case "crear_video":
         final = "crear_video";
         break;
+      case "estilo_montaje":
+        clips = aplicarEstilo(clips, a.valor);
+        hecho.push(`Puse el estilo de transiciones «${ESTILOS_MONTAJE.find((e) => e.id === a.valor)!.nombre}» en todo el video`);
+        break;
+      case "al_ritmo":
+        alRitmo = true;
+        break;
       case "generar_ia":
         if (!permisos.ia) aviso("Inicia sesión para animar fotos con IA");
         else generarIa = true;
@@ -607,6 +625,12 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   for (const c of clips) if (imagenes.has(c.id)) pendientes.push({ tipo: "imagen", clipId: c.id, descripcion: imagenes.get(c.id)! });
   if (voz) pendientes.push({ tipo: "voz", ajustarFotos: (voz as { ajustarFotos: boolean }).ajustarFotos });
   else if (quitarVoz) pendientes.push({ tipo: "quitar_voz" });
+  // El ritmo se decide con la música que quedó puesta al final de la orden
+  if (alRitmo && !aj.musica) aviso("Primero ponle música: sin música no hay ritmo que seguir");
+  else if (alRitmo) {
+    pendientes.push({ tipo: "ritmo" });
+    hecho.push("Pondré tus fotos al ritmo de la música");
+  }
   // Generar las tomas ya graba el video al terminar: manda sobre la vista previa y «crear video»
   const tomas = clips.filter((c) => c.tipo === "toma" && tendraFoto(c)).length;
   if (generarIa && tomas === 0) aviso("Marca primero qué fotos animar con IA");
@@ -696,6 +720,8 @@ export function instruccionesDirector(o: {
     '- {"tipo": "voz", "genero": "mujer" | "hombre", "voz": "id", "generar": true, "quitar": true}: elige la voz, la genera o la quita (pon solo los campos que hagan falta).',
     '- {"tipo": "subtitulos", "activar": true | false}',
     '- {"tipo": "musica", "activar": true | false, "estilo": "id", "volumen": 0 a 100 | "subir" | "bajar"}',
+    '- {"tipo": "estilo_montaje", "valor": "rapido" | "suave" | "dinamico"}: un estilo de transiciones para todo el video (rápido: cortes secos; suave: fundidos lentos; dinámico: movimiento variado). Úsala cuando pidan un estilo o ritmo de montaje, no una transición concreta.',
+    '- {"tipo": "al_ritmo"}: las fotos cambian al ritmo de la música (el video necesita música).',
     '- {"tipo": "vista_previa"}: muestra el video sin grabarlo.',
     '- {"tipo": "crear_video"}: graba el video final. Úsala solo si piden crearlo, grabarlo o exportarlo ya.',
     "",

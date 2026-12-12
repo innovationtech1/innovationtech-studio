@@ -11,7 +11,7 @@ const FILES = "archivos";
 
 export type StoredItem = {
   id: string;
-  kind: "imagen" | "video";
+  kind: "imagen" | "video" | "voz" | "pantalla";
   prompt: string;
   date: string;
   blob?: Blob; // el archivo en sí

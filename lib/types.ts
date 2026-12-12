@@ -18,7 +18,7 @@ export type Settings = {
 
 export type Item = {
   id?: string;
-  kind: "imagen" | "video";
+  kind: "imagen" | "video" | "voz" | "pantalla"; // voz y pantalla: grabaciones hechas con la grabadora de NOVA
   url: string;
   prompt: string;
   date: string;

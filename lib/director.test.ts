@@ -429,7 +429,7 @@ const instr = (extra: Partial<Parameters<typeof instruccionesDirector>[0]> = {})
 
 test("instrucciones: nombran todo el catálogo y las reglas de costo", () => {
   const { system } = instr();
-  assert.equal(TIPOS_DE_ACCION.length, 21);
+  assert.equal(TIPOS_DE_ACCION.length, 23);
   for (const t of TIPOS_DE_ACCION) assert.ok(system.includes(`"${t}"`), `falta ${t}`);
   assert.match(system, /Responde SOLO con un objeto JSON/);
   assert.ok(system.includes("pop") && system.includes("lofi") && system.includes("es-selena"));
@@ -644,4 +644,40 @@ test("«que dure 30 segundos»: con fotos ya puestas se reparte el tiempo y no s
   const { system } = instr();
   assert.match(system, /usa SOLO "duracion_total"/);
   assert.match(system, /"que dure 30 segundos con música alegre"/);
+});
+
+// ---------- Estilos de montaje y fotos al ritmo, por orden ----------
+const fotosR = (n: number): Clip[] => Array.from({ length: n }, () => nuevoClip({ image: "data:image/png;base64,AA", segundos: 8 }));
+const ajR = (extra: Partial<Ajustes> = {}): Ajustes =>
+  ({ tema: "t", formato: "9:16", negocio: "", cta: "", guion: "", vozId: "es-selena", hayVoz: false, subtitulos: false, musica: true, estilo: "pop", volumen: 0.6, ...extra }) as Ajustes;
+
+test("estilo_montaje: valida el estilo y lo pone en todos los clips", () => {
+  assert.deepEqual(una({ tipo: "estilo_montaje", valor: "rapido" }), { tipo: "estilo_montaje", valor: "rapido" });
+  descartada({ tipo: "estilo_montaje", valor: "loco" });
+  const r = aplicarAcciones({ clips: fotosR(3), ajustes: ajR() }, [{ tipo: "estilo_montaje", valor: "suave" }], cat, { voz: true, ia: true });
+  assert.ok(r.estado.clips.every((c) => c.transicion === "fundido" && c.transicionDur === "lenta"));
+  assert.equal(r.hecho.length, 1);
+  assert.deepEqual(r.pendientes, []);
+});
+
+test("al_ritmo: con música queda pendiente medir el ritmo; sin música avisa y no deja nada", () => {
+  assert.deepEqual(una({ tipo: "al_ritmo" }), { tipo: "al_ritmo" });
+  const con = aplicarAcciones({ clips: fotosR(3), ajustes: ajR() }, [{ tipo: "al_ritmo" }], cat, { voz: true, ia: true });
+  assert.deepEqual(con.pendientes, [{ tipo: "ritmo" }]);
+  assert.deepEqual(costoDe(con.pendientes), { imagenes: 0, voces: 0, tomas: 0 });
+  const sin = aplicarAcciones({ clips: fotosR(3), ajustes: ajR({ musica: false }) }, [{ tipo: "al_ritmo" }], cat, { voz: true, ia: true });
+  assert.deepEqual(sin.pendientes, []);
+  assert.equal(sin.avisos.length, 1);
+});
+
+test("al_ritmo va antes de grabar el video", () => {
+  const r = aplicarAcciones({ clips: fotosR(2), ajustes: ajR() }, [{ tipo: "crear_video" }, { tipo: "al_ritmo" }], cat, { voz: true, ia: true });
+  assert.deepEqual(r.pendientes.map((p) => p.tipo), ["ritmo", "crear_video"]);
+});
+
+test("las instrucciones del Director traen las acciones nuevas", () => {
+  const { system } = instruccionesDirector({ resumen: {}, estilos: [], voces: [] });
+  assert.match(system, /"estilo_montaje"/);
+  assert.match(system, /"al_ritmo"/);
+  assert.ok(TIPOS_DE_ACCION.includes("estilo_montaje") && TIPOS_DE_ACCION.includes("al_ritmo"));
 });
