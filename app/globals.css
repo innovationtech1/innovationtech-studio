@@ -1518,3 +1518,22 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 /* El avance del video que NOVA está armando */
 .nova-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); font-size: 15px; }
 .nova-avance progress { flex: 1 1 120px; height: 8px; accent-color: #22c55e; }
+
+/* «Crear con mi foto» con su nombre a la vista en la caja del chat; en pantallas angostas los botones bajan a su renglón */
+.foto-adj.redondo.con-texto .foto-adj-boton { width: auto; height: 40px; padding: 0 14px; border-radius: 20px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .composer:has(.foto-adj.con-texto) { flex-wrap: wrap; }
+  .composer:has(.foto-adj.con-texto) textarea { flex: 1 1 100%; }
+  .composer:has(.foto-adj.con-texto) .composer-actions { margin-left: auto; }
+}
+
+/* Panel de NOVA con lo esencial: En vivo, Crear con mi foto, Cámara, escribir y enviar; lo demás en «Más» y en el menú */
+.app.solo-nova .nova-en-menu { display: none; }
+.caja-boton { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--deck); color: var(--paper); font: 600 14px var(--body); cursor: pointer; white-space: nowrap; }
+.caja-boton:hover { border-color: var(--signal); }
+.caja-boton.on { background: var(--signal); border-color: var(--signal); color: #fff; }
+.caja-boton:disabled { opacity: 0.55; cursor: default; }
+.msg-mas { margin-top: 4px; }
+.composer:has(.caja-boton) { flex-wrap: wrap; }
+.composer:has(.caja-boton) textarea { flex: 1 1 100%; }
+.composer:has(.caja-boton) .composer-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }

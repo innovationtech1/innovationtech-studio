@@ -16,7 +16,7 @@ import { usePersistentState } from "@/lib/persist";
 import { useGallery } from "@/lib/use-gallery";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -430,6 +430,19 @@ export default function Home() {
                 <button key={id} role="menuitem" className={tab === id && !enCasa ? "active" : ""} onClick={() => (setMenuNova(false), go(id))}>
                   <Icon size={18} strokeWidth={1.9} aria-hidden />
                   {label}
+                </button>
+              ))}
+              <hr />
+              {(
+                [
+                  ["conversaciones", History, "Mis conversaciones"],
+                  ["nueva", MessageSquarePlus, "Conversación nueva"],
+                  ["ajustes", SlidersHorizontal, "Ajustes de NOVA"],
+                ] as const
+              ).map(([que, Icono, texto]) => (
+                <button key={que} role="menuitem" onClick={() => (setMenuNova(false), aNova(), setTimeout(() => window.dispatchEvent(new CustomEvent("nova:menu", { detail: que })), 50))}>
+                  <Icono size={18} strokeWidth={1.9} aria-hidden />
+                  {texto}
                 </button>
               ))}
               <hr />

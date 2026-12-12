@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Camera,
+import { MoreHorizontal, Camera,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -884,6 +884,8 @@ export default function AssistantChat({
 
   // ---------- NOVA en vivo (cerebro nuevo, a prueba): voz en tiempo real con herramientas (lib/nova-live.ts) ----------
   const [avisoLive, setAvisoLive] = useState("");
+  const [mas, setMas] = useState<string | null>(null); // qué «Más» está abierto (t = texto, i = imagen, v = video + lugar)
+  const camaraAlConectar = useRef(false); // «Cámara» tocada antes de empezar: se enciende en cuanto NOVA conecte
   const sinLive = useRef(false); // el cerebro nuevo no está disponible ahora: toca usar el respaldo
   // Deja escrito en la conversación lo que se dijo o se hizo en vivo; devuelve dónde quedó
   const anotarLive = (m: Msg): { id: string; lugar: number } => {
@@ -993,6 +995,30 @@ export default function AssistantChat({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.activa, foto]);
+  // «Cámara»: si aún no hablan en vivo, empieza la conversación y enciende la cámara en cuanto conecte
+  const alternarCamaraLive = () => {
+    if (live.activa) return void live.alternarCamara();
+    camaraAlConectar.current = true;
+    alternarLive();
+  };
+  useEffect(() => {
+    if (live.estado === "apagada") camaraAlConectar.current = false;
+    if (live.estado !== "escuchando" || !camaraAlConectar.current) return;
+    camaraAlConectar.current = false;
+    void liveRef.current.alternarCamara();
+  }, [live.estado]);
+  // Con NOVA al frente, «Conversaciones», «Nueva» y los ajustes se abren desde el menú de la página
+  useEffect(() => {
+    const oir = (e: Event) => {
+      const que = (e as CustomEvent<string>).detail;
+      if (que === "conversaciones") setShowHistory(true);
+      else if (que === "nueva") newChat();
+      else if (que === "ajustes") setAjustes(true);
+    };
+    window.addEventListener("nova:menu", oir);
+    return () => window.removeEventListener("nova:menu", oir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const alternarLive = () => {
     if (live.activa) return live.terminar();
     if (conversando) terminarConversar();
@@ -1221,14 +1247,14 @@ export default function AssistantChat({
               {encoger.encogida ? "Abrir a NOVA" : "Encoger"}
             </button>
           )}
-          <button className="btn ghost small" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
+          <button className="btn ghost small nova-en-menu" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
             <History size={16} aria-hidden /> Conversaciones
           </button>
-          <button className="btn ghost small" onClick={newChat}>
+          <button className="btn ghost small nova-en-menu" onClick={newChat}>
             <MessageSquarePlus size={16} aria-hidden /> Nueva
           </button>
           <button
-            className="btn ghost small nova-engrane"
+            className="btn ghost small nova-engrane nova-en-menu"
             onClick={() => setAjustes((v) => !v)}
             aria-expanded={ajustes}
             title="Ajustes de NOVA"
@@ -1415,6 +1441,13 @@ export default function AssistantChat({
                 </div>
                 {m.content && !(streaming && i === messages.length - 1) && (
                   <div className="msg-actions">
+                    <button onClick={() => setMas(mas === `t${i}` ? null : `t${i}`)} aria-expanded={mas === `t${i}`} title="Copiar, escuchar, llevar al editor…">
+                      <MoreHorizontal size={15} aria-hidden /> Más
+                    </button>
+                  </div>
+                )}
+                {m.content && !(streaming && i === messages.length - 1) && mas === `t${i}` && (
+                  <div className="msg-actions msg-mas">
                     <button onClick={() => copy(i, m.content)} title="Copiar">
                       {copied === i ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
                       {copied === i ? "Copiado" : "Copiar"}
@@ -1457,6 +1490,12 @@ export default function AssistantChat({
                           <button onClick={() => descargarImagen(m.imagen!)}>
                             <Download size={15} aria-hidden /> Descargar
                           </button>
+                          <CompartirBotones src={imagenDe(m.imagen)} nombre="imagen-studio.png" compacto />
+                          <button onClick={() => setMas(mas === `i${i}` ? null : `i${i}`)} aria-expanded={mas === `i${i}`} title="Editar, usar en un video, otra versión…">
+                            <MoreHorizontal size={15} aria-hidden /> Más
+                          </button>
+                        </div>
+                        <div className="msg-actions msg-mas" hidden={mas !== `i${i}`}>
                           {onEditarImagen && (
                             <button onClick={() => onEditarImagen(imagenDe(m.imagen!))}>
                               <PenLine size={15} aria-hidden /> Editar
@@ -1488,6 +1527,11 @@ export default function AssistantChat({
                       </a>
                       <CompartirBotones src={videosListos.current.get(m.video.id)!} nombre={m.video.nombre} compacto />
                       {onAbrirEditor && (
+                        <button type="button" className="btn ghost small" onClick={() => setMas(mas === `v${i}` ? null : `v${i}`)} aria-expanded={mas === `v${i}`}>
+                          <MoreHorizontal size={15} aria-hidden /> Más
+                        </button>
+                      )}
+                      {onAbrirEditor && mas === `v${i}` && (
                         <button type="button" className="btn ghost small" onClick={onAbrirEditor}>
                           <Clapperboard size={15} aria-hidden /> Abrir en el editor
                         </button>
@@ -1622,13 +1666,15 @@ export default function AssistantChat({
         <div className="composer-actions">
           <button
             type="button"
-            className={`send-btn nova-conv-boton${conversando || live.activa ? " on" : ""}`}
+            className={`caja-boton nova-conv-boton${conversando || live.activa ? " on" : ""}`}
             onClick={conversando ? () => terminarConversar() : alternarLive}
             title={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
-            aria-label={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
             aria-pressed={conversando || live.activa}
           >
-            <AudioLines size={18} aria-hidden />
+            <AudioLines size={18} aria-hidden /> {conversando || live.activa ? "Terminar" : "En vivo"}
+          </button>
+          <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={alternarCamaraLive} aria-pressed={live.camara} disabled={conversando} title="Enséñale algo a NOVA con tu cámara mientras hablan en vivo">
+            <Camera size={18} aria-hidden /> Cámara
           </button>
           <MicButton
             cfHeaders={cfHeaders}
@@ -1640,7 +1686,7 @@ export default function AssistantChat({
             onInterim={setInterim}
             onText={(t) => setInput((v) => (v && !v.endsWith(" ") ? `${v} ${t}` : v + t))}
           />
-          <FotoAdjunta redondo etiqueta="Crear con mi foto" foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
+          <FotoAdjunta redondo conTexto etiqueta="Crear con mi foto" foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
           {streaming ? (
             <button type="button" className="send-btn stop" onClick={() => abort.current?.abort()} title="Detener" aria-label="Detener">
               <Square size={14} fill="currentColor" aria-hidden />
