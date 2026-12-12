@@ -25,6 +25,28 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
     parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere." } }, required: ["pedido"] },
   },
   {
+    name: "mostrar_texto",
+    description: "Deja escrito en el chat un texto listo para copiar: una publicación, un anuncio, un guion, una lista de ideas. Úsala cuando la persona pida un texto; por voz di solo que ya quedó escrito.",
+    parameters: { type: "OBJECT", properties: { texto: { type: "STRING", description: "El texto completo, listo para publicar, en el idioma de la persona." } }, required: ["texto"] },
+  },
+  {
+    name: "usar_foto",
+    description: "Trabaja sobre la última foto que la persona adjuntó o la última imagen creada: la adapta con un cambio, mejora su calidad o crea una idea nueva tomándola de referencia.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        accion: { type: "STRING", description: "Una de: adaptar (cambiar algo de la foto), mejorar (subir su calidad), idea (imagen nueva con la foto de referencia)." },
+        pedido: { type: "STRING", description: "Para adaptar: el cambio, en inglés. Para idea: lo que debe verse, en inglés. Para mejorar: vacío." },
+      },
+      required: ["accion"],
+    },
+  },
+  {
+    name: "abrir_seccion",
+    description: "Abre una sección de Studio cuando la persona pida ir a ella o ver algo ahí.",
+    parameters: { type: "OBJECT", properties: { seccion: { type: "STRING", description: "Una de: textos, imagenes, editor, videos, galeria, marca, configuracion, nova." } }, required: ["seccion"] },
+  },
+  {
     name: "responder_costo",
     description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
     parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
@@ -35,7 +57,8 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
 export const REGLAS_LIVE = [
   "## En vivo",
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
-  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes y crear_video para videos. Nunca digas que no puedes crear imágenes o videos: los hace Studio cuando llamas a la herramienta.",
+  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
+  "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
   "Si [Studio] trae una pregunta de costo, pregúntale a la persona si lo hace; con su respuesta llama a responder_costo. Nunca aceptes un costo por tu cuenta.",
@@ -64,6 +87,13 @@ export const mensajeTexto = (texto: string) => ({ realtimeInput: { text: texto }
 export const respuestaHerramienta = (id: string, nombre: string, resultado: Record<string, unknown>) => ({
   toolResponse: { functionResponses: [{ id, name: nombre, response: { result: resultado } }] },
 });
+
+export const SECCIONES_LIVE = ["textos", "imagenes", "editor", "videos", "galeria", "marca", "configuracion", "nova"] as const;
+export type SeccionLive = (typeof SECCIONES_LIVE)[number];
+const llano = (x: unknown) => (typeof x === "string" ? x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() : "");
+// Lo que el modelo mandó como sección o como acción, ya revisado (o null si no es ninguna de las que existen)
+export const seccionLive = (x: unknown): SeccionLive | null => SECCIONES_LIVE.find((s) => s === llano(x)) ?? null;
+export const accionFotoLive = (x: unknown): "adaptar" | "mejorar" | "idea" | null => (["adaptar", "mejorar", "idea"] as const).find((a) => a === llano(x)) ?? null;
 
 export type EventoLive =
   | { tipo: "lista" } // la sesión quedó configurada: ya se puede hablar

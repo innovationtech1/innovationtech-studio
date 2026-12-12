@@ -539,6 +539,11 @@ export default function Home() {
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
           onVideo={() => (setNovaPanel(false), go("video"))}
           onAbrirEditor={() => (setNovaPanel(false), setVideoMode("video"), go("video"))}
+          onIr={(seccion) => {
+            setNovaPanel(false);
+            if (seccion === "nova") return aNova();
+            go(({ textos: "texto", imagenes: "imagen", editor: "editor", videos: "video", galeria: "galeria", marca: "marca", configuracion: "config" } as const)[seccion]);
+          }}
         />
       </div>
       {nova.boton && ready && (

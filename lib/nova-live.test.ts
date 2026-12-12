@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
+import { accionFotoLive, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
 
 test("la conexión usa el token corto, nunca la clave", () => {
   const u = urlLive("auth_tokens/abc 1");
@@ -12,13 +12,13 @@ test("el primer mensaje configura modelo, voz, instrucciones, herramientas y tra
   assert.equal(setup.model, `models/${MODELO_LIVE}`);
   assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
   assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
-  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "responder_costo"]);
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "responder_costo"]);
   assert.deepEqual(setup.inputAudioTranscription, {});
   assert.deepEqual(setup.outputAudioTranscription, {});
 });
 
 test("las herramientas piden lo mínimo y lo exigen", () => {
-  const [img, vid, costo] = HERRAMIENTAS_LIVE;
+  const [img, vid, , , , costo] = HERRAMIENTAS_LIVE;
   assert.deepEqual(img.parameters.required, ["descripcion"]);
   assert.deepEqual(vid.parameters.required, ["pedido"]);
   assert.deepEqual(costo.parameters.required, ["aceptar"]);
@@ -72,4 +72,13 @@ test("audio: de la voz del micrófono a PCM de 16 kHz y de vuelta", () => {
   assert.deepEqual(deBase64(ida), new Uint8Array(pcm.buffer));
   const f = floatDePcm16(aBase64(new Uint8Array(new Int16Array([0, 16384, -32768]).buffer)));
   assert.deepEqual(Array.from(f), [0, 0.5, -1]);
+});
+
+test("lo que manda el modelo se revisa: secciones y acciones de foto que existen, con o sin acentos", () => {
+  assert.equal(seccionLive("Galería"), "galeria");
+  assert.equal(seccionLive(" VIDEOS "), "videos");
+  assert.equal(seccionLive("ajustes secretos"), null);
+  assert.equal(accionFotoLive("Mejorar"), "mejorar");
+  assert.equal(accionFotoLive("borrar"), null);
+  assert.equal(accionFotoLive(undefined), null);
 });
