@@ -1501,3 +1501,6 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 /* NOVA con todas las habilidades: el video terminado dentro del chat */
 .nova-video-listo { margin-top: 10px; display: grid; gap: 8px; }
 .nova-video-listo video { width: 100%; max-width: 320px; max-height: 60vh; border-radius: 12px; background: #000; }
+
+/* NOVA en vivo (cerebro nuevo, a prueba) */
+.nova-live-camara { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; background: #000; flex: 0 0 auto; }

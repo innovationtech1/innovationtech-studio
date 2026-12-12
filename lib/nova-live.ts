@@ -1,0 +1,143 @@
+// NOVA en vivo (cerebro nuevo, a prueba): una conversación de voz en tiempo real con un modelo multimodal nativo
+// (Gemini Live). El modelo escucha, ve y habla; las «manos» son las herramientas que Studio ya tiene.
+// Aquí vive lo que no toca el navegador: los mensajes que se mandan, cómo se leen los que llegan y el audio.
+
+export const MODELO_LIVE = "gemini-3.8-live";
+export const RITMO_ENTRADA = 16000; // lo que el modelo escucha: PCM de 16 bits a 16 kHz
+export const RITMO_SALIDA = 24000; // lo que el modelo habla: PCM de 16 bits a 24 kHz
+
+// El navegador se conecta con un token corto que entrega el servidor: la clave nunca sale de ahí
+export const urlLive = (token: string): string =>
+  `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`;
+
+type Herramienta = { name: string; description: string; parameters: { type: "OBJECT"; properties: Record<string, { type: string; description: string }>; required: string[] } };
+
+// Las manos de NOVA en esta prueba. Cada una llama a algo que Studio ya hace.
+export const HERRAMIENTAS_LIVE: Herramienta[] = [
+  {
+    name: "crear_imagen",
+    description: "Crea una imagen nueva y la muestra en el chat. Úsala cuando la persona pida una imagen, foto, diseño o anuncio.",
+    parameters: { type: "OBJECT", properties: { descripcion: { type: "STRING", description: "Lo que debe verse en la imagen, con detalle, en inglés." } }, required: ["descripcion"] },
+  },
+  {
+    name: "crear_video",
+    description: "Le pide al Director de Studio que arme y grabe un video con fotos, textos, voz y música. Úsala cuando la persona pida un video o un reel, o un cambio al video que ya se armó.",
+    parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere." } }, required: ["pedido"] },
+  },
+  {
+    name: "responder_costo",
+    description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
+    parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
+  },
+];
+
+// Lo que se suma a las instrucciones de NOVA cuando habla en vivo
+export const REGLAS_LIVE = [
+  "## En vivo",
+  "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
+  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes y crear_video para videos. Nunca digas que no puedes crear imágenes o videos: los hace Studio cuando llamas a la herramienta.",
+  "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video termina con «y graba el video».",
+  "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
+  "Si [Studio] trae una pregunta de costo, pregúntale a la persona si lo hace; con su respuesta llama a responder_costo. Nunca aceptes un costo por tu cuenta.",
+  "Si la cámara está encendida, ves lo que la persona te muestra: descríbelo solo si te lo pide o si hace falta para ayudarle.",
+].join("\n");
+
+export function mensajeSetup(o: { instrucciones: string; voz?: string }) {
+  return {
+    setup: {
+      model: `models/${MODELO_LIVE}`,
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        ...(o.voz ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voz } } } } : {}),
+      },
+      systemInstruction: { parts: [{ text: o.instrucciones }] },
+      tools: [{ functionDeclarations: HERRAMIENTAS_LIVE }],
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+    },
+  };
+}
+
+export const mensajeAudio = (base64: string) => ({ realtimeInput: { audio: { data: base64, mimeType: `audio/pcm;rate=${RITMO_ENTRADA}` } } });
+export const mensajeFoto = (jpegBase64: string) => ({ realtimeInput: { video: { data: jpegBase64, mimeType: "image/jpeg" } } });
+export const mensajeTexto = (texto: string) => ({ realtimeInput: { text: texto } });
+export const respuestaHerramienta = (id: string, nombre: string, resultado: Record<string, unknown>) => ({
+  toolResponse: { functionResponses: [{ id, name: nombre, response: { result: resultado } }] },
+});
+
+export type EventoLive =
+  | { tipo: "lista" } // la sesión quedó configurada: ya se puede hablar
+  | { tipo: "audio"; data: string } // un trozo de la voz de NOVA (PCM en base64)
+  | { tipo: "dijo"; quien: "persona" | "nova"; texto: string } // lo dicho, en texto, para el chat
+  | { tipo: "interrumpida" } // la persona habló encima: hay que callar lo que quedaba por sonar
+  | { tipo: "turno" } // NOVA terminó de contestar
+  | { tipo: "herramienta"; id: string; nombre: string; args: Record<string, unknown> }
+  | { tipo: "cancelar"; ids: string[] }
+  | { tipo: "adios" }; // el servidor va a cerrar la sesión
+
+const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
+const texto = (x: unknown): string => (typeof obj(x)?.text === "string" ? (obj(x)!.text as string) : "");
+
+// Un mensaje del servidor puede traer varias cosas: se devuelven en el orden en que hay que atenderlas
+export function leerServidor(crudo: unknown): EventoLive[] {
+  const m = obj(crudo);
+  if (!m) return [];
+  const ev: EventoLive[] = [];
+  if (m.setupComplete) ev.push({ tipo: "lista" });
+  const sc = obj(m.serverContent);
+  if (sc) {
+    if (sc.interrupted === true) ev.push({ tipo: "interrumpida" });
+    const partes = obj(sc.modelTurn)?.parts;
+    for (const p of Array.isArray(partes) ? partes : []) {
+      const data = obj(obj(p)?.inlineData)?.data;
+      if (typeof data === "string" && data) ev.push({ tipo: "audio", data });
+    }
+    if (texto(sc.inputTranscription)) ev.push({ tipo: "dijo", quien: "persona", texto: texto(sc.inputTranscription) });
+    if (texto(sc.outputTranscription)) ev.push({ tipo: "dijo", quien: "nova", texto: texto(sc.outputTranscription) });
+    if (sc.turnComplete === true) ev.push({ tipo: "turno" });
+  }
+  const llamadas = obj(m.toolCall)?.functionCalls;
+  for (const c of Array.isArray(llamadas) ? llamadas : []) {
+    const f = obj(c);
+    if (f && typeof f.name === "string") ev.push({ tipo: "herramienta", id: typeof f.id === "string" ? f.id : "", nombre: f.name, args: obj(f.args) ?? {} });
+  }
+  const ids = obj(m.toolCallCancellation)?.ids;
+  if (Array.isArray(ids)) ev.push({ tipo: "cancelar", ids: ids.filter((i): i is string => typeof i === "string") });
+  if (m.goAway) ev.push({ tipo: "adios" });
+  return ev;
+}
+
+// ---------- Audio ----------
+// Del micrófono (números de -1 a 1, al ritmo del aparato) a PCM de 16 bits a 16 kHz
+export function pcm16DeFloat(muestras: Float32Array, ritmo: number): Int16Array {
+  const paso = ritmo / RITMO_ENTRADA;
+  const n = Math.floor(muestras.length / paso);
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-1, Math.min(1, muestras[Math.floor(i * paso)]));
+    out[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767);
+  }
+  return out;
+}
+
+export function aBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export function deBase64(b64: string): Uint8Array {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+// De la voz de NOVA (PCM de 16 bits en base64) a números de -1 a 1 para la bocina
+export function floatDePcm16(b64: string): Float32Array {
+  const bytes = deBase64(b64);
+  const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+  const out = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+  return out;
+}
