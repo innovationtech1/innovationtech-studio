@@ -16,7 +16,7 @@ import { usePersistentState } from "@/lib/persist";
 import { useGallery } from "@/lib/use-gallery";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -438,9 +438,11 @@ export default function Home() {
                   ["conversaciones", History, "Mis conversaciones"],
                   ["nueva", MessageSquarePlus, "Conversación nueva"],
                   ["ajustes", SlidersHorizontal, "Ajustes de NOVA"],
+                  ["grabar-voz", Mic, "Grabar voz"],
+                  ["grabar-pantalla", MonitorUp, "Grabar pantalla"],
                 ] as const
               ).map(([que, Icono, texto]) => (
-                <button key={que} role="menuitem" onClick={() => (setMenuNova(false), aNova(), setTimeout(() => window.dispatchEvent(new CustomEvent("nova:menu", { detail: que })), 50))}>
+                <button key={que} role="menuitem" onClick={() => (setMenuNova(false), aNova(), window.dispatchEvent(new CustomEvent("nova:menu", { detail: que })))}>
                   <Icono size={18} strokeWidth={1.9} aria-hidden />
                   {texto}
                 </button>
@@ -547,6 +549,7 @@ export default function Home() {
           encoger={nova.chat === "arriba" ? { encogida: novaEncogida, alternar: alternarNova } : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onGuardarImagen={(url, prompt) => galleryStore.add([{ kind: "imagen", url, prompt }])}
+          onGuardarGrabacion={(tipo, blob, titulo) => galleryStore.add([{ kind: tipo, blob, prompt: titulo }])}
           onEditarImagen={(src) => (setNovaPanel(false), void openInEditor(src))}
           onImagenAVideo={(src) => (setNovaPanel(false), setHandoff((h) => ({ url: src, n: (h?.n || 0) + 1 })), setTab("video"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
@@ -1522,7 +1525,7 @@ function Gallery({
   onEdit: (url: string) => void;
   visible: boolean;
 }) {
-  const [filter, setFilter] = useState<"todo" | "imagen" | "video">("todo");
+  const [filter, setFilter] = useState<"todo" | Item["kind"]>("todo");
   // Tamaño de las miniaturas: chico (caben más), mediano o grande (lib/galeria-vista.ts)
   const miniaturas = useTamanoMiniaturas();
   const tamano = miniaturas.tamano;
@@ -1542,10 +1545,13 @@ function Gallery({
 
   const shown = items.filter((i) => filter === "todo" || i.kind === filter);
   const nImg = items.filter((i) => i.kind === "imagen").length;
-  const nVid = items.length - nImg;
+  const nVoz = items.filter((i) => i.kind === "voz").length;
+  const nPan = items.filter((i) => i.kind === "pantalla").length;
+  const nVid = items.length - nImg - nVoz - nPan;
   const ext = (it: Item) => {
     const m = it.mime || "";
-    if (it.kind === "video") return m.includes("webm") ? "webm" : "mp4";
+    if (it.kind === "voz") return m.includes("mp4") ? "m4a" : "webm";
+    if (it.kind === "video" || it.kind === "pantalla") return m.includes("webm") ? "webm" : "mp4";
     return m.includes("png") ? "png" : m.includes("webp") ? "webp" : "jpg";
   };
 
@@ -1575,6 +1581,12 @@ function Gallery({
         <button className={filter === "video" ? "active" : ""} onClick={() => setFilter("video")}>
           <Clapperboard size={16} aria-hidden /> Videos ({nVid})
         </button>
+        <button className={filter === "voz" ? "active" : ""} onClick={() => setFilter("voz")}>
+          <Mic size={16} aria-hidden /> Voz ({nVoz})
+        </button>
+        <button className={filter === "pantalla" ? "active" : ""} onClick={() => setFilter("pantalla")}>
+          <MonitorUp size={16} aria-hidden /> Pantalla ({nPan})
+        </button>
       </div>
 
       {miniaturas.selector}
@@ -1588,10 +1600,15 @@ function Gallery({
             <button className="gallery-thumb" onClick={() => setOpen(it)} aria-label="Ver en grande">
               {it.kind === "imagen" ? (
                 <img src={it.url} alt={it.prompt} loading="lazy" />
+              ) : it.kind === "voz" ? (
+                <span className="gallery-voz">
+                  <Mic size={28} aria-hidden />
+                  <span className="badge-video">{it.prompt.split("·")[1]?.trim() || "Voz"}</span>
+                </span>
               ) : (
                 <>
                   <VideoVivo src={it.url} />
-                  <span className="badge-video">Video</span>
+                  <span className="badge-video">{it.kind === "pantalla" ? "Pantalla" : "Video"}</span>
                 </>
               )}
             </button>
@@ -1637,7 +1654,7 @@ function Gallery({
       {open && (
         <div className="lightbox" onClick={cerrarVista}>
           <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
-            {open.kind === "imagen" ? <img src={open.url} alt={open.prompt} /> : <video src={open.url} controls autoPlay playsInline />}
+            {open.kind === "imagen" ? <img src={open.url} alt={open.prompt} /> : open.kind === "voz" ? <audio src={open.url} controls autoPlay /> : <video src={open.url} controls autoPlay playsInline />}
             <p className="muted">{open.prompt}</p>
             {destinosDe(open).length > 0 && (
               <div className="usar-en" role="group" aria-label={tr("Usar en")}>

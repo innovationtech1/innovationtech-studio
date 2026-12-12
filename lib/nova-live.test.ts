@@ -12,13 +12,13 @@ test("el primer mensaje configura modelo, voz, instrucciones, herramientas y tra
   assert.equal(setup.model, `models/${MODELO_LIVE}`);
   assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
   assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
-  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "responder_costo"]);
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo"]);
   assert.deepEqual(setup.inputAudioTranscription, {});
   assert.deepEqual(setup.outputAudioTranscription, {});
 });
 
 test("las herramientas piden lo mínimo y lo exigen", () => {
-  const [img, vid, , , , costo] = HERRAMIENTAS_LIVE;
+  const [img, vid, , , , , , costo] = HERRAMIENTAS_LIVE;
   assert.deepEqual(img.parameters.required, ["descripcion"]);
   assert.deepEqual(vid.parameters.required, ["pedido"]);
   assert.deepEqual(costo.parameters.required, ["aceptar"]);

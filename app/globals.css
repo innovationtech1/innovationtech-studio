@@ -1537,3 +1537,10 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .composer:has(.caja-boton) { flex-wrap: wrap; }
 .composer:has(.caja-boton) textarea { flex: 1 1 100%; }
 .composer:has(.caja-boton) .composer-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+
+/* Grabadora de NOVA: la nota de voz en la Galería y la barra mientras se graba */
+.gallery-voz { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--deck); color: var(--signal); }
+.nova-graba .nova-conv-punto { background: #ef4444; }
+.nova-grabacion { margin-top: 10px; display: grid; gap: 8px; }
+.nova-grabacion video { width: 100%; max-width: 420px; border-radius: 12px; background: #000; }
+.nova-grabacion audio { width: 100%; max-width: 420px; }

@@ -47,6 +47,16 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
     parameters: { type: "OBJECT", properties: { seccion: { type: "STRING", description: "Una de: textos, imagenes, editor, videos, galeria, marca, configuracion, nova." } }, required: ["seccion"] },
   },
   {
+    name: "grabar",
+    description: "Prepara la grabadora de Studio: una nota de voz o una grabación de la pantalla (la pantalla solo en computadora). Lo grabado se guarda en la Galería. Úsala cuando la persona pida grabar su voz o su pantalla; no sirve para crear videos con fotos (eso es crear_video).",
+    parameters: { type: "OBJECT", properties: { tipo: { type: "STRING", description: "voz o pantalla" } }, required: ["tipo"] },
+  },
+  {
+    name: "detener_grabacion",
+    description: "Detiene la grabación de voz o de pantalla que está en curso y la guarda en la Galería.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
     name: "responder_costo",
     description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
     parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
@@ -58,7 +68,7 @@ export const REGLAS_LIVE = [
   "## En vivo",
   "En Studio tu personalidad es creativa: propones ideas con chispa para el negocio de la persona, sin rodeos y sin presumir.",
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
-  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
+  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
   "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
