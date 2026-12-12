@@ -1476,6 +1476,12 @@ export default function ReelStudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoDir]);
 
+  // El avance de lo que NOVA pidió (creando imágenes, generando voz, grabando): se ve en su chat aunque el editor esté oculto
+  useEffect(() => {
+    if (!deNova.current || !busy) return;
+    avisarDirector({ tipo: "avance", texto: busy, ...(progress > 0 && progress < 1 ? { progreso: progress } : {}) });
+  }, [busy, progress]);
+
   // Un error al hacer lo que NOVA pidió (crear imágenes, grabar) también se le avisa: desde otra pantalla no se ve aquí
   useEffect(() => {
     if (!deNova.current || !error) return;

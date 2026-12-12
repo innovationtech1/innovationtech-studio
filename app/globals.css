@@ -1514,3 +1514,7 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .solo-nova-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line-soft); margin: 4px 0; }
 .solo-nova-barra .btn { margin-top: 0; }
 .app.solo-nova .tabs, .app.solo-nova .bottom-nav, .app.solo-nova .modos-texto { display: none; }
+
+/* El avance del video que NOVA está armando */
+.nova-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); font-size: 15px; }
+.nova-avance progress { flex: 1 1 120px; height: 8px; accent-color: #22c55e; }
