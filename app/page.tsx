@@ -16,7 +16,7 @@ import { usePersistentState } from "@/lib/persist";
 import { useGallery } from "@/lib/use-gallery";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -340,6 +340,15 @@ export default function Home() {
     setTab(id);
     window.scrollTo({ top: 0 });
   };
+  // NOVA al frente: una sola pantalla para pedirle todo. Las secciones siguen ahí, guardadas en «Herramientas».
+  const [soloNova, setSoloNova] = usePersistentState("solo-nova", true);
+  const enCasa = tab === "texto" && textMode === "chat";
+  const [menuNova, setMenuNova] = useState(false); // el menú de hamburguesa con todas las secciones
+  const aNova = () => (setNovaPanel(false), setTextMode("chat"), go("texto"));
+  useEffect(() => {
+    if (soloNova) aNova(); // al entrar (o al volver a este modo) se empieza con NOVA
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soloNova]);
   const estado = cfEnCuenta
     ? { cls: "on", text: "Cloudflare conectado" }
     : hasOwnCf
@@ -349,7 +358,7 @@ export default function Home() {
       : { cls: "off", text: "Sin conectar" };
 
   return (
-    <div className="app">
+    <div className={`app${soloNova ? " solo-nova" : ""}`}>
       <aside className="rail">
         <div className="brand">
           <img src="/icons/icon-192.png" alt="" />
@@ -398,6 +407,40 @@ export default function Home() {
       </aside>
 
       <main className="shell">
+      <div className="solo-nova-barra">
+        {soloNova && !enCasa && (
+          <button className="btn small" onClick={aNova}>
+            <ArrowLeft size={16} aria-hidden /> Volver a NOVA
+          </button>
+        )}
+        {soloNova ? (
+          <button className="btn ghost small" onClick={() => setMenuNova(!menuNova)} aria-expanded={menuNova} aria-haspopup="menu" title="Todas las secciones de Studio">
+            <Menu size={18} aria-hidden /> Menú
+          </button>
+        ) : (
+          <button className="btn ghost small" onClick={() => setSoloNova(true)} title="Dejar solo a NOVA en pantalla">
+            <LayoutGrid size={16} aria-hidden /> Solo NOVA
+          </button>
+        )}
+        {soloNova && menuNova && (
+          <>
+            <div className="solo-nova-velo" onClick={() => setMenuNova(false)} aria-hidden />
+            <div className="solo-nova-menu" role="menu" aria-label="Secciones">
+              {NAV.map(([id, Icon, label]) => (
+                <button key={id} role="menuitem" className={tab === id && !enCasa ? "active" : ""} onClick={() => (setMenuNova(false), go(id))}>
+                  <Icon size={18} strokeWidth={1.9} aria-hidden />
+                  {label}
+                </button>
+              ))}
+              <hr />
+              <button role="menuitem" onClick={() => (setMenuNova(false), setSoloNova(false))}>
+                <LayoutGrid size={18} aria-hidden />
+                Ver las pestañas siempre
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       {conSoporte && sinLeerSoporte > 0 && !soporteAbierto && (
         <button className="sop-aviso" onClick={() => setSoporteAbierto(true)}>
           <LifeBuoy size={16} aria-hidden /> InnovationTECH te respondió en «Sugerencias y ayuda». <u>Ver</u>
@@ -434,7 +477,7 @@ export default function Home() {
 
       {/* Todas las secciones permanecen abiertas en segundo plano: al cambiar de pestaña no se pierde nada. */}
       <div hidden={tab !== "texto"}>
-        <div className="mode-switch" role="tablist">
+        <div className="mode-switch modos-texto" role="tablist">
           <button className={textMode === "chat" ? "active" : ""} onClick={() => setTextMode("chat")}>
             <MessagesSquare size={16} aria-hidden /> Asistente
           </button>

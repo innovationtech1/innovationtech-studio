@@ -216,3 +216,11 @@ test("instruccionesNova: crearVideo agrega la regla corta y no el estado de ning
 test("fraseDelDirector: el video terminado", () => {
   assert.match(fraseDelDirector({ tipo: "video", texto: "Reel: tacos", url: "blob:x" }), /Galería/);
 });
+
+test("NOVA pregunta cuando no sabe qué crear, por escrito y por voz", () => {
+  for (const conversar of [false, true]) {
+    const s = instruccionesNova({ english: false, cuenta: null, conversar });
+    assert.match(s, /texto, una imagen o un video/);
+    assert.match(s, /una sola pregunta corta/);
+  }
+});

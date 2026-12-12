@@ -1504,3 +1504,13 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 
 /* NOVA en vivo (cerebro nuevo, a prueba) */
 .nova-live-camara { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; background: #000; flex: 0 0 auto; }
+
+/* NOVA al frente: sin pestañas a la vista; todo se le pide a NOVA y las secciones quedan en «Herramientas» */
+.solo-nova-barra { position: relative; display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+.solo-nova-velo { position: fixed; inset: 0; z-index: 60; }
+.solo-nova-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 61; min-width: 230px; display: grid; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: #0c1430; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+.solo-nova-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.solo-nova-menu button:hover, .solo-nova-menu button.active { background: rgba(255, 255, 255, 0.08); }
+.solo-nova-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line-soft); margin: 4px 0; }
+.solo-nova-barra .btn { margin-top: 0; }
+.app.solo-nova .tabs, .app.solo-nova .bottom-nav, .app.solo-nova .modos-texto { display: none; }
