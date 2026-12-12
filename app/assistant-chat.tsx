@@ -49,7 +49,7 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, fraseDelDirector, ordenPedida, respuestaDeConfirmacion, sinOrden, videoParaNova } from "@/lib/nova-video";
+import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
 import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
@@ -672,12 +672,17 @@ export default function AssistantChat({
   const videosListos = useRef(new Map<string, string>());
   // Cuántos mensajes más llevan el estado del video aunque no lo nombren («más corto», «otra música»)
   const videoEnCurso = useRef(0);
+  // El estado real del video pedido a NOVA: con esto contesta «¿dónde está mi video?» sin inventar (lib/nova-video.ts)
+  const estadoVideo = useRef<EstadoVideoNova>("nada");
+  const fraseCosto = useRef("");
   useEffect(
     () =>
       escucharDirector((e) => {
         esperaSiNo.current = e.tipo === "costo";
         videoEnCurso.current = 2;
+        estadoVideo.current = estadoTrasAviso(e);
         const frase = tr(fraseDelDirector(e));
+        if (e.tipo === "costo") fraseCosto.current = frase;
         // En vivo (cerebro nuevo): NOVA recibe el aviso y lo cuenta con su propia voz
         if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${frase}`);
         if (e.tipo === "video") {
@@ -696,17 +701,30 @@ export default function AssistantChat({
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
     // El Director preguntó antes de gastar: un «sí» o un «no» corto se le entrega directo, sin pasar por la IA
+    // Lo que la persona dijo queda escrito y NOVA contesta con una frase fija, sin pasar por la IA
+    const contestarSinIa = (frase?: string) => {
+      const { id, messages: m } = charla.current;
+      if (id) saveMessages(id, [...m, { role: "user", content }]);
+      charla.current = { id, messages: [...m, { role: "user", content }] };
+      setInput("");
+      if (!frase) return;
+      agregarDeNova(frase);
+      if (puedeHablar(conv.current)) decir.current(frase);
+    };
+    // La pregunta de costo sigue en pie hasta que se conteste: otra frase en medio no la borra
     if (esperaSiNo.current && !base && !foto) {
-      esperaSiNo.current = false;
       const r = respuestaDeConfirmacion(content);
       if (r) {
-        const { id, messages: m } = charla.current;
-        if (id) saveMessages(id, [...m, { role: "user", content }]);
-        charla.current = { id, messages: [...m, { role: "user", content }] };
-        setInput("");
+        esperaSiNo.current = false;
+        if (r === "si") estadoVideo.current = "pedido";
+        contestarSinIa();
         if (!responderAlDirector(r === "si")) agregarDeNova(tr("Ya no hay nada pendiente por confirmar."));
         return;
       }
+    }
+    // «¿Dónde está mi video?», «sigo esperando», «quiero verlo»: se contesta con el estado real, nunca inventado
+    if (!base && !foto && charla.current.id && preguntaPorElVideo(content) && (estadoVideo.current !== "nada" || videoEnCurso.current > 0 || hablaDeVideo(content))) {
+      return contestarSinIa(tr(respuestaDeEstado(estadoVideo.current, fraseCosto.current)));
     }
     let fotoMini: string | undefined; // la foto adjunta, en chiquito, para verla en el chat
     let fotoId: string | undefined; // la foto completa queda en la memoria de esta visita, para que NOVA trabaje con ella
@@ -743,7 +761,8 @@ export default function AssistantChat({
     // «NOVA ve tu video»: en el Editor avanzado viaja el estado del video abierto y lo que la revisión le encontró
     // Desde cualquier otra pantalla, lo de video viaja solo si el mensaje trata de un video (lib/nova-video.ts)
     const abierto = proyectoAbierto();
-    const vid = videoParaNova({ seccion, pregunta: content, enCurso: videoEnCurso.current > 0, proyecto: abierto });
+    const enCurso = videoEnCurso.current > 0 || estadoVideo.current === "pedido" || estadoVideo.current === "costo" || estadoVideo.current === "trabajando";
+    const vid = videoParaNova({ seccion, pregunta: content, enCurso, proyecto: abierto });
     if (videoEnCurso.current > 0) videoEnCurso.current--;
     const proyecto = vid.video ? abierto : null;
     const title = base ?? messages.length ? undefined : titleOf(content);
@@ -767,7 +786,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}), ...(vid.video || vid.crearVideo ? { videoEstado: estadoVideo.current } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -833,7 +852,8 @@ export default function AssistantChat({
       if (ordenDir) {
         videoEnCurso.current = 2;
         // Ocupado con otra cosa: se dice aquí, porque desde otra pantalla no se ve la caja del Director
-        if (!ordenarAlDirector(ordenDir)) setTimeout(() => agregarDeNova(tr("El editor de video está ocupado. Pídemelo otra vez en un momento.")), 50);
+        if (ordenarAlDirector(ordenDir)) estadoVideo.current = "pedido";
+        else setTimeout(() => agregarDeNova(tr("El editor de video está ocupado. Pídemelo otra vez en un momento.")), 50);
       }
       if (conversar) {
         if (puedeHablar(conv.current)) {
@@ -888,7 +908,9 @@ export default function AssistantChat({
       const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
       if (!pedido) return { error: "Falta decir de qué trata el video." };
       videoEnCurso.current = 2;
-      return ordenarAlDirector(pedido) ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
+      const tomada = ordenarAlDirector(pedido);
+      if (tomada) estadoVideo.current = "pedido";
+      return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
     }
     if (nombre === "responder_costo") {
       esperaSiNo.current = false;

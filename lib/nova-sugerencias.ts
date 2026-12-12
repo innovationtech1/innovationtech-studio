@@ -153,9 +153,14 @@ export const sinIdeaAMedias = (texto: string) => sinIdeasDeImagen(texto.replace(
 // descripción. El chat quita esa línea de lo que se muestra y se lee, y crea la imagen ahí mismo.
 const ETIQUETA_CREAR = "CREAR IMAGEN:";
 
+// La etiqueta vale al inicio de la línea (con mayúsculas o sin ellas) o, en MAYÚSCULAS, después de «Va.» en la misma
+// línea y con los tropiezos que el modelo comete («CREATAR IMAGEN:», «CREAR UNA IMAGEN:»). La prosa normal no cuenta.
+const AL_INICIO = /^[ \t*_>-]*CREAR IMAGEN:?[*_]*[ \t]*(.*)$/im;
+const EN_LINEA = /[ \t*_>-]*\bCREA[A-ZÁ]{0,4} (?:(?:LA|UNA) )?IMAGEN:[*_]*[ \t]*(.*)$/m;
+
 // La descripción de la imagen que hay que crear, o null si la respuesta no pide ninguna (solo la primera cuenta)
 export function imagenPedida(texto: string): string | null {
-  const m = texto.match(/^[ \t*_>-]*CREAR IMAGEN:?[*_]*[ \t]*(.*)$/im);
+  const m = texto.match(AL_INICIO) ?? texto.match(EN_LINEA);
   const pedido = m ? m[1].replace(/\*+/g, "").trim() : "";
   return pedido.length >= 3 ? pedido.slice(0, 600) : null;
 }
@@ -163,9 +168,11 @@ export function imagenPedida(texto: string): string | null {
 // La respuesta sin la línea «CREAR IMAGEN: …». Mientras el texto va llegando, también quita la línea a medias
 // («CREAR IMA»), para que la etiqueta nunca se alcance a ver ni a leer en voz alta.
 export function sinCrearImagen(texto: string): string {
-  const limpio = texto.replace(/^[ \t*_>-]*CREAR IMAGEN:?.*(?:\r?\n|$)/gim, "");
+  const limpio = texto.replace(/^[ \t*_>-]*CREAR IMAGEN:?.*(?:\r?\n|$)/gim, "").replace(new RegExp(EN_LINEA.source.replace("(.*)$", ".*$"), "gm"), "");
   const corte = limpio.lastIndexOf("\n") + 1;
   const ultima = limpio.slice(corte).replace(/^[ \t*_>-]+/, "");
   const aMedias = ultima.length >= 4 && ETIQUETA_CREAR.startsWith(ultima.toUpperCase()) && ultima === ultima.toUpperCase();
-  return (aMedias ? limpio.slice(0, corte) : limpio).trim();
+  if (aMedias) return limpio.slice(0, corte).trim();
+  for (let n = ETIQUETA_CREAR.length; n >= 7; n--) if (limpio.endsWith(ETIQUETA_CREAR.slice(0, n))) return limpio.slice(0, -n).trim();
+  return limpio.trim();
 }

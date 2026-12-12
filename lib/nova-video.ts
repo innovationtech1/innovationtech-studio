@@ -59,8 +59,10 @@ export function textoProyecto(estado: Estado, hallazgos: Hallazgo[]): string {
 // Lo que el navegador manda como estado del video: solo texto y con tope (el servidor no confía en el tamaño)
 export const limpiarVideoNova = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, MAX_VIDEO_NOVA) : "");
 
-const LINEA = /^[ \t*_>-]*ORDEN AL DIRECTOR:?[*_]*[ \t]*(.*)$/m;
-const LINEAS = /^[ \t*_>-]*ORDEN AL DIRECTOR:?[*_]*[ \t]*.*(?:\r?\n|$)/gm;
+// La etiqueta vale al inicio de la línea o después de «Va.» en la misma línea (así la escribe a veces el modelo),
+// en mayúsculas o no. Siempre con sus dos puntos: una frase que solo nombra al Director no es una orden.
+const LINEA = /[ \t*_>-]*\bORDEN AL DIRECTOR:[*_]*[ \t]*(.*)$/im;
+const LINEAS = /[ \t*_>-]*\bORDEN AL DIRECTOR:.*$/gim;
 
 // La orden que NOVA le pasa al Director (la primera), o null
 export function ordenPedida(texto: string): string | null {
@@ -71,11 +73,10 @@ export function ordenPedida(texto: string): string | null {
 
 // La respuesta sin la línea de orden; mientras el texto va llegando, también sin la etiqueta a medias
 export function sinOrden(texto: string): string {
-  const limpio = texto.replace(LINEAS, "");
-  const corte = limpio.lastIndexOf("\n") + 1;
-  const ultima = limpio.slice(corte).replace(/^[ \t*_>-]+/, "");
-  const aMedias = ultima.length >= 7 && ultima === ultima.toUpperCase() && ETIQUETA.startsWith(ultima);
-  return (aMedias ? limpio.slice(0, corte) : limpio).trim();
+  const limpio = texto.replace(LINEAS, "").replace(/\n{2,}/g, "\n");
+  // La etiqueta a medias al final («ORDEN AL DIR»), venga sola o después de «Va.»
+  for (let k = ETIQUETA.length; k >= 7; k--) if (limpio.endsWith(ETIQUETA.slice(0, k))) return limpio.slice(0, -k).trim();
+  return limpio.trim();
 }
 
 const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -104,8 +105,9 @@ export const REGLAS_VIDEO = [
 // La regla corta para cuando la persona pide un video desde cualquier pantalla y todavía no hay uno armado
 export const REGLAS_VIDEO_NUEVO = [
   "## Crear un video desde aquí",
-  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, no expliques pasos ni preguntes de más: contesta «Va.» y termina con una línea 'ORDEN AL DIRECTOR:' con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (por ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 en tortas con 4 imágenes, voz en off y música alegre, y graba el video).",
-  "El Director avisa el costo antes de gastar y el video terminado aparece en este chat. Si falta saber de qué trata el video, pregunta solo eso.",
+  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, no expliques pasos ni preguntes de más: contesta «Va.» y termina con 'ORDEN AL DIRECTOR:' en su propia línea, con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 con 4 imágenes, voz en off y música alegre, y graba el video).",
+  "Usa solo lo que la persona dijo: si no dijo de qué trata el video, pregúntaselo y no mandes la orden; nunca inventes el tema.",
+  "El Director avisa el costo antes de gastar y el video terminado aparece en este chat.",
 ].join("\n");
 
 const VIDEO = /\b(videos?|reels?|clips?|musica|music|cancion|subtitulos?|subtitles?|voz en off|guion|transici\w+|ritmo|rhythm|graba\w*|deshaz\w*|deshacer|undo)\b/;
@@ -155,3 +157,52 @@ export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cance
   if (e.tipo === "error") return t || "No pude hacer eso con el video.";
   return t || "Listo.";
 }
+
+
+// ---------- El estado real del video (para que NOVA nunca lo invente) ----------
+// nada: no hay video en proceso. pedido: el Director ya tiene la orden. costo: espera un «sí» o un «no».
+// trabajando: se está grabando. listo: ya está en el chat y en la Galería. error: el último no se pudo terminar.
+export type EstadoVideoNova = "nada" | "pedido" | "costo" | "trabajando" | "listo" | "error";
+const ESTADOS: EstadoVideoNova[] = ["nada", "pedido", "costo", "trabajando", "listo", "error"];
+export const limpiarEstadoVideo = (x: unknown): EstadoVideoNova | undefined => ESTADOS.find((e) => e === x);
+
+export function estadoTrasAviso(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; grabando?: boolean }): EstadoVideoNova {
+  if (e.tipo === "costo") return "costo";
+  if (e.tipo === "video") return "listo";
+  if (e.tipo === "error") return "error";
+  return e.tipo === "hecho" && e.grabando ? "trabajando" : "nada";
+}
+
+const PREGUNTA = /\b(donde esta|donde quedo|quiero ver|no veo|no lo veo|no la veo|a la espera|sigo esperando|estoy esperando|que esperas|ya esta|ya quedo|cuanto falta|vista previa|ensename|muestrame|mostrarme)\b/;
+const PEDIR = /\b(haz\w*|crea\w*|arma\w*|genera\w*|ponle|quita\w*|cambia\w*)\b/;
+
+// ¿Pregunta por el video que espera (dónde está, quiere verlo, cuánto falta)? Eso se contesta con el estado real, sin IA.
+export function preguntaPorElVideo(texto: string): boolean {
+  const t = sinAcentos(texto);
+  return t.split(/\s+/).filter(Boolean).length <= 14 && PREGUNTA.test(t) && !PEDIR.test(t);
+}
+
+const DICHO: Record<EstadoVideoNova, string> = {
+  nada: "Todavía no hay ningún video en proceso. Dime de qué lo quieres y lo armo.",
+  pedido: "Tu pedido ya lo tiene el Director. En cuanto conteste te aviso aquí mismo.",
+  costo: "El Director espera tu respuesta.",
+  trabajando: "Sigo grabando tu video. Aparece aquí mismo en cuanto termine; deja la app abierta.",
+  listo: "Tu video está aquí arriba, en esta conversación, y también en tu Galería.",
+  error: "El último video no se pudo terminar. Pídemelo otra vez y lo intento de nuevo.",
+};
+
+// Lo que NOVA contesta cuando preguntan por el video: sale del estado real. fraseCosto: la última pregunta del Director.
+export const respuestaDeEstado = (estado: EstadoVideoNova, fraseCosto = ""): string => (estado === "costo" && fraseCosto ? `${DICHO.costo} ${fraseCosto}` : DICHO[estado]);
+
+const PARA_NOVA: Record<EstadoVideoNova, string> = {
+  nada: "no hay ningún video en proceso",
+  pedido: "el Director ya tiene el pedido y aún no contesta",
+  costo: "el Director espera que la persona diga «sí» o «no» al costo",
+  trabajando: "se está grabando; aparecerá solo en este chat al terminar",
+  listo: "el último video ya está en este chat y en la Galería",
+  error: "el último video no se pudo terminar",
+};
+
+// Va en las instrucciones cuando la plática trata de un video
+export const reglaDeEstado = (estado: EstadoVideoNova): string =>
+  `Estado real del video ahora: ${PARA_NOVA[estado]}. Nunca digas que un video está listo, en proceso, generándose o por mostrarse si este estado no lo dice; tú no puedes mostrar videos ni vistas previas: aparecen solos en el chat.`;
