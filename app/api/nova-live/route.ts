@@ -14,6 +14,8 @@ export async function POST(req: Request) {
   // Sin clave configurada, el cerebro nuevo no está disponible: el chat sigue con NOVA de siempre
   if (!clave) return jsonError("NOVA en vivo (nuevo) todavía no está configurada en este sitio.", 503);
 
+  // Sin cuentas no hay a quién contarle el uso: el permiso solo se entrega a una persona con sesión y plan
+  if (!cuentasActivas()) return jsonError("NOVA en vivo (nuevo) todavía no está configurada en este sitio.", 503);
   // Guardián: sesión y plan, como cualquier mensaje a NOVA (cada conversación en vivo cuenta como un texto)
   const acceso = await requireAccess(req, { herramienta: "asistente", contador: "textos", clavePropia: false, cloudflare: true });
   if (!acceso.ok) return jsonAcceso(acceso);
