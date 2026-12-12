@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { accionFotoLive, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
+
+test("la conexión usa el token corto, nunca la clave", () => {
+  const u = urlLive("auth_tokens/abc 1");
+  assert.match(u, /^wss:\/\/generativelanguage\.googleapis\.com\/ws\/.*BidiGenerateContentConstrained\?access_token=auth_tokens%2Fabc%201$/);
+});
+
+test("el primer mensaje configura modelo, voz, instrucciones, herramientas y transcripciones", () => {
+  const { setup } = mensajeSetup({ instrucciones: "Eres NOVA." });
+  assert.equal(setup.model, `models/${MODELO_LIVE}`);
+  assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
+  assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo"]);
+  assert.deepEqual(setup.inputAudioTranscription, {});
+  assert.deepEqual(setup.outputAudioTranscription, {});
+});
+
+test("las herramientas piden lo mínimo y lo exigen", () => {
+  const [img, vid, , , , , , costo] = HERRAMIENTAS_LIVE;
+  assert.deepEqual(img.parameters.required, ["descripcion"]);
+  assert.deepEqual(vid.parameters.required, ["pedido"]);
+  assert.deepEqual(costo.parameters.required, ["aceptar"]);
+});
+
+test("las reglas dicen que sí hace videos y que el costo se confirma", () => {
+  assert.match(REGLAS_LIVE, /crear_video/);
+  assert.match(REGLAS_LIVE, /responder_costo/);
+  assert.match(REGLAS_LIVE, /Nunca digas que no puedes/);
+});
+
+test("mensajes del navegador: audio, foto, texto y respuesta de herramienta", () => {
+  assert.deepEqual(mensajeAudio("QUJD"), { realtimeInput: { audio: { data: "QUJD", mimeType: "audio/pcm;rate=16000" } } });
+  assert.deepEqual(mensajeFoto("QUJD"), { realtimeInput: { video: { data: "QUJD", mimeType: "image/jpeg" } } });
+  assert.deepEqual(mensajeTexto("hola"), { realtimeInput: { text: "hola" } });
+  assert.deepEqual(respuestaHerramienta("7", "crear_imagen", { ok: true }), { toolResponse: { functionResponses: [{ id: "7", name: "crear_imagen", response: { result: { ok: true } } }] } });
+});
+
+test("leerServidor: lista, audio, lo dicho por cada quien, interrupción y fin de turno", () => {
+  assert.deepEqual(leerServidor({ setupComplete: {} }), [{ tipo: "lista" }]);
+  const ev = leerServidor({
+    serverContent: {
+      modelTurn: { parts: [{ inlineData: { data: "AAA=", mimeType: "audio/pcm;rate=24000" } }, { text: "pensando" }] },
+      inputTranscription: { text: "hazme un video" },
+      outputTranscription: { text: "Va." },
+      turnComplete: true,
+    },
+  });
+  assert.deepEqual(ev, [{ tipo: "audio", data: "AAA=" }, { tipo: "dijo", quien: "persona", texto: "hazme un video" }, { tipo: "dijo", quien: "nova", texto: "Va." }, { tipo: "turno" }]);
+  assert.deepEqual(leerServidor({ serverContent: { interrupted: true } }), [{ tipo: "interrumpida" }]);
+});
+
+test("leerServidor: herramientas, cancelaciones, despedida y basura", () => {
+  assert.deepEqual(leerServidor({ toolCall: { functionCalls: [{ id: "1", name: "crear_video", args: { pedido: "tacos" } }, { id: "2", name: "otra" }] } }), [
+    { tipo: "herramienta", id: "1", nombre: "crear_video", args: { pedido: "tacos" } },
+    { tipo: "herramienta", id: "2", nombre: "otra", args: {} },
+  ]);
+  assert.deepEqual(leerServidor({ toolCallCancellation: { ids: ["1"] } }), [{ tipo: "cancelar", ids: ["1"] }]);
+  assert.deepEqual(leerServidor({ goAway: { timeLeft: "10s" } }), [{ tipo: "adios" }]);
+  for (const x of [null, 3, "x", {}, { serverContent: null }, { toolCall: {} }]) assert.deepEqual(leerServidor(x), []);
+});
+
+test("audio: de la voz del micrófono a PCM de 16 kHz y de vuelta", () => {
+  const seg = new Float32Array(48000).map((_, i) => Math.sin((2 * Math.PI * 440 * i) / 48000) * 0.5);
+  const pcm = pcm16DeFloat(seg, 48000);
+  assert.equal(pcm.length, 16000);
+  assert.ok(Math.max(...pcm) > 16000 && Math.max(...pcm) <= 16400);
+  assert.equal(pcm16DeFloat(new Float32Array([2, -2]), 16000)[0], 32767); // no se desborda
+  assert.equal(pcm16DeFloat(new Float32Array([2, -2]), 16000)[1], -32768);
+  const ida = aBase64(new Uint8Array(pcm.buffer));
+  assert.deepEqual(deBase64(ida), new Uint8Array(pcm.buffer));
+  const f = floatDePcm16(aBase64(new Uint8Array(new Int16Array([0, 16384, -32768]).buffer)));
+  assert.deepEqual(Array.from(f), [0, 0.5, -1]);
+});
+
+test("lo que manda el modelo se revisa: secciones y acciones de foto que existen, con o sin acentos", () => {
+  assert.equal(seccionLive("Galería"), "galeria");
+  assert.equal(seccionLive(" VIDEOS "), "videos");
+  assert.equal(seccionLive("ajustes secretos"), null);
+  assert.equal(accionFotoLive("Mejorar"), "mejorar");
+  assert.equal(accionFotoLive("borrar"), null);
+  assert.equal(accionFotoLive(undefined), null);
+});

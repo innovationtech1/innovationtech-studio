@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import {
+import { MoreHorizontal, Camera,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -49,7 +49,12 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, esEditorDeVideo, fraseDelDirector, ordenPedida, respuestaDeConfirmacion, sinOrden, textoProyecto } from "@/lib/nova-video";
+import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
+import CompartirBotones from "./compartir-botones";
+import { useNovaLive } from "./usar-nova-live";
+import { useGrabadora } from "./usar-grabadora";
+import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
+import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -111,7 +116,7 @@ async function guardarAudio(llave: string, audio: Blob) {
 type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean };
 // fotoId: con qué nombre quedó la foto completa en la memoria de esta visita (para que NOVA trabaje con ella)
 // hazlo: mejoras de la revisión del video que van como botones bajo esta respuesta (lib/nova-video.ts)
-type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[] };
+type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[]; video?: { id: string; nombre: string }; grabacion?: { id: string; tipo: TipoGrabacion; nombre: string } };
 const LADO_MINI = 480; // lado de la miniatura que se guarda con la conversación
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
 
@@ -200,6 +205,9 @@ export default function AssistantChat({
   onImage,
   onEditor,
   onVideo,
+  onAbrirEditor,
+  onIr,
+  onGuardarGrabacion,
   seccion,
   encoger,
   onGuardarImagen,
@@ -211,6 +219,9 @@ export default function AssistantChat({
   onImage: (prompt: string) => void;
   onEditor: (text: string) => void;
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
+  onAbrirEditor?: () => void; // del video terminado en el chat al Editor avanzado, para seguir ajustándolo
+  onIr?: (seccion: SeccionLive) => void; // NOVA en vivo abre una sección cuando se lo piden
+  onGuardarGrabacion?: (tipo: TipoGrabacion, blob: Blob, titulo: string) => void; // una nota de voz o una grabación de pantalla, a la Galería
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
   // Imagen creada dentro del chat: guardarla en la Galería, llevarla al Editor o a un video
@@ -655,20 +666,41 @@ export default function AssistantChat({
   const charla = useRef({ id: currentId, messages });
   charla.current = { id: currentId, messages };
   // Agrega texto de NOVA al final de la conversación (se une a su último mensaje, para no dejar dos seguidos)
-  const agregarDeNova = (texto: string, antes: Msg[] = []) => {
+  const agregarDeNova = (texto: string, antes: Msg[] = [], extra: Partial<Msg> = {}) => {
     const { id, messages: m } = charla.current;
     if (!id) return;
     const base = [...m, ...antes];
     const ultimo = base[base.length - 1];
-    if (ultimo?.role === "assistant" && !ultimo.imagen) saveMessages(id, [...base.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${texto}`.trim() }]);
-    else saveMessages(id, [...base, { role: "assistant", content: texto }]);
+    const siguiente = ultimo?.role === "assistant" && !ultimo.imagen ? [...base.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${texto}`.trim(), ...extra }] : [...base, { role: "assistant" as const, content: texto, ...extra }];
+    saveMessages(id, siguiente);
+    charla.current = { id, messages: siguiente }; // dos avisos seguidos del Director no se pisan
   };
+  // Video desde cualquier pantalla: los videos terminados de esta visita (la conversación solo guarda que hubo uno)
+  const videosListos = useRef(new Map<string, string>());
+  // Cuántos mensajes más llevan el estado del video aunque no lo nombren («más corto», «otra música»)
+  const videoEnCurso = useRef(0);
+  // El estado real del video pedido a NOVA: con esto contesta «¿dónde está mi video?» sin inventar (lib/nova-video.ts)
+  const estadoVideo = useRef<EstadoVideoNova>("nada");
+  const [avanceVideo, setAvanceVideo] = useState<{ texto: string; progreso?: number } | null>(null);
+  const fraseCosto = useRef("");
   useEffect(
     () =>
       escucharDirector((e) => {
+        // El avance no es un mensaje: es la línea de estado mientras se arma y graba el video
+        if (e.tipo === "avance") return setAvanceVideo({ texto: e.texto, progreso: e.progreso });
+        setAvanceVideo(e.tipo === "hecho" && e.grabando ? { texto: "Preparando tu video…" } : null);
         esperaSiNo.current = e.tipo === "costo";
+        videoEnCurso.current = 2;
+        estadoVideo.current = estadoTrasAviso(e);
         const frase = tr(fraseDelDirector(e));
-        agregarDeNova(frase);
+        if (e.tipo === "costo") fraseCosto.current = frase;
+        // En vivo (cerebro nuevo): NOVA recibe el aviso y lo cuenta con su propia voz
+        if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${frase}`);
+        if (e.tipo === "video") {
+          const idVideo = newId();
+          videosListos.current.set(idVideo, e.url);
+          agregarDeNova(frase, [], { video: { id: idVideo, nombre: e.nombre } });
+        } else agregarDeNova(frase);
         if (puedeHablar(conv.current)) decir.current(frase);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -680,17 +712,52 @@ export default function AssistantChat({
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
     let content = text.trim();
     // El Director preguntó antes de gastar: un «sí» o un «no» corto se le entrega directo, sin pasar por la IA
+    // Lo que la persona dijo queda escrito y NOVA contesta con una frase fija, sin pasar por la IA
+    const contestarSinIa = (frase?: string) => {
+      const { id, messages: m } = charla.current;
+      if (id) saveMessages(id, [...m, { role: "user", content }]);
+      charla.current = { id, messages: [...m, { role: "user", content }] };
+      setInput("");
+      if (!frase) return;
+      agregarDeNova(frase);
+      if (puedeHablar(conv.current)) decir.current(frase);
+    };
+    // La pregunta de costo sigue en pie hasta que se conteste: otra frase en medio no la borra
     if (esperaSiNo.current && !base && !foto) {
-      esperaSiNo.current = false;
       const r = respuestaDeConfirmacion(content);
-      if (r && esEditorDeVideo(seccion)) {
-        const { id, messages: m } = charla.current;
-        if (id) saveMessages(id, [...m, { role: "user", content }]);
-        charla.current = { id, messages: [...m, { role: "user", content }] };
-        setInput("");
+      if (r) {
+        esperaSiNo.current = false;
+        if (r === "si") estadoVideo.current = "pedido";
+        contestarSinIa();
         if (!responderAlDirector(r === "si")) agregarDeNova(tr("Ya no hay nada pendiente por confirmar."));
         return;
       }
+    }
+    // «Graba mi voz», «graba la pantalla», «deja de grabar»: la grabadora se maneja sin IA
+    const deGrabar = !base && !foto ? ordenDeGrabar(content) : null;
+    if (deGrabar) {
+      if (!charla.current.id) {
+        const idNuevo = newId();
+        setCurrentId(idNuevo);
+        charla.current = { id: idNuevo, messages: [] };
+      }
+      if (deGrabar === "detener") {
+        contestarSinIa(grabadora.grabando ? undefined : tr("No hay ninguna grabación en curso."));
+        return grabadora.detener();
+      }
+      if (grabadora.grabando) return contestarSinIa(tr("Ya estoy grabando. Di «deja de grabar» o toca «Detener» para guardar."));
+      // La pantalla solo se puede compartir con un toque: si el pedido llegó por voz, se muestra el botón
+      const conToque = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive !== false;
+      if (deGrabar === "pantalla" && !conToque) {
+        contestarSinIa(tr("Va. Toca «Empezar a grabar» para elegir qué pantalla compartir."));
+        return setPideGrabar("pantalla");
+      }
+      contestarSinIa(tr(deGrabar === "voz" ? "Va, empiezo a grabar tu voz." : "Va, elige qué pantalla compartir y empiezo a grabar."));
+      return grabar(deGrabar);
+    }
+    // «¿Dónde está mi video?», «sigo esperando», «quiero verlo»: se contesta con el estado real, nunca inventado
+    if (!base && !foto && charla.current.id && preguntaPorElVideo(content) && (estadoVideo.current !== "nada" || videoEnCurso.current > 0 || hablaDeVideo(content))) {
+      return contestarSinIa(tr(respuestaDeEstado(estadoVideo.current, fraseCosto.current)));
     }
     let fotoMini: string | undefined; // la foto adjunta, en chiquito, para verla en el chat
     let fotoId: string | undefined; // la foto completa queda en la memoria de esta visita, para que NOVA trabaje con ella
@@ -725,7 +792,12 @@ export default function AssistantChat({
     const history: Msg[] = [...(base ?? messages), { role: "user", content, ...(fotoMini ? { foto: fotoMini } : {}), ...(fotoId ? { fotoId } : {}) }];
     const ref = referencia(history); // la foto con la que NOVA puede trabajar en este turno
     // «NOVA ve tu video»: en el Editor avanzado viaja el estado del video abierto y lo que la revisión le encontró
-    const proyecto = esEditorDeVideo(seccion) ? proyectoAbierto() : null;
+    // Desde cualquier otra pantalla, lo de video viaja solo si el mensaje trata de un video (lib/nova-video.ts)
+    const abierto = proyectoAbierto();
+    const enCurso = videoEnCurso.current > 0 || estadoVideo.current === "pedido" || estadoVideo.current === "costo" || estadoVideo.current === "trabajando";
+    const vid = videoParaNova({ seccion, pregunta: content, enCurso, proyecto: abierto });
+    if (videoEnCurso.current > 0) videoEnCurso.current--;
+    const proyecto = vid.video ? abierto : null;
     const title = base ?? messages.length ? undefined : titleOf(content);
     saveMessages(id, [...history, { role: "assistant", content: "" }], title);
     setInput("");
@@ -747,7 +819,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(proyecto ? { video: textoProyecto(proyecto.estado, proyecto.hallazgos) } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}), ...(vid.video || vid.crearVideo ? { videoEstado: estadoVideo.current } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -775,7 +847,7 @@ export default function AssistantChat({
       // ¿Pidió una imagen? La etiqueta se quita de lo que se guarda, se muestra y se lee; la imagen se crea aquí mismo
       // ¿Pidió trabajar con la foto? (EDITAR FOTO / MEJORAR FOTO / IDEA CON FOTO). Manda sobre «CREAR IMAGEN:»
       // ¿Le pasó una orden al Director? Se quita de lo que se ve y se entrega al terminar
-      const ordenDir = proyecto ? ordenPedida(out) : null;
+      const ordenDir = vid.video || vid.crearVideo ? ordenPedida(out) : null;
       const hazlo = proyecto ? botonesDeRevision({ pregunta: content, respuesta: out, hallazgos: proyecto.hallazgos }) : [];
       if (ordenPedida(out)) {
         out = sinOrden(out) || tr("Va, se lo paso al Director.");
@@ -810,7 +882,12 @@ export default function AssistantChat({
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void crearImagen(id, history.length, imagen);
       }
-      if (ordenDir) ordenarAlDirector(ordenDir);
+      if (ordenDir) {
+        videoEnCurso.current = 2;
+        // Ocupado con otra cosa: se dice aquí, porque desde otra pantalla no se ve la caja del Director
+        if (ordenarAlDirector(ordenDir)) estadoVideo.current = "pedido";
+        else setTimeout(() => agregarDeNova(tr("El editor de video está ocupado. Pídemelo otra vez en un momento.")), 50);
+      }
       if (conversar) {
         if (puedeHablar(conv.current)) {
           if (dichoHasta < 0) hablar(limpio);
@@ -830,6 +907,194 @@ export default function AssistantChat({
       abort.current = null;
     }
   }
+
+  // ---------- NOVA en vivo (cerebro nuevo, a prueba): voz en tiempo real con herramientas (lib/nova-live.ts) ----------
+  const [avisoLive, setAvisoLive] = useState("");
+  const [mas, setMas] = useState<string | null>(null); // qué «Más» está abierto (t = texto, i = imagen, v = video + lugar)
+  const camaraAlConectar = useRef(false); // «Cámara» tocada antes de empezar: se enciende en cuanto NOVA conecte
+  const sinLive = useRef(false); // el cerebro nuevo no está disponible ahora: toca usar el respaldo
+  // Deja escrito en la conversación lo que se dijo o se hizo en vivo; devuelve dónde quedó
+  const anotarLive = (m: Msg): { id: string; lugar: number } => {
+    const id = charla.current.id || newId();
+    if (id !== charla.current.id) setCurrentId(id);
+    const previos = charla.current.messages;
+    const ultimo = previos[previos.length - 1];
+    // Dos frases seguidas de NOVA se juntan; un mensaje que trae imagen, video o grabación va siempre aparte
+    const une = m.role === "assistant" && !m.imagen && !m.grabacion && ultimo?.role === "assistant" && !ultimo.imagen && !ultimo.video && !ultimo.grabacion;
+    const sig = une ? [...previos.slice(0, -1), { ...ultimo, content: `${ultimo.content} ${m.content}`.trim() }] : [...previos, m];
+    saveMessages(id, sig);
+    charla.current = { id, messages: sig };
+    return { id, lugar: sig.length - 1 };
+  };
+  // ---------- Grabadora de NOVA: nota de voz y grabación de pantalla, a la Galería (lib/grabadora.ts) ----------
+  const grabaciones = useRef(new Map<string, string>()); // las de esta visita, para oírlas o verlas en el chat
+  const [pideGrabar, setPideGrabar] = useState<TipoGrabacion | null>(null); // NOVA lo pidió por voz: falta el toque que da permiso
+  const [avisoGraba, setAvisoGraba] = useState("");
+  const grabadora = useGrabadora({
+    alTerminar: ({ tipo, blob, segundos }) => {
+      const titulo = tituloDeGrabacion(tipo, segundos);
+      const idGrab = newId();
+      grabaciones.current.set(idGrab, URL.createObjectURL(blob));
+      onGuardarGrabacion?.(tipo, blob, titulo);
+      anotarLive({ role: "assistant", content: `${tr(titulo)}. ${tr("Quedó guardada en tu Galería.")}`, grabacion: { id: idGrab, tipo, nombre: nombreDeGrabacion(tipo, blob.type, new Date()) } });
+      if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${titulo}. Quedó guardada en la Galería.`);
+    },
+    alFallar: (motivo) => {
+      setAvisoGraba(motivo);
+      if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${motivo}`);
+    },
+  });
+  const grabar = (tipo: TipoGrabacion) => {
+    setPideGrabar(null);
+    setAvisoGraba("");
+    void grabadora.iniciar(tipo);
+  };
+  const herramientaLive = async (nombre: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    if (nombre === "grabar") {
+      const tipo = args.tipo === "pantalla" ? "pantalla" : args.tipo === "voz" ? "voz" : null;
+      if (!tipo) return { error: "El tipo debe ser voz o pantalla." };
+      if (grabadora.grabando) return { error: "Ya hay una grabación en curso." };
+      // El navegador solo deja empezar con un toque de la persona: se le muestra el botón
+      setPideGrabar(tipo);
+      return { ok: true, nota: "En pantalla apareció el botón para empezar. Dile que lo toque; al terminar, llega un mensaje [Studio]." };
+    }
+    if (nombre === "detener_grabacion") {
+      if (!grabadora.grabando) return { error: "No hay ninguna grabación en curso." };
+      grabadora.detener();
+      return { ok: true };
+    }
+    if (nombre === "crear_imagen") {
+      const prompt = typeof args.descripcion === "string" ? args.descripcion.trim() : "";
+      if (!prompt) return { error: "Falta la descripción de la imagen." };
+      const imagen: ImagenChat = { estado: "creando", prompt, id: newId() };
+      const { id, lugar } = anotarLive({ role: "assistant", content: tr("Va, la estoy creando."), imagen });
+      try {
+        await terminarImagen(id, lugar, imagen, await pedirImagenNueva(prompt, []));
+        return { ok: true, nota: "La imagen ya está en el chat y en la Galería." };
+      } catch (e) {
+        const error = friendlyError((e as Error).message);
+        ponerImagen(id, lugar, { ...imagen, estado: "error", error });
+        return { error };
+      }
+    }
+    if (nombre === "crear_video") {
+      const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
+      if (!pedido) return { error: "Falta decir de qué trata el video." };
+      videoEnCurso.current = 2;
+      const tomada = ordenarAlDirector(pedido);
+      if (tomada) estadoVideo.current = "pedido";
+      return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
+    }
+    if (nombre === "mostrar_texto") {
+      const texto = typeof args.texto === "string" ? args.texto.trim() : "";
+      if (!texto) return { error: "Falta el texto." };
+      anotarLive({ role: "assistant", content: texto });
+      return { ok: true, nota: "El texto ya está escrito en el chat, con botones para copiarlo." };
+    }
+    if (nombre === "usar_foto") {
+      const tipo = accionFotoLive(args.accion);
+      const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
+      const ref = referencia(charla.current.messages);
+      if (!tipo) return { error: "La acción debe ser adaptar, mejorar o idea." };
+      if (!ref) return { error: "No hay ninguna foto en esta conversación. Pídele a la persona que adjunte una con el botón «Crear con mi foto»." };
+      if (tipo !== "mejorar" && !pedido) return { error: "Falta decir qué cambio o qué idea quiere." };
+      const accion: AccionFoto = tipo === "mejorar" ? { tipo: "mejorar" } : tipo === "adaptar" ? { tipo: "editar", pedido } : { tipo: "idea", prompt: pedido };
+      const imagen: ImagenChat = { estado: "creando", prompt: pedido || tr("Mejorar calidad"), id: newId(), accion };
+      const { id, lugar } = anotarLive({ role: "assistant", content: tr("Va, trabajo en tu foto."), imagen });
+      await hacerConFoto(id, lugar, imagen, ref);
+      return { ok: true, nota: "El resultado está en el chat; si algo falló, ahí se ve el motivo." };
+    }
+    if (nombre === "abrir_seccion") {
+      const seccion = seccionLive(args.seccion);
+      if (!seccion || !onIr) return { error: "Esa sección no existe." };
+      onIr(seccion);
+      return { ok: true };
+    }
+    if (nombre === "responder_costo") {
+      esperaSiNo.current = false;
+      return responderAlDirector(args.aceptar === true) ? { ok: true } : { error: "Ya no hay nada pendiente por confirmar." };
+    }
+    return { error: `No existe la herramienta ${nombre}.` };
+  };
+  const live = useNovaLive({
+    pedir: async () => {
+      const res = await fetch("/api/nova-live", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...cfHeaders },
+        body: JSON.stringify({ brand: brandContext(brand), nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}) } }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data?.token !== "string") {
+        sinLive.current = res.status === 503 || res.status === 429;
+        throw new Error(friendlyError(data?.error || `Error ${res.status}`));
+      }
+      return { token: data.token, instrucciones: String(data.instrucciones || "") };
+    },
+    alDecir: (quien, texto) => void anotarLive({ role: quien === "persona" ? "user" : "assistant", content: texto }),
+    herramienta: herramientaLive,
+    alTerminar: (motivo) => {
+      setMicActivo(false);
+      if (motivo) setAvisoLive(motivo);
+      // Respaldo: sin el cerebro nuevo (no configurado o sin cupo hoy), sigue la plática de voz de siempre
+      if (sinLive.current) {
+        sinLive.current = false;
+        iniciarConversar();
+      }
+    },
+  });
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  // Una foto adjunta durante la plática en vivo: NOVA la ve al momento y queda lista para trabajar sobre ella
+  useEffect(() => {
+    if (!live.activa || !foto) return;
+    const completa = foto;
+    setFoto(null);
+    void (async () => {
+      const fotoId = newId();
+      completas.current.set(fotoId, completa);
+      const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => undefined);
+      anotarLive({ role: "user", content: tr("Mira esta foto."), ...(mini ? { foto: mini } : {}), fotoId });
+      liveRef.current.mostrar(await dataUrlReducida(completa, 768, 0.8).catch(() => completa));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.activa, foto]);
+  // «Cámara»: si aún no hablan en vivo, empieza la conversación y enciende la cámara en cuanto conecte
+  const alternarCamaraLive = () => {
+    if (live.activa) return void live.alternarCamara();
+    camaraAlConectar.current = true;
+    alternarLive();
+  };
+  useEffect(() => {
+    if (live.estado === "apagada") camaraAlConectar.current = false;
+    if (live.estado !== "escuchando" || !camaraAlConectar.current) return;
+    camaraAlConectar.current = false;
+    void liveRef.current.alternarCamara();
+  }, [live.estado]);
+  const grabarRef = useRef(grabar);
+  grabarRef.current = grabar;
+  // Con NOVA al frente, «Conversaciones», «Nueva» y los ajustes se abren desde el menú de la página
+  useEffect(() => {
+    const oir = (e: Event) => {
+      const que = (e as CustomEvent<string>).detail;
+      if (que === "conversaciones") setShowHistory(true);
+      else if (que === "nueva") newChat();
+      else if (que === "ajustes") setAjustes(true);
+      else if (que === "grabar-voz") grabarRef.current("voz");
+      else if (que === "grabar-pantalla") grabarRef.current("pantalla");
+    };
+    window.addEventListener("nova:menu", oir);
+    return () => window.removeEventListener("nova:menu", oir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const alternarLive = () => {
+    if (live.activa) return live.terminar();
+    if (conversando) terminarConversar();
+    callar();
+    setAvisoLive("");
+    setError("");
+    setMicActivo(true); // mientras se habla en vivo, NOVA no interrumpe con frases ni sugerencias por su cuenta
+    void live.iniciar();
+  };
 
   // ---------- Conversar: plática de manos libres (lib/nova-conversar.ts) ----------
   // La persona habla; al callarse su mensaje se envía solo; NOVA contesta en voz alta y vuelve a escuchar.
@@ -1049,14 +1314,14 @@ export default function AssistantChat({
               {encoger.encogida ? "Abrir a NOVA" : "Encoger"}
             </button>
           )}
-          <button className="btn ghost small" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
+          <button className="btn ghost small nova-en-menu" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
             <History size={16} aria-hidden /> Conversaciones
           </button>
-          <button className="btn ghost small" onClick={newChat}>
+          <button className="btn ghost small nova-en-menu" onClick={newChat}>
             <MessageSquarePlus size={16} aria-hidden /> Nueva
           </button>
           <button
-            className="btn ghost small nova-engrane"
+            className="btn ghost small nova-engrane nova-en-menu"
             onClick={() => setAjustes((v) => !v)}
             aria-expanded={ajustes}
             title="Ajustes de NOVA"
@@ -1200,16 +1465,8 @@ export default function AssistantChat({
               ))}
             </p>
             <div className="nova-vivo-fila">
-              <button
-                className={`btn ghost small nova-vivo ${vivo ? "on" : ""}`}
-                onClick={alternarVivo}
-                aria-pressed={vivo}
-                aria-label={vivo ? "Apagar NOVA en vivo" : "Activar NOVA en vivo"}
-              >
-                <Radio size={15} aria-hidden /> En vivo
-              </button>
-              <button className="btn small nova-conversar" onClick={conversando ? () => terminarConversar() : iniciarConversar} aria-pressed={conversando}>
-                <AudioLines size={15} aria-hidden /> {conversando ? "Terminar" : "Conversar"}
+              <button className="btn small nova-conversar" onClick={alternarLive} aria-pressed={live.activa} title="Habla con NOVA en tiempo real: te escucha, te contesta y crea lo que le pidas">
+                <AudioLines size={15} aria-hidden /> {live.activa ? "Terminar" : "En vivo"}
               </button>
               {accion && (accion.tipo === "mensaje" || onVideo) && (
                 <button className="btn small" onClick={hacerFrase}>
@@ -1251,6 +1508,13 @@ export default function AssistantChat({
                 </div>
                 {m.content && !(streaming && i === messages.length - 1) && (
                   <div className="msg-actions">
+                    <button onClick={() => setMas(mas === `t${i}` ? null : `t${i}`)} aria-expanded={mas === `t${i}`} title="Copiar, escuchar, llevar al editor…">
+                      <MoreHorizontal size={15} aria-hidden /> Más
+                    </button>
+                  </div>
+                )}
+                {m.content && !(streaming && i === messages.length - 1) && mas === `t${i}` && (
+                  <div className="msg-actions msg-mas">
                     <button onClick={() => copy(i, m.content)} title="Copiar">
                       {copied === i ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
                       {copied === i ? "Copiado" : "Copiar"}
@@ -1293,6 +1557,12 @@ export default function AssistantChat({
                           <button onClick={() => descargarImagen(m.imagen!)}>
                             <Download size={15} aria-hidden /> Descargar
                           </button>
+                          <CompartirBotones src={imagenDe(m.imagen)} nombre="imagen-studio.png" compacto />
+                          <button onClick={() => setMas(mas === `i${i}` ? null : `i${i}`)} aria-expanded={mas === `i${i}`} title="Editar, usar en un video, otra versión…">
+                            <MoreHorizontal size={15} aria-hidden /> Más
+                          </button>
+                        </div>
+                        <div className="msg-actions msg-mas" hidden={mas !== `i${i}`}>
                           {onEditarImagen && (
                             <button onClick={() => onEditarImagen(imagenDe(m.imagen!))}>
                               <PenLine size={15} aria-hidden /> Editar
@@ -1314,6 +1584,40 @@ export default function AssistantChat({
                     )}
                   </div>
                 )}
+                {/* Video pedido a NOVA: terminado, se ve aquí mismo. Tras recargar la app solo queda el aviso (está en la Galería) */}
+                {m.role === "assistant" && m.video && videosListos.current.get(m.video.id) && (
+                  <div className="nova-video-listo">
+                    <video src={videosListos.current.get(m.video.id)} controls playsInline preload="metadata" />
+                    <div className="nova-foto-opciones">
+                      <a className="btn small" href={videosListos.current.get(m.video.id)} download={m.video.nombre}>
+                        <Download size={15} aria-hidden /> Descargar
+                      </a>
+                      <CompartirBotones src={videosListos.current.get(m.video.id)!} nombre={m.video.nombre} compacto />
+                      {onAbrirEditor && (
+                        <button type="button" className="btn ghost small" onClick={() => setMas(mas === `v${i}` ? null : `v${i}`)} aria-expanded={mas === `v${i}`}>
+                          <MoreHorizontal size={15} aria-hidden /> Más
+                        </button>
+                      )}
+                      {onAbrirEditor && mas === `v${i}` && (
+                        <button type="button" className="btn ghost small" onClick={onAbrirEditor}>
+                          <Clapperboard size={15} aria-hidden /> Abrir en el editor
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {/* Grabadora: la nota de voz o la grabación de pantalla, para oírla o verla aquí (tras recargar, está en la Galería) */}
+                {m.role === "assistant" && m.grabacion && grabaciones.current.get(m.grabacion.id) && (
+                  <div className="nova-grabacion">
+                    {m.grabacion.tipo === "voz" ? <audio src={grabaciones.current.get(m.grabacion.id)} controls preload="metadata" /> : <video src={grabaciones.current.get(m.grabacion.id)} controls playsInline preload="metadata" />}
+                    <div className="nova-foto-opciones">
+                      <a className="btn small" href={grabaciones.current.get(m.grabacion.id)} download={m.grabacion.nombre}>
+                        <Download size={15} aria-hidden /> Descargar
+                      </a>
+                      <CompartirBotones src={grabaciones.current.get(m.grabacion.id)!} nombre={m.grabacion.nombre} compacto />
+                    </div>
+                  </div>
+                )}
                 {/* NOVA ve tu video: las mejoras de la revisión, cada una con su botón; el Director las aplica */}
                 {m.role === "assistant" && !!m.hazlo?.length && !(streaming && i === messages.length - 1) && (
                   <div className="nova-foto-opciones" role="group" aria-label="Mejoras para tu video">
@@ -1324,7 +1628,7 @@ export default function AssistantChat({
                           key={h.id}
                           type="button"
                           className="btn small"
-                          disabled={ya || streaming || !esEditorDeVideo(seccion)}
+                          disabled={ya || streaming}
                           title={h.texto}
                           onClick={() => ordenarAlDirector(h.orden) && setEnviadas((e) => [...e, `${i}:${h.id}`])}
                         >
@@ -1441,13 +1745,15 @@ export default function AssistantChat({
         <div className="composer-actions">
           <button
             type="button"
-            className={`send-btn nova-conv-boton${conversando ? " on" : ""}`}
-            onClick={conversando ? () => terminarConversar() : iniciarConversar}
-            title={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
-            aria-label={conversando ? "Terminar la conversación" : "Conversar por voz con NOVA"}
-            aria-pressed={conversando}
+            className={`caja-boton nova-conv-boton${conversando || live.activa ? " on" : ""}`}
+            onClick={conversando ? () => terminarConversar() : alternarLive}
+            title={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
+            aria-pressed={conversando || live.activa}
           >
-            <AudioLines size={18} aria-hidden />
+            <AudioLines size={18} aria-hidden /> {conversando || live.activa ? "Terminar" : "En vivo"}
+          </button>
+          <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={alternarCamaraLive} aria-pressed={live.camara} disabled={conversando} title="Enséñale algo a NOVA con tu cámara mientras hablan en vivo">
+            <Camera size={18} aria-hidden /> Cámara
           </button>
           <MicButton
             cfHeaders={cfHeaders}
@@ -1459,7 +1765,7 @@ export default function AssistantChat({
             onInterim={setInterim}
             onText={(t) => setInput((v) => (v && !v.endsWith(" ") ? `${v} ${t}` : v + t))}
           />
-          <FotoAdjunta redondo foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
+          <FotoAdjunta redondo conTexto etiqueta="Crear con mi foto" foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
           {streaming ? (
             <button type="button" className="send-btn stop" onClick={() => abort.current?.abort()} title="Detener" aria-label="Detener">
               <Square size={14} fill="currentColor" aria-hidden />
@@ -1471,6 +1777,68 @@ export default function AssistantChat({
           )}
         </div>
       </form>
+      {grabadora.grabando && (
+        <div className="nova-conv nova-graba" role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          <span className="nova-conv-texto">
+            {grabadora.grabando === "voz" ? "Grabando tu voz" : "Grabando tu pantalla"} · <b data-no-translate>{reloj(grabadora.segundos)}</b>
+          </span>
+          <button type="button" className="btn small" onClick={grabadora.detener}>
+            <Square size={13} fill="currentColor" aria-hidden /> Detener y guardar
+          </button>
+        </div>
+      )}
+      {pideGrabar && !grabadora.grabando && (
+        <div className="nova-conv" role="status" aria-live="polite">
+          <span className="nova-conv-texto">{pideGrabar === "voz" ? "NOVA está lista para grabar tu voz." : "NOVA está lista para grabar tu pantalla."}</span>
+          <button type="button" className="btn small" onClick={() => grabar(pideGrabar)}>
+            Empezar a grabar
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => setPideGrabar(null)}>
+            Ahora no
+          </button>
+        </div>
+      )}
+      {avisoGraba && !grabadora.grabando && (
+        <div className="muted small" role="status" style={{ marginTop: 8 }}>
+          {avisoGraba}
+        </div>
+      )}
+      {avanceVideo && (
+        <div className="nova-avance" role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          <span>{avanceVideo.texto}</span>
+          {avanceVideo.progreso !== undefined && (
+            <>
+              <progress value={avanceVideo.progreso} max={1} />
+              <b data-no-translate>{Math.round(avanceVideo.progreso * 100)}%</b>
+            </>
+          )}
+        </div>
+      )}
+      {avisoLive && !live.activa && (
+        <div className="muted small" role="status" style={{ marginTop: 8 }}>
+          {avisoLive}
+        </div>
+      )}
+      {live.activa && (
+        <div className={`nova-conv nova-live ${live.estado === "conectando" ? "piensa" : live.silencio ? "pausa" : "escucha"}`} role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          <span className="nova-conv-texto">
+            {live.estado === "conectando" ? "Conectando con NOVA…" : live.silencio ? "Micrófono apagado. NOVA no te escucha." : live.estado === "hablando" ? "NOVA está hablando… puedes interrumpirla." : "Te escucho. Pídeme una imagen o un video."}
+          </span>
+          <video ref={live.video} className="nova-live-camara" hidden={!live.camara} muted playsInline />
+          <button type="button" className="btn ghost small" onClick={() => void live.alternarCamara()} aria-pressed={live.camara} disabled={live.estado === "conectando"}>
+            <Camera size={15} aria-hidden /> {live.camara ? "Apagar cámara" : "Cámara"}
+          </button>
+          <button type="button" className="btn ghost small" onClick={live.alternarSilencio} aria-pressed={live.silencio}>
+            {live.silencio ? "Activar micrófono" : "Silenciar"}
+          </button>
+          <button type="button" className="btn small" onClick={() => live.terminar()}>
+            Terminar
+          </button>
+        </div>
+      )}
       {conversando && (
         <div className={`nova-conv ${pausada ? "pausa" : faseConv}`} role="status" aria-live="polite">
           <span className="nova-conv-punto" aria-hidden />

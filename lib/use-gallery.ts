@@ -45,7 +45,7 @@ export function useGallery() {
 
   // Agrega elementos. Copia el archivo (aunque venga de un enlace que caduca).
   const add = useCallback(
-    async (list: { kind: "imagen" | "video"; url?: string; blob?: Blob; prompt: string }[]) => {
+    async (list: { kind: Item["kind"]; url?: string; blob?: Blob; prompt: string }[]) => {
       // Se muestran al instante y se guardan en segundo plano
       const now = Date.now();
       const pending = list.map((it, i) => ({
