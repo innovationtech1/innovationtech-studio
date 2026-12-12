@@ -931,7 +931,7 @@ export default function AssistantChat({
       const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
       const ref = referencia(charla.current.messages);
       if (!tipo) return { error: "La acción debe ser adaptar, mejorar o idea." };
-      if (!ref) return { error: "No hay ninguna foto en esta conversación. Pídele a la persona que adjunte una con el botón de foto." };
+      if (!ref) return { error: "No hay ninguna foto en esta conversación. Pídele a la persona que adjunte una con el botón «Crear con mi foto»." };
       if (tipo !== "mejorar" && !pedido) return { error: "Falta decir qué cambio o qué idea quiere." };
       const accion: AccionFoto = tipo === "mejorar" ? { tipo: "mejorar" } : tipo === "adaptar" ? { tipo: "editar", pedido } : { tipo: "idea", prompt: pedido };
       const imagen: ImagenChat = { estado: "creando", prompt: pedido || tr("Mejorar calidad"), id: newId(), accion };
@@ -1640,7 +1640,7 @@ export default function AssistantChat({
             onInterim={setInterim}
             onText={(t) => setInput((v) => (v && !v.endsWith(" ") ? `${v} ${t}` : v + t))}
           />
-          <FotoAdjunta redondo foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
+          <FotoAdjunta redondo etiqueta="Crear con mi foto" foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
           {streaming ? (
             <button type="button" className="send-btn stop" onClick={() => abort.current?.abort()} title="Detener" aria-label="Detener">
               <Square size={14} fill="currentColor" aria-hidden />

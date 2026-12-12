@@ -1773,6 +1773,7 @@ export const EN: Record<string, string> = {
   "Foto adjunta": "Attached photo",
   "Quitar la foto": "Remove the photo",
   "Adjuntar foto": "Attach photo",
+  "Crear con mi foto": "Create with my photo",
   "Aquí solo se puede adjuntar una foto.": "Only a photo can be attached here.",
   "No pude leer esa foto. Prueba con otra.": "I couldn't read that photo. Try another one.",
   "NOVA está viendo tu foto…": "NOVA is looking at your photo…",
