@@ -52,6 +52,8 @@ import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
+import { useGrabadora } from "./usar-grabadora";
+import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -114,7 +116,7 @@ async function guardarAudio(llave: string, audio: Blob) {
 type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean };
 // fotoId: con qué nombre quedó la foto completa en la memoria de esta visita (para que NOVA trabaje con ella)
 // hazlo: mejoras de la revisión del video que van como botones bajo esta respuesta (lib/nova-video.ts)
-type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[]; video?: { id: string; nombre: string } };
+type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[]; video?: { id: string; nombre: string }; grabacion?: { id: string; tipo: TipoGrabacion; nombre: string } };
 const LADO_MINI = 480; // lado de la miniatura que se guarda con la conversación
 type Chat = { id: string; title: string; messages: Msg[]; updated: number };
 
@@ -205,6 +207,7 @@ export default function AssistantChat({
   onVideo,
   onAbrirEditor,
   onIr,
+  onGuardarGrabacion,
   seccion,
   encoger,
   onGuardarImagen,
@@ -218,6 +221,7 @@ export default function AssistantChat({
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
   onAbrirEditor?: () => void; // del video terminado en el chat al Editor avanzado, para seguir ajustándolo
   onIr?: (seccion: SeccionLive) => void; // NOVA en vivo abre una sección cuando se lo piden
+  onGuardarGrabacion?: (tipo: TipoGrabacion, blob: Blob, titulo: string) => void; // una nota de voz o una grabación de pantalla, a la Galería
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
   // Imagen creada dentro del chat: guardarla en la Galería, llevarla al Editor o a un video
@@ -729,6 +733,28 @@ export default function AssistantChat({
         return;
       }
     }
+    // «Graba mi voz», «graba la pantalla», «deja de grabar»: la grabadora se maneja sin IA
+    const deGrabar = !base && !foto ? ordenDeGrabar(content) : null;
+    if (deGrabar) {
+      if (!charla.current.id) {
+        const idNuevo = newId();
+        setCurrentId(idNuevo);
+        charla.current = { id: idNuevo, messages: [] };
+      }
+      if (deGrabar === "detener") {
+        contestarSinIa(grabadora.grabando ? undefined : tr("No hay ninguna grabación en curso."));
+        return grabadora.detener();
+      }
+      if (grabadora.grabando) return contestarSinIa(tr("Ya estoy grabando. Di «deja de grabar» o toca «Detener» para guardar."));
+      // La pantalla solo se puede compartir con un toque: si el pedido llegó por voz, se muestra el botón
+      const conToque = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive !== false;
+      if (deGrabar === "pantalla" && !conToque) {
+        contestarSinIa(tr("Va. Toca «Empezar a grabar» para elegir qué pantalla compartir."));
+        return setPideGrabar("pantalla");
+      }
+      contestarSinIa(tr(deGrabar === "voz" ? "Va, empiezo a grabar tu voz." : "Va, elige qué pantalla compartir y empiezo a grabar."));
+      return grabar(deGrabar);
+    }
     // «¿Dónde está mi video?», «sigo esperando», «quiero verlo»: se contesta con el estado real, nunca inventado
     if (!base && !foto && charla.current.id && preguntaPorElVideo(content) && (estadoVideo.current !== "nada" || videoEnCurso.current > 0 || hablaDeVideo(content))) {
       return contestarSinIa(tr(respuestaDeEstado(estadoVideo.current, fraseCosto.current)));
@@ -893,13 +919,50 @@ export default function AssistantChat({
     if (id !== charla.current.id) setCurrentId(id);
     const previos = charla.current.messages;
     const ultimo = previos[previos.length - 1];
-    const une = m.role === "assistant" && !m.imagen && ultimo?.role === "assistant" && !ultimo.imagen && !ultimo.video;
+    // Dos frases seguidas de NOVA se juntan; un mensaje que trae imagen, video o grabación va siempre aparte
+    const une = m.role === "assistant" && !m.imagen && !m.grabacion && ultimo?.role === "assistant" && !ultimo.imagen && !ultimo.video && !ultimo.grabacion;
     const sig = une ? [...previos.slice(0, -1), { ...ultimo, content: `${ultimo.content} ${m.content}`.trim() }] : [...previos, m];
     saveMessages(id, sig);
     charla.current = { id, messages: sig };
     return { id, lugar: sig.length - 1 };
   };
+  // ---------- Grabadora de NOVA: nota de voz y grabación de pantalla, a la Galería (lib/grabadora.ts) ----------
+  const grabaciones = useRef(new Map<string, string>()); // las de esta visita, para oírlas o verlas en el chat
+  const [pideGrabar, setPideGrabar] = useState<TipoGrabacion | null>(null); // NOVA lo pidió por voz: falta el toque que da permiso
+  const [avisoGraba, setAvisoGraba] = useState("");
+  const grabadora = useGrabadora({
+    alTerminar: ({ tipo, blob, segundos }) => {
+      const titulo = tituloDeGrabacion(tipo, segundos);
+      const idGrab = newId();
+      grabaciones.current.set(idGrab, URL.createObjectURL(blob));
+      onGuardarGrabacion?.(tipo, blob, titulo);
+      anotarLive({ role: "assistant", content: `${tr(titulo)}. ${tr("Quedó guardada en tu Galería.")}`, grabacion: { id: idGrab, tipo, nombre: nombreDeGrabacion(tipo, blob.type, new Date()) } });
+      if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${titulo}. Quedó guardada en la Galería.`);
+    },
+    alFallar: (motivo) => {
+      setAvisoGraba(motivo);
+      if (liveRef.current.activa) liveRef.current.avisar(`[Studio] ${motivo}`);
+    },
+  });
+  const grabar = (tipo: TipoGrabacion) => {
+    setPideGrabar(null);
+    setAvisoGraba("");
+    void grabadora.iniciar(tipo);
+  };
   const herramientaLive = async (nombre: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    if (nombre === "grabar") {
+      const tipo = args.tipo === "pantalla" ? "pantalla" : args.tipo === "voz" ? "voz" : null;
+      if (!tipo) return { error: "El tipo debe ser voz o pantalla." };
+      if (grabadora.grabando) return { error: "Ya hay una grabación en curso." };
+      // El navegador solo deja empezar con un toque de la persona: se le muestra el botón
+      setPideGrabar(tipo);
+      return { ok: true, nota: "En pantalla apareció el botón para empezar. Dile que lo toque; al terminar, llega un mensaje [Studio]." };
+    }
+    if (nombre === "detener_grabacion") {
+      if (!grabadora.grabando) return { error: "No hay ninguna grabación en curso." };
+      grabadora.detener();
+      return { ok: true };
+    }
     if (nombre === "crear_imagen") {
       const prompt = typeof args.descripcion === "string" ? args.descripcion.trim() : "";
       if (!prompt) return { error: "Falta la descripción de la imagen." };
@@ -1007,6 +1070,8 @@ export default function AssistantChat({
     camaraAlConectar.current = false;
     void liveRef.current.alternarCamara();
   }, [live.estado]);
+  const grabarRef = useRef(grabar);
+  grabarRef.current = grabar;
   // Con NOVA al frente, «Conversaciones», «Nueva» y los ajustes se abren desde el menú de la página
   useEffect(() => {
     const oir = (e: Event) => {
@@ -1014,6 +1079,8 @@ export default function AssistantChat({
       if (que === "conversaciones") setShowHistory(true);
       else if (que === "nueva") newChat();
       else if (que === "ajustes") setAjustes(true);
+      else if (que === "grabar-voz") grabarRef.current("voz");
+      else if (que === "grabar-pantalla") grabarRef.current("pantalla");
     };
     window.addEventListener("nova:menu", oir);
     return () => window.removeEventListener("nova:menu", oir);
@@ -1539,6 +1606,18 @@ export default function AssistantChat({
                     </div>
                   </div>
                 )}
+                {/* Grabadora: la nota de voz o la grabación de pantalla, para oírla o verla aquí (tras recargar, está en la Galería) */}
+                {m.role === "assistant" && m.grabacion && grabaciones.current.get(m.grabacion.id) && (
+                  <div className="nova-grabacion">
+                    {m.grabacion.tipo === "voz" ? <audio src={grabaciones.current.get(m.grabacion.id)} controls preload="metadata" /> : <video src={grabaciones.current.get(m.grabacion.id)} controls playsInline preload="metadata" />}
+                    <div className="nova-foto-opciones">
+                      <a className="btn small" href={grabaciones.current.get(m.grabacion.id)} download={m.grabacion.nombre}>
+                        <Download size={15} aria-hidden /> Descargar
+                      </a>
+                      <CompartirBotones src={grabaciones.current.get(m.grabacion.id)!} nombre={m.grabacion.nombre} compacto />
+                    </div>
+                  </div>
+                )}
                 {/* NOVA ve tu video: las mejoras de la revisión, cada una con su botón; el Director las aplica */}
                 {m.role === "assistant" && !!m.hazlo?.length && !(streaming && i === messages.length - 1) && (
                   <div className="nova-foto-opciones" role="group" aria-label="Mejoras para tu video">
@@ -1698,6 +1777,33 @@ export default function AssistantChat({
           )}
         </div>
       </form>
+      {grabadora.grabando && (
+        <div className="nova-conv nova-graba" role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          <span className="nova-conv-texto">
+            {grabadora.grabando === "voz" ? "Grabando tu voz" : "Grabando tu pantalla"} · <b data-no-translate>{reloj(grabadora.segundos)}</b>
+          </span>
+          <button type="button" className="btn small" onClick={grabadora.detener}>
+            <Square size={13} fill="currentColor" aria-hidden /> Detener y guardar
+          </button>
+        </div>
+      )}
+      {pideGrabar && !grabadora.grabando && (
+        <div className="nova-conv" role="status" aria-live="polite">
+          <span className="nova-conv-texto">{pideGrabar === "voz" ? "NOVA está lista para grabar tu voz." : "NOVA está lista para grabar tu pantalla."}</span>
+          <button type="button" className="btn small" onClick={() => grabar(pideGrabar)}>
+            Empezar a grabar
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => setPideGrabar(null)}>
+            Ahora no
+          </button>
+        </div>
+      )}
+      {avisoGraba && !grabadora.grabando && (
+        <div className="muted small" role="status" style={{ marginTop: 8 }}>
+          {avisoGraba}
+        </div>
+      )}
       {avanceVideo && (
         <div className="nova-avance" role="status" aria-live="polite">
           <span className="nova-conv-punto" aria-hidden />
