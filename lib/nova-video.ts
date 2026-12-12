@@ -104,7 +104,7 @@ export const REGLAS_VIDEO = [
 // La regla corta para cuando la persona pide un video desde cualquier pantalla y todavía no hay uno armado
 export const REGLAS_VIDEO_NUEVO = [
   "## Crear un video desde aquí",
-  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, no expliques pasos ni preguntes de más: contesta «Va.» y termina con una línea 'ORDEN AL DIRECTOR:' con el pedido completo en español (tema, duración y música si los dijo) y que acabe en «y graba el video» (por ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 en tortas con música alegre y graba el video).",
+  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, no expliques pasos ni preguntes de más: contesta «Va.» y termina con una línea 'ORDEN AL DIRECTOR:' con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (por ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 en tortas con 4 imágenes, voz en off y música alegre, y graba el video).",
   "El Director avisa el costo antes de gastar y el video terminado aparece en este chat. Si falta saber de qué trata el video, pregunta solo eso.",
 ].join("\n");
 
