@@ -1,4 +1,5 @@
 import { cuesFromWords, drawCue, wordsDeVoz } from "./captions";
+import { movimientoFoto } from "./movimiento-foto";
 import { type EstiloSub, type PosSub, ajustesDeEstilo, centroDeSub, limpiarEstiloSub, limpiarPosSub } from "./subtitulos-estilo";
 import { renderMusic, MusicStyleId } from "./music";
 import { loadSong } from "./library";
@@ -157,25 +158,22 @@ function ease(t: number) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
-// Dibuja la imagen cubriendo todo el lienzo, con zoom y desplazamiento (efecto Ken Burns).
+// Dibuja la foto cubriendo todo el lienzo y en movimiento (lib/movimiento-foto.ts): gratis, sin IA.
 function drawKenBurns(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, t: number, i: number) {
-  const zoomIn = i % 2 === 0;
-  const z = zoomIn ? 1.0 + 0.12 * t : 1.12 - 0.12 * t;
-  const dirs = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
-  const [dx, dy] = dirs[i % dirs.length];
-  const base = Math.max(W / img.width, H / img.height) * z;
+  const m = movimientoFoto(t, i);
+  const base = Math.max(W / img.width, H / img.height) * m.z;
   const w = img.width * base;
   const h = img.height * base;
   const slackX = (w - W) / 2;
   const slackY = (h - H) / 2;
-  const x = -slackX + dx * slackX * (t - 0.5) * 0.9;
-  const y = -slackY + dy * slackY * (t - 0.5) * 0.9;
-  ctx.drawImage(img, x, y, w, h);
+  const x = -slackX + m.dx * slackX * 0.9;
+  const y = -slackY + m.dy * slackY * 0.9;
+  if (!m.giro) return void ctx.drawImage(img, x, y, w, h);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(m.giro);
+  ctx.drawImage(img, x - W / 2, y - H / 2, w, h);
+  ctx.restore();
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
