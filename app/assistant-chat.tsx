@@ -674,10 +674,14 @@ export default function AssistantChat({
   const videoEnCurso = useRef(0);
   // El estado real del video pedido a NOVA: con esto contesta «¿dónde está mi video?» sin inventar (lib/nova-video.ts)
   const estadoVideo = useRef<EstadoVideoNova>("nada");
+  const [avanceVideo, setAvanceVideo] = useState<{ texto: string; progreso?: number } | null>(null);
   const fraseCosto = useRef("");
   useEffect(
     () =>
       escucharDirector((e) => {
+        // El avance no es un mensaje: es la línea de estado mientras se arma y graba el video
+        if (e.tipo === "avance") return setAvanceVideo({ texto: e.texto, progreso: e.progreso });
+        setAvanceVideo(e.tipo === "hecho" && e.grabando ? { texto: "Preparando tu video…" } : null);
         esperaSiNo.current = e.tipo === "costo";
         videoEnCurso.current = 2;
         estadoVideo.current = estadoTrasAviso(e);
@@ -1608,6 +1612,18 @@ export default function AssistantChat({
           )}
         </div>
       </form>
+      {avanceVideo && (
+        <div className="nova-avance" role="status" aria-live="polite">
+          <span className="nova-conv-punto" aria-hidden />
+          <span>{avanceVideo.texto}</span>
+          {avanceVideo.progreso !== undefined && (
+            <>
+              <progress value={avanceVideo.progreso} max={1} />
+              <b data-no-translate>{Math.round(avanceVideo.progreso * 100)}%</b>
+            </>
+          )}
+        </div>
+      )}
       {avisoLive && !live.activa && (
         <div className="muted small" role="status" style={{ marginTop: 8 }}>
           {avisoLive}
