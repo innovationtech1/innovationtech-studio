@@ -1374,6 +1374,7 @@ export default function ReelStudio({
     if (esDeshacer(orden)) {
       const habia = hayDeshacerOrden;
       if (habia) deshacerOrden();
+      faltaGrabar.current = false;
       setResultadoDir({ mensaje: tr(habia ? "Deshice lo último: tu video quedó como estaba." : "No hay nada que deshacer."), hecho: [], avisos: [] });
       return true;
     }
@@ -1442,7 +1443,8 @@ export default function ReelStudio({
   ordenDeNova.current = (orden) => {
     // Recién abierto (NOVA lo pidió desde otra pantalla) todavía carga el video guardado: la orden espera a que termine
     if (!recuperado) return false;
-    if (busy || propuesta) return false; // ocupado o esperando un «Hacerlo»: la orden no se pierde, se pide otra vez
+    if (busy) return false; // ocupado: la orden no se pierde, se pide otra vez
+    if (propuesta) setPropuesta(null); // una orden nueva reemplaza a la que esperaba un «sí»: nada se gastó
     aLaVista(cajaDirector.current);
     deNova.current = true;
     void enviarOrden(orden).then((entendida) => {
@@ -1464,13 +1466,13 @@ export default function ReelStudio({
   useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si)), []);
   // De vuelta a NOVA: lo que el Director hizo o lo que pregunta (solo si la orden vino de ella)
   useEffect(() => {
-    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: `${propuesta.mensaje} ${propuesta.costo}`.trim() });
+    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: propuesta.costo }); // solo el costo: el «listo» del Director todavía no es verdad
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propuesta]);
   useEffect(() => {
     if (!deNova.current || !resultadoDir) return;
     const texto = resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ");
-    avisarDirector({ tipo: "hecho", texto: faltaGrabar.current ? `${texto} ${tr("Estoy grabando tu video: aparece aquí en cuanto termine.")}`.trim() : texto });
+    avisarDirector({ tipo: "hecho", grabando: faltaGrabar.current, texto: faltaGrabar.current ? tr("Va, ya estoy armando y grabando tu video: aparece aquí en cuanto termine.") : texto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoDir]);
 
