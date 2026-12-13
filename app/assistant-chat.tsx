@@ -1317,8 +1317,8 @@ export default function AssistantChat({
           <button className="btn ghost small nova-en-menu" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
             <History size={16} aria-hidden /> Conversaciones
           </button>
-          <button className="btn ghost small nova-en-menu" onClick={newChat}>
-            <MessageSquarePlus size={16} aria-hidden /> Nueva
+          <button className="btn ghost small" onClick={newChat} title="Empezar una conversación nueva: limpia el panel (la anterior queda guardada en «Mis conversaciones»)">
+            <MessageSquarePlus size={16} aria-hidden /> Nueva conversación
           </button>
           <button
             className="btn ghost small nova-engrane nova-en-menu"
