@@ -1544,3 +1544,65 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-grabacion { margin-top: 10px; display: grid; gap: 8px; }
 .nova-grabacion video { width: 100%; max-width: 420px; border-radius: 12px; background: #000; }
 .nova-grabacion audio { width: 100%; max-width: 420px; }
+
+/* La voz de NOVA a la vista: el emblema vibra y la barra de modulación sigue la voz (app/nova-onda.tsx) */
+.nova-onda { --nivel: 0; display: flex; align-items: center; gap: 18px; padding: 6px 4px; }
+.nova-onda-logo { position: relative; flex: none; display: grid; place-items: center; }
+.nova-onda-logo svg { position: relative; z-index: 1; overflow: visible; transform: scale(calc(0.92 + var(--nivel) * 0.12)); filter: drop-shadow(0 0 calc(4px + var(--nivel) * 22px) rgba(120, 200, 255, calc(0.25 + var(--nivel) * 0.6))); }
+.nova-onda-aro { position: absolute; inset: 8%; border-radius: 50%; border: 2px solid rgba(140, 210, 255, 0.55); opacity: calc(var(--nivel) * 0.9); transform: scale(calc(1 + var(--nivel) * 0.55)); }
+.nova-onda-aro.dos { border-color: rgba(255, 255, 255, 0.35); transform: scale(calc(1.15 + var(--nivel) * 0.95)); opacity: calc(var(--nivel) * 0.55); }
+.nova-onda[data-quien="persona"] .nova-onda-aro { border-color: rgba(34, 197, 94, 0.6); }
+.nova-onda-barras { flex: 1 1 auto; min-width: 120px; height: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.nova-onda-barras span { flex: 1 1 0; max-width: 7px; height: 100%; border-radius: 4px; background: linear-gradient(180deg, #ffffff, #a9d7ee 45%, #2b93bd); transform: scaleY(0.06); transform-origin: center; }
+.nova-onda[data-quien="persona"] .nova-onda-barras span { background: linear-gradient(180deg, #d1fae5, #22c55e); }
+.nova-live:has(.nova-onda) { flex-wrap: wrap; }
+.nova-live .nova-onda { flex: 1 1 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .nova-onda-brillo { display: none; }
+}
+
+/* Panel de voz de NOVA: recuadro propio a la derecha, a 80 px del contenido; en pantallas angostas va arriba del chat */
+.nova-dos { display: flex; flex-direction: column; gap: 16px; }
+.nova-panel-voz { order: -1; display: grid; gap: 12px; padding: 16px; margin: 0; }
+.nova-panel-voz.en-vivo { border-color: var(--signal); box-shadow: 0 0 0 1px var(--signal), 0 18px 40px rgba(0, 0, 0, 0.35); }
+.nova-panel-titulo { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.nova-panel-estado { margin: 0; color: var(--fog); font-size: 15px; min-height: 2.6em; }
+.nova-panel-camara { width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; background: #000; }
+.nova-panel-controles { display: flex; flex-wrap: wrap; gap: 8px; }
+.nova-panel-controles .caja-boton { flex: 1 1 auto; justify-content: center; }
+.nova-panel-vivo, .nova-panel-terminar { background: var(--signal); border-color: var(--signal); color: #fff; }
+.nova-onda.vertical { flex-direction: column; gap: 14px; padding: 22px 0 8px; }
+.nova-onda.vertical .nova-onda-barras { width: 100%; flex: none; }
+@media (max-width: 1279px) {
+  /* En el teléfono el panel va compacto: emblema chico al lado de la barra */
+  .nova-panel-voz .nova-onda.vertical { flex-direction: row; }
+  .nova-panel-voz .nova-onda-logo, .nova-panel-voz .nova-onda-logo svg { width: 64px !important; height: 64px !important; }
+  .nova-panel-voz .nova-onda.vertical { padding: 4px 0; }
+  .nova-panel-voz .nova-onda.vertical .nova-onda-barras { height: 48px; width: auto; flex: 1 1 auto; min-width: 0; }
+  .nova-panel-estado { min-height: 0; }
+}
+@media (min-width: 1280px) {
+  /* El contenido se angosta lo justo para que quepan el panel (320 px) y sus 80 px de separación */
+  .app:has(.nova-lado) { --ancho-contenido: min(1060px, calc(100vw - var(--rail) - 384px)); }
+  .app:has(.nova-lado) .shell { max-width: var(--ancho-contenido); }
+  /* la orilla del contenido queda 40 px antes del borde de .shell (su relleno): 40 + 40 = 80 px de separación */
+  .nova-lado { position: fixed; z-index: 30; top: 32px; left: calc(var(--rail) + var(--ancho-contenido) + 40px); width: 320px; max-height: calc(100vh - 64px); overflow: auto; display: grid; gap: 16px; align-content: start; padding: 2px; }
+}
+
+/* «Tus videos»: el panel para ver y manejar los videos creados. En pantallas angostas la voz va arriba y los videos abajo del chat */
+@media (max-width: 1279px) {
+  .nova-lado { display: contents; }
+}
+.nova-videos { order: 1; display: grid; gap: 10px; padding: 16px; margin: 0; }
+.nova-videos-pantalla { width: 100%; max-height: min(34vh, 320px); border-radius: 12px; background: #000; }
+.nova-videos-nombre { margin: 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nova-videos-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.nova-videos-acciones .btn { margin-top: 0; }
+.nova-videos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.nova-videos-lista button { padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; aspect-ratio: 9 / 12; }
+.nova-videos-lista button.active { border-color: var(--signal); }
+.nova-videos-lista video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; display: block; }
+.nova-videos-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.nova-videos-avance progress { flex: 1 1 100%; height: 8px; accent-color: #22c55e; }
+.nova-videos-vacio { margin: 0; }
+.nova-videos-todos { justify-self: start; margin-top: 0; }

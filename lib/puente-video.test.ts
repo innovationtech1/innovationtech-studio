@@ -67,3 +67,13 @@ test("el video terminado viaja con su dirección", () => {
   assert.deepEqual(avisos, [{ tipo: "video", texto: "Reel: tacos", url: "blob:x", nombre: "reel.mp4" }]);
   dejar();
 });
+
+import { esDirecta, ponerDirecta } from "./puente-video";
+
+test("ejecución directa: encendida de entrada y se puede apagar", () => {
+  assert.equal(esDirecta(), true);
+  ponerDirecta(false);
+  assert.equal(esDirecta(), false);
+  ponerDirecta(true);
+  assert.equal(esDirecta(), true);
+});

@@ -102,8 +102,8 @@ import {
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
-import { avisarDirector, conectarVideo } from "@/lib/puente-video";
-import { esDeshacer } from "@/lib/nova-video";
+import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
+import { esDeshacer, hayQueConfirmar } from "@/lib/nova-video";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
 import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
@@ -1427,7 +1427,8 @@ export default function ReelStudio({
       // Con tomas de IA se dice cuántas quedan en el saldo, para decidir con el dato a la vista
       const saldoTomas = cuenta?.usuario ? cuenta.saldo?.tomas_ia : undefined;
       if (costo && gasto.tomas > 0 && typeof saldoTomas === "number") costo += saldoTomas === 1 ? " Te queda 1 toma." : ` Te quedan ${saldoTomas} tomas.`;
-      if (costo) setPropuesta({ r, mensaje, costo, sobre });
+      // Ejecución directa: lo pedido a NOVA con imágenes y voz del plan se hace de una vez (las tomas con IA se preguntan)
+      if (costo && hayQueConfirmar(gasto, { deNova: deNova.current, directa: esDirecta() })) setPropuesta({ r, mensaje, costo, sobre });
       else confirmarOrden({ r, mensaje, sobre });
     });
 
@@ -1472,7 +1473,7 @@ export default function ReelStudio({
   useEffect(() => {
     if (!deNova.current || !resultadoDir) return;
     const texto = resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ");
-    avisarDirector({ tipo: "hecho", grabando: faltaGrabar.current, texto: faltaGrabar.current ? tr("Va, ya estoy armando y grabando tu video: aparece aquí en cuanto termine.") : texto });
+    avisarDirector({ tipo: "hecho", grabando: faltaGrabar.current, texto: faltaGrabar.current ? tr("Creando tu video: aparece en «Tus videos» en cuanto termine.") : texto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoDir]);
 

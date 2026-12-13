@@ -287,3 +287,26 @@ test("las reglas piden la orden en su propia línea y no inventar el tema", () =
   assert.match(REGLAS_VIDEO_NUEVO, /en su propia línea/);
   assert.match(REGLAS_VIDEO_NUEVO, /nunca inventes el tema/i);
 });
+
+// ---------- Ejecución directa: NOVA crea sin detenerse ----------
+import { hayQueConfirmar } from "./nova-video";
+import { REGLAS_LIVE } from "./nova-live";
+
+test("ejecución directa: lo pedido a NOVA con imágenes y voz se hace sin preguntar; las tomas con IA siempre se preguntan", () => {
+  const img = { imagenes: 4, voces: 1, tomas: 0 };
+  assert.equal(hayQueConfirmar(img, { deNova: true, directa: true }), false);
+  assert.equal(hayQueConfirmar({ imagenes: 0, voces: 0, tomas: 2 }, { deNova: true, directa: true }), true);
+  assert.equal(hayQueConfirmar({ imagenes: 4, voces: 1, tomas: 1 }, { deNova: true, directa: true }), true);
+});
+
+test("sin ejecución directa, o desde la caja del Director en el editor, se pregunta como siempre", () => {
+  const img = { imagenes: 4, voces: 1, tomas: 0 };
+  assert.equal(hayQueConfirmar(img, { deNova: true, directa: false }), true);
+  assert.equal(hayQueConfirmar(img, { deNova: false, directa: true }), true);
+  assert.equal(hayQueConfirmar({ imagenes: 0, voces: 0, tomas: 0 }, { deNova: false, directa: false }), false);
+});
+
+test("las reglas piden hacer sin describir ni repetir, por escrito y en vivo", () => {
+  for (const r of [REGLAS_VIDEO, REGLAS_VIDEO_NUEVO, REGLAS_LIVE]) assert.match(r, /no describas|sin describir/i);
+  assert.match(REGLAS_LIVE, /ni repitas/);
+});

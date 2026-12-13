@@ -1,4 +1,4 @@
-// La cara de NOVA: el sello de InnovationTECH (copia ligera de 96 px de icon-192.png) dentro de un círculo.
+// La cara de NOVA: el emblema de InnovationTECH Studio (96 px, sale de public/icons/logo.svg) dentro de un círculo.
 // «Respira» mientras piensa o habla y late 3 veces cuando trae una sugerencia.
 // Sin animación si el aparato pide menos movimiento (prefers-reduced-motion, en globals.css).
 

@@ -345,8 +345,19 @@ export default function Home() {
   const enCasa = tab === "texto" && textMode === "chat";
   const [menuNova, setMenuNova] = useState(false); // el menú de hamburguesa con todas las secciones
   const aNova = () => (setNovaPanel(false), setTextMode("chat"), go("texto"));
+  const yaEntro = useRef(false);
   useEffect(() => {
-    if (soloNova) aNova(); // al entrar (o al volver a este modo) se empieza con NOVA
+    // Al entrar se empieza con NOVA, salvo que la persona haya elegido ver las pestañas siempre (se lee lo guardado,
+    // porque en el primer instante todavía no se ha cargado su preferencia); después, cada vez que vuelve a este modo.
+    const primera = !yaEntro.current;
+    yaEntro.current = true;
+    let guardado: string | null = null;
+    try {
+      guardado = localStorage.getItem("its-draft:solo-nova");
+    } catch {
+      /* sin almacenamiento: vale lo de pantalla */
+    }
+    if (soloNova && !(primera && guardado === "false")) aNova();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soloNova]);
   const estado = cfEnCuenta
@@ -550,6 +561,9 @@ export default function Home() {
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onGuardarImagen={(url, prompt) => galleryStore.add([{ kind: "imagen", url, prompt }])}
           onGuardarGrabacion={(tipo, blob, titulo) => galleryStore.add([{ kind: tipo, blob, prompt: titulo }])}
+          galeria={gallery}
+          onGaleria={() => (setNovaPanel(false), go("galeria"))}
+          onBorrarDeGaleria={(id) => void galleryStore.remove(id)}
           onEditarImagen={(src) => (setNovaPanel(false), void openInEditor(src))}
           onImagenAVideo={(src) => (setNovaPanel(false), setHandoff((h) => ({ url: src, n: (h?.n || 0) + 1 })), setTab("video"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
