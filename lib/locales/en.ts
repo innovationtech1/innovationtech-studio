@@ -1974,6 +1974,8 @@ export const EN: Record<string, string> = {
   "El editor de video está ocupado. Pídemelo otra vez en un momento.": "The video editor is busy. Ask me again in a moment.",
   "No pude abrir el editor de video. Inténtalo de nuevo.": "I couldn't open the video editor. Try again.",
   "Abrir en el editor": "Open in the editor",
+  "Nueva conversación": "New conversation",
+  "Empezar una conversación nueva: limpia el panel (la anterior queda guardada en «Mis conversaciones»)": "Start a new conversation: clears the panel (the previous one stays saved in “My conversations”)",
   "Va. Toca «Empezar a grabar» para elegir qué pantalla compartir.": "On it. Tap “Start recording” to choose which screen to share.",
   "Grabar voz": "Record voice",
   "Grabar pantalla": "Record screen",
