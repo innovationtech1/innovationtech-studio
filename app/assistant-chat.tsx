@@ -53,6 +53,8 @@ import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ord
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
 import NovaOnda from "./nova-onda";
+import NovaVideos from "./nova-videos";
+import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
@@ -209,6 +211,9 @@ export default function AssistantChat({
   onAbrirEditor,
   onIr,
   onGuardarGrabacion,
+  galeria,
+  onGaleria,
+  onBorrarDeGaleria,
   seccion,
   encoger,
   onGuardarImagen,
@@ -222,6 +227,9 @@ export default function AssistantChat({
   onVideo?: () => void; // «Hazlo» de una frase de bienvenida que lleva a Videos
   onAbrirEditor?: () => void; // del video terminado en el chat al Editor avanzado, para seguir ajustándolo
   onIr?: (seccion: SeccionLive) => void; // NOVA en vivo abre una sección cuando se lo piden
+  galeria?: Item[]; // lo guardado en la Galería: el panel «Tus videos» muestra los videos
+  onGaleria?: () => void;
+  onBorrarDeGaleria?: (id: string) => void;
   onGuardarGrabacion?: (tipo: TipoGrabacion, blob: Blob, titulo: string) => void; // una nota de voz o una grabación de pantalla, a la Galería
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
@@ -1860,6 +1868,7 @@ export default function AssistantChat({
       <p className="muted chat-foot">Enter para enviar · Shift+Enter para otra línea. La IA puede equivocarse: revisa antes de publicar.</p>
     </section>
     {panelVoz && (
+      <div className="nova-lado">
       <aside className={`card nova-panel-voz${live.activa ? " en-vivo" : ""}`} aria-label="Voz de NOVA">
         <div className="nova-panel-titulo">
           <span className={`nova-dot${live.activa && !live.silencio ? " on" : ""}`} aria-hidden />
@@ -1901,6 +1910,9 @@ export default function AssistantChat({
           )}
         </div>
       </aside>
+      {/* Tus videos: ver y manejar lo que NOVA creó, sin salir de su pantalla (solo con NOVA al frente) */}
+      {!encoger && galeria && <NovaVideos items={galeria} avance={avanceVideo} onAbrirEditor={onAbrirEditor} onGaleria={onGaleria} onBorrar={onBorrarDeGaleria} />}
+      </div>
     )}
     </div>
   );

@@ -561,6 +561,9 @@ export default function Home() {
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onGuardarImagen={(url, prompt) => galleryStore.add([{ kind: "imagen", url, prompt }])}
           onGuardarGrabacion={(tipo, blob, titulo) => galleryStore.add([{ kind: tipo, blob, prompt: titulo }])}
+          galeria={gallery}
+          onGaleria={() => (setNovaPanel(false), go("galeria"))}
+          onBorrarDeGaleria={(id) => void galleryStore.remove(id)}
           onEditarImagen={(src) => (setNovaPanel(false), void openInEditor(src))}
           onImagenAVideo={(src) => (setNovaPanel(false), setHandoff((h) => ({ url: src, n: (h?.n || 0) + 1 })), setTab("video"))}
           onEditor={(t) => (setNovaPanel(false), textToEditor(t))}
