@@ -87,3 +87,10 @@ export function escucharDirector(cb: (e: AvisoDirector) => void): () => void {
 export function avisarDirector(e: AvisoDirector): void {
   oyentes.forEach((cb) => cb(e));
 }
+
+// ---------- Ejecución directa ----------
+// Lo que la persona eligió en los ajustes de NOVA: crear sin detenerse a preguntar el costo de imágenes y voz.
+// Las tomas con IA (cuestan dinero aparte) se preguntan siempre: esa regla vive en lib/nova-video.ts.
+let directa = true;
+export const ponerDirecta = (v: boolean): void => void (directa = v);
+export const esDirecta = (): boolean => directa;

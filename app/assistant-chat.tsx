@@ -58,7 +58,7 @@ import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
-import { escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
+import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
 import { SILENCIO_MS, listoParaDecir, puedeEscuchar, puedeHablar, terminaPorSilencio, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
@@ -859,7 +859,7 @@ export default function AssistantChat({
       const ordenDir = vid.video || vid.crearVideo ? ordenPedida(out) : null;
       const hazlo = proyecto ? botonesDeRevision({ pregunta: content, respuesta: out, hallazgos: proyecto.hallazgos }) : [];
       if (ordenPedida(out)) {
-        out = sinOrden(out) || tr("Va, se lo paso al Director.");
+        out = sinOrden(out) || tr("Va.");
         saveMessages(id, [...history, { role: "assistant", content: out }]);
       } else if (hazlo.length) saveMessages(id, [...history, { role: "assistant", content: out, hazlo }]);
       const accion = accionDeFoto(out);
@@ -919,6 +919,9 @@ export default function AssistantChat({
 
   // ---------- NOVA en vivo (cerebro nuevo, a prueba): voz en tiempo real con herramientas (lib/nova-live.ts) ----------
   const [avisoLive, setAvisoLive] = useState("");
+  // Ejecución directa: NOVA crea sin detenerse a preguntar el costo de imágenes y voz (el editor lo lee del puente)
+  const [directa, setDirecta] = usePersistentState("nova:directa", true);
+  useEffect(() => ponerDirecta(directa), [directa]);
   const [mas, setMas] = useState<string | null>(null); // qué «Más» está abierto (t = texto, i = imagen, v = video + lugar)
   const camaraAlConectar = useRef(false); // «Cámara» tocada antes de empezar: se enciende en cuanto NOVA conecte
   const sinLive = useRef(false); // el cerebro nuevo no está disponible ahora: toca usar el respaldo
@@ -1371,6 +1374,13 @@ export default function AssistantChat({
             <span>
               <strong>NOVA habla</strong>
               <span className="muted">Lee en voz alta sus sugerencias y cada respuesta.</span>
+            </span>
+          </label>
+          <label className="nova-interruptor">
+            <input type="checkbox" checked={directa} onChange={(e) => setDirecta(e.target.checked)} />
+            <span>
+              <strong>Ejecución directa</strong>
+              <span className="muted">NOVA crea de una vez lo que le pidas, sin detenerse a preguntar por las imágenes y la voz del plan. Las tomas con IA siempre te las pregunta.</span>
             </span>
           </label>
           <label className="nova-interruptor">
