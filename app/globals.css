@@ -1583,8 +1583,26 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 }
 @media (min-width: 1280px) {
   /* El contenido se angosta lo justo para que quepan el panel (320 px) y sus 80 px de separación */
-  .app:has(.nova-panel-voz) { --ancho-contenido: min(1060px, calc(100vw - var(--rail) - 384px)); }
-  .app:has(.nova-panel-voz) .shell { max-width: var(--ancho-contenido); }
+  .app:has(.nova-lado) { --ancho-contenido: min(1060px, calc(100vw - var(--rail) - 384px)); }
+  .app:has(.nova-lado) .shell { max-width: var(--ancho-contenido); }
   /* la orilla del contenido queda 40 px antes del borde de .shell (su relleno): 40 + 40 = 80 px de separación */
-  .nova-panel-voz { position: fixed; z-index: 30; top: 32px; left: calc(var(--rail) + var(--ancho-contenido) + 40px); width: 320px; max-height: calc(100vh - 64px); overflow: auto; }
+  .nova-lado { position: fixed; z-index: 30; top: 32px; left: calc(var(--rail) + var(--ancho-contenido) + 40px); width: 320px; max-height: calc(100vh - 64px); overflow: auto; display: grid; gap: 16px; align-content: start; padding: 2px; }
 }
+
+/* «Tus videos»: el panel para ver y manejar los videos creados. En pantallas angostas la voz va arriba y los videos abajo del chat */
+@media (max-width: 1279px) {
+  .nova-lado { display: contents; }
+}
+.nova-videos { order: 1; display: grid; gap: 10px; padding: 16px; margin: 0; }
+.nova-videos-pantalla { width: 100%; max-height: min(34vh, 320px); border-radius: 12px; background: #000; }
+.nova-videos-nombre { margin: 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nova-videos-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.nova-videos-acciones .btn { margin-top: 0; }
+.nova-videos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.nova-videos-lista button { padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; aspect-ratio: 9 / 12; }
+.nova-videos-lista button.active { border-color: var(--signal); }
+.nova-videos-lista video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; display: block; }
+.nova-videos-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.nova-videos-avance progress { flex: 1 1 100%; height: 8px; accent-color: #22c55e; }
+.nova-videos-vacio { margin: 0; }
+.nova-videos-todos { justify-self: start; margin-top: 0; }
