@@ -104,6 +104,7 @@ import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
 import { esDeshacer, hayQueConfirmar } from "@/lib/nova-video";
+import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
 import { BadgeCheck, Clapperboard, Dices, Download, Drum, Eye, FolderOpen, ImagePlus, Loader2, Mic, Music, Play, Ratio, Redo2, Sparkles, Square, Undo2, Video } from "lucide-react";
@@ -754,8 +755,12 @@ export default function ReelStudio({
   // Aplica un estilo de voz (en el aparato) a un audio en data URL; «Natural» lo deja igual
   async function conEstilo(audio: string, estilo: EstiloVoz): Promise<string> {
     if (estilo === "natural") return audio;
-    const bytes = await (await fetch(audio)).arrayBuffer();
-    return blobToDataUrl(await aplicarEstilo(bytes, estilo));
+    // Con tope: si el estilo no termina de aplicarse, se usa la voz natural en vez de dejar todo esperando
+    try {
+      return await conTope((async () => blobToDataUrl(await aplicarEstilo(await (await fetch(audio)).arrayBuffer(), estilo)))(), 20000, "estilo");
+    } catch {
+      return audio;
+    }
   }
 
   // Genera la voz (o la recupera al instante si esa voz ya se generó con ese mismo guion) y le aplica el estilo
@@ -766,10 +771,14 @@ export default function ReelStudio({
     const llaveEstilo = `${voz}|${estilo}|${texto}`;
     let audio = vocesHechas.current.get(llave);
     if (!audio) {
+      // Con tope también en el navegador: el servidor corta a los 25 s, pero si su respuesta nunca llega no se espera para siempre
       const res = await fetch("/api/voice", {
         method: "POST",
         headers: { "content-type": "application/json", ...cfHeaders },
         body: JSON.stringify({ text: texto, lang: getLang(), voice: voz }),
+        signal: AbortSignal.timeout(45000),
+      }).catch(() => {
+        throw new Error("El servicio de voz no respondió a tiempo.");
       });
       // Si el servidor responde vacío (se cortó), se dice algo claro en vez de un error técnico
       const data = await res.json().catch(() => ({ error: "La voz no se pudo generar. Intenta de nuevo; si se repite, usa un guion más corto." }));
@@ -920,8 +929,12 @@ export default function ReelStudio({
     let vivo = true;
     (async () => {
       try {
-        const bytes = await (await fetch(voice)).arrayBuffer();
-        const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+        // Con tope: si el navegador no termina de medirla, el video sigue (solo se pierde el aviso de «voz más larga»)
+        const buf = await conTope(
+          (async () => new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(voice)).arrayBuffer()))(),
+          8000,
+          "No se pudo medir la voz.",
+        );
         if (vivo) setVozSegundos(buf.duration);
       } catch {
         if (vivo) setVozSegundos(-1); // no se pudo medir: no hay aviso
@@ -1473,7 +1486,8 @@ export default function ReelStudio({
   useEffect(() => {
     if (!deNova.current || !resultadoDir) return;
     const texto = resultadoDir.mensaje || resultadoDir.hecho.slice(0, 2).join(" ");
-    avisarDirector({ tipo: "hecho", grabando: faltaGrabar.current, texto: faltaGrabar.current ? tr("Creando tu video: aparece en «Tus videos» en cuanto termine.") : texto });
+    const fallo = resultadoDir.avisos.join(" ");
+    avisarDirector({ tipo: "hecho", grabando: faltaGrabar.current, texto: faltaGrabar.current ? fallo || tr("Creando tu video: aparece en «Tus videos» en cuanto termine.") : texto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoDir]);
 
@@ -1555,10 +1569,11 @@ export default function ReelStudio({
         if (p.tipo === "voz") {
           setBusy("Generando voz…");
           try {
-            await generarVoz(voiceId, script);
+            await conTope(generarVoz(voiceId, script), 75000, "La voz tardó demasiado.");
             ajustarTrasVoz.current = p.ajustarFotos;
           } catch (e) {
-            falla(e);
+            // El video no se queda esperando: sale sin voz en off y se dice por qué
+            fallas.push(`${friendlyError((e as Error).message)} ${tr("El video sale sin voz en off; pídeme «ponle voz» para intentarlo otra vez.")}`);
           }
         }
       }
