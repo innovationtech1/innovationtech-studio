@@ -1560,3 +1560,31 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .nova-onda-brillo { display: none; }
 }
+
+/* Panel de voz de NOVA: recuadro propio a la derecha, a 80 px del contenido; en pantallas angostas va arriba del chat */
+.nova-dos { display: flex; flex-direction: column; gap: 16px; }
+.nova-panel-voz { order: -1; display: grid; gap: 12px; padding: 16px; margin: 0; }
+.nova-panel-voz.en-vivo { border-color: var(--signal); box-shadow: 0 0 0 1px var(--signal), 0 18px 40px rgba(0, 0, 0, 0.35); }
+.nova-panel-titulo { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.nova-panel-estado { margin: 0; color: var(--fog); font-size: 15px; min-height: 2.6em; }
+.nova-panel-camara { width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; background: #000; }
+.nova-panel-controles { display: flex; flex-wrap: wrap; gap: 8px; }
+.nova-panel-controles .caja-boton { flex: 1 1 auto; justify-content: center; }
+.nova-panel-vivo, .nova-panel-terminar { background: var(--signal); border-color: var(--signal); color: #fff; }
+.nova-onda.vertical { flex-direction: column; gap: 14px; padding: 22px 0 8px; }
+.nova-onda.vertical .nova-onda-barras { width: 100%; flex: none; }
+@media (max-width: 1279px) {
+  /* En el teléfono el panel va compacto: emblema chico al lado de la barra */
+  .nova-panel-voz .nova-onda.vertical { flex-direction: row; }
+  .nova-panel-voz .nova-onda-logo, .nova-panel-voz .nova-onda-logo svg { width: 64px !important; height: 64px !important; }
+  .nova-panel-voz .nova-onda.vertical { padding: 4px 0; }
+  .nova-panel-voz .nova-onda.vertical .nova-onda-barras { height: 48px; width: auto; flex: 1 1 auto; min-width: 0; }
+  .nova-panel-estado { min-height: 0; }
+}
+@media (min-width: 1280px) {
+  /* El contenido se angosta lo justo para que quepan el panel (320 px) y sus 80 px de separación */
+  .app:has(.nova-panel-voz) { --ancho-contenido: min(1060px, calc(100vw - var(--rail) - 384px)); }
+  .app:has(.nova-panel-voz) .shell { max-width: var(--ancho-contenido); }
+  /* la orilla del contenido queda 40 px antes del borde de .shell (su relleno): 40 + 40 = 80 px de separación */
+  .nova-panel-voz { position: fixed; z-index: 30; top: 32px; left: calc(var(--rail) + var(--ancho-contenido) + 40px); width: 320px; max-height: calc(100vh - 64px); overflow: auto; }
+}

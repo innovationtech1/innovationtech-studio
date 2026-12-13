@@ -26,10 +26,12 @@ export default function NovaOnda({
   leer,
   hablando = false,
   tamano = 96,
+  vertical = false,
 }: {
   leer?: () => { nivel: number; quien: "nova" | "persona" }; // el nivel real del audio, si lo hay
   hablando?: boolean; // sin audio real: NOVA está hablando (se anima sola)
   tamano?: number;
+  vertical?: boolean; // emblema arriba y barra abajo (panel de voz)
 }) {
   const caja = useRef<HTMLDivElement | null>(null);
   const leerRef = useRef(leer);
@@ -70,7 +72,7 @@ export default function NovaOnda({
   }, []);
 
   return (
-    <div className="nova-onda" ref={caja} aria-hidden>
+    <div className={`nova-onda${vertical ? " vertical" : ""}`} ref={caja} aria-hidden>
       <div className="nova-onda-logo" style={{ width: tamano, height: tamano }}>
         <span className="nova-onda-aro" />
         <span className="nova-onda-aro dos" />

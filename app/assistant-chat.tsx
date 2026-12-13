@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { MoreHorizontal, Camera,
+import { Mic, MoreHorizontal, Camera,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -1296,7 +1296,22 @@ export default function AssistantChat({
   const esperando = streaming && !(messages[messages.length - 1]?.content);
   const estadoNova: EstadoNova = esperando ? "pensando" : streaming || vozSonando ? "hablando" : sugerencia ? "aviso" : "quieta";
 
+  // El panel de voz de NOVA: a la derecha en pantallas anchas; arriba del chat en el teléfono.
+  // Está cuando NOVA va al frente y siempre que haya una plática en vivo, para no perder sus controles.
+  const panelVoz = !encoger || live.activa;
+  const textoVoz = conversando
+    ? "Plática de voz de respaldo en curso."
+    : live.estado === "conectando"
+      ? "Conectando con NOVA…"
+      : !live.activa
+        ? "Toca «En vivo» y háblale: te escucha, te contesta y crea lo que le pidas."
+        : live.silencio
+          ? "Micrófono apagado. NOVA no te escucha."
+          : live.estado === "hablando"
+            ? "NOVA está hablando… puedes interrumpirla."
+            : "Te escucho. Pídeme una imagen o un video.";
   return (
+    <div className={`nova-dos${panelVoz ? " con-panel" : ""}`}>
     <section className="card chat-card" ref={sectionRef}>
       <div className="card-head nova-head">
         <div className="nova-id">
@@ -1466,9 +1481,6 @@ export default function AssistantChat({
               ))}
             </p>
             <div className="nova-vivo-fila">
-              <button className="btn small nova-conversar" onClick={alternarLive} aria-pressed={live.activa} title="Habla con NOVA en tiempo real: te escucha, te contesta y crea lo que le pidas">
-                <AudioLines size={15} aria-hidden /> {live.activa ? "Terminar" : "En vivo"}
-              </button>
               {accion && (accion.tipo === "mensaje" || onVideo) && (
                 <button className="btn small" onClick={hacerFrase}>
                   Hazlo
@@ -1744,18 +1756,6 @@ export default function AssistantChat({
           aria-label="Tu mensaje"
         />
         <div className="composer-actions">
-          <button
-            type="button"
-            className={`caja-boton nova-conv-boton${conversando || live.activa ? " on" : ""}`}
-            onClick={conversando ? () => terminarConversar() : alternarLive}
-            title={conversando || live.activa ? "Terminar la conversación" : "Hablar en vivo con NOVA"}
-            aria-pressed={conversando || live.activa}
-          >
-            <AudioLines size={18} aria-hidden /> {conversando || live.activa ? "Terminar" : "En vivo"}
-          </button>
-          <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={alternarCamaraLive} aria-pressed={live.camara} disabled={conversando} title="Enséñale algo a NOVA con tu cámara mientras hablan en vivo">
-            <Camera size={18} aria-hidden /> Cámara
-          </button>
           <MicButton
             cfHeaders={cfHeaders}
             disabled={streaming || conversando}
@@ -1817,31 +1817,9 @@ export default function AssistantChat({
           )}
         </div>
       )}
-      {/* Fuera de la plática en vivo, la misma onda acompaña a NOVA cuando lee una respuesta en voz alta */}
-      {!live.activa && vozSonando && <NovaOnda hablando tamano={64} />}
       {avisoLive && !live.activa && (
         <div className="muted small" role="status" style={{ marginTop: 8 }}>
           {avisoLive}
-        </div>
-      )}
-      {live.activa && (
-        <div className={`nova-conv nova-live ${live.estado === "conectando" ? "piensa" : live.silencio ? "pausa" : "escucha"}`} role="status" aria-live="polite">
-          {/* La voz a la vista: el emblema vibra y la barra sigue el audio real de la plática */}
-          <NovaOnda leer={live.leerNivel} />
-          <span className="nova-conv-punto" aria-hidden />
-          <span className="nova-conv-texto">
-            {live.estado === "conectando" ? "Conectando con NOVA…" : live.silencio ? "Micrófono apagado. NOVA no te escucha." : live.estado === "hablando" ? "NOVA está hablando… puedes interrumpirla." : "Te escucho. Pídeme una imagen o un video."}
-          </span>
-          <video ref={live.video} className="nova-live-camara" hidden={!live.camara} muted playsInline />
-          <button type="button" className="btn ghost small" onClick={() => void live.alternarCamara()} aria-pressed={live.camara} disabled={live.estado === "conectando"}>
-            <Camera size={15} aria-hidden /> {live.camara ? "Apagar cámara" : "Cámara"}
-          </button>
-          <button type="button" className="btn ghost small" onClick={live.alternarSilencio} aria-pressed={live.silencio}>
-            {live.silencio ? "Activar micrófono" : "Silenciar"}
-          </button>
-          <button type="button" className="btn small" onClick={() => live.terminar()}>
-            Terminar
-          </button>
         </div>
       )}
       {conversando && (
@@ -1881,5 +1859,49 @@ export default function AssistantChat({
       {avisoFoto && <p className="notice chat-foto-estado">{avisoFoto}</p>}
       <p className="muted chat-foot">Enter para enviar · Shift+Enter para otra línea. La IA puede equivocarse: revisa antes de publicar.</p>
     </section>
+    {panelVoz && (
+      <aside className={`card nova-panel-voz${live.activa ? " en-vivo" : ""}`} aria-label="Voz de NOVA">
+        <div className="nova-panel-titulo">
+          <span className={`nova-dot${live.activa && !live.silencio ? " on" : ""}`} aria-hidden />
+          <b data-no-translate>NOVA</b>
+          <span className="muted small">{live.activa ? "En vivo" : "Voz"}</span>
+        </div>
+        {/* La voz a la vista: el emblema vibra y la barra sigue el audio real de la plática */}
+        <NovaOnda vertical tamano={132} leer={live.activa ? live.leerNivel : undefined} hablando={vozSonando} />
+        <p className="nova-panel-estado" role="status" aria-live="polite">
+          {textoVoz}
+        </p>
+        <video ref={live.video} className="nova-panel-camara" hidden={!live.camara} muted playsInline />
+        <div className="nova-panel-controles">
+          {live.activa ? (
+            <>
+              <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={() => void live.alternarCamara()} aria-pressed={live.camara} disabled={live.estado === "conectando"}>
+                <Camera size={18} aria-hidden /> {live.camara ? "Apagar cámara" : "Cámara"}
+              </button>
+              <button type="button" className={`caja-boton${live.silencio ? " on" : ""}`} onClick={live.alternarSilencio} aria-pressed={live.silencio}>
+                <Mic size={18} aria-hidden /> {live.silencio ? "Activar micrófono" : "Silenciar"}
+              </button>
+              <button type="button" className="caja-boton nova-panel-terminar" onClick={() => live.terminar()}>
+                <Square size={14} fill="currentColor" aria-hidden /> Terminar
+              </button>
+            </>
+          ) : conversando ? (
+            <button type="button" className="caja-boton nova-panel-terminar" onClick={() => terminarConversar()}>
+              <Square size={14} fill="currentColor" aria-hidden /> Terminar
+            </button>
+          ) : (
+            <>
+              <button type="button" className="caja-boton nova-panel-vivo" onClick={alternarLive} title="Hablar en vivo con NOVA">
+                <AudioLines size={18} aria-hidden /> En vivo
+              </button>
+              <button type="button" className="caja-boton" onClick={alternarCamaraLive} title="Enséñale algo a NOVA con tu cámara mientras hablan en vivo">
+                <Camera size={18} aria-hidden /> Cámara
+              </button>
+            </>
+          )}
+        </div>
+      </aside>
+    )}
+    </div>
   );
 }
