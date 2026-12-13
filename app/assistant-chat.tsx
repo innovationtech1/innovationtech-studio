@@ -52,6 +52,7 @@ import { pedirEdicion } from "@/lib/editar-ia-cliente";
 import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
+import NovaOnda from "./nova-onda";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
@@ -1816,6 +1817,8 @@ export default function AssistantChat({
           )}
         </div>
       )}
+      {/* Fuera de la plática en vivo, la misma onda acompaña a NOVA cuando lee una respuesta en voz alta */}
+      {!live.activa && vozSonando && <NovaOnda hablando tamano={64} />}
       {avisoLive && !live.activa && (
         <div className="muted small" role="status" style={{ marginTop: 8 }}>
           {avisoLive}
@@ -1823,6 +1826,8 @@ export default function AssistantChat({
       )}
       {live.activa && (
         <div className={`nova-conv nova-live ${live.estado === "conectando" ? "piensa" : live.silencio ? "pausa" : "escucha"}`} role="status" aria-live="polite">
+          {/* La voz a la vista: el emblema vibra y la barra sigue el audio real de la plática */}
+          <NovaOnda leer={live.leerNivel} />
           <span className="nova-conv-punto" aria-hidden />
           <span className="nova-conv-texto">
             {live.estado === "conectando" ? "Conectando con NOVA…" : live.silencio ? "Micrófono apagado. NOVA no te escucha." : live.estado === "hablando" ? "NOVA está hablando… puedes interrumpirla." : "Te escucho. Pídeme una imagen o un video."}
