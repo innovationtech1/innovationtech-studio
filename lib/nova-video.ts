@@ -99,15 +99,16 @@ export const REGLAS_VIDEO = [
   "Si pide tu opinión o que lo revises, di las 2 o 3 mejoras más importantes de la revisión, en corto y con el número de clip cuando aplique; si la revisión no encontró nada, dilo y sugiere a lo mucho un detalle. La app le muestra un botón «Hazlo» por cada mejora: no escribas pasos.",
   "Si pide un cambio al video (música, duración, textos, voz, subtítulos, orden o borrar clips, formato, llamado a la acción), no expliques cómo: contesta en una frase y termina con una línea 'ORDEN AL DIRECTOR:' seguida del cambio, en español, corto y concreto (por ejemplo: ORDEN AL DIRECTOR: ponle música alegre y baja el volumen). El Director lo aplica y, si gasta imágenes, voz o tomas, le avisa el costo antes.",
   "También van como orden: que las fotos cambien al ritmo de la música, un estilo de transiciones (rápido, suave o dinámico), grabar el video («crea el video») y deshacer lo último («deshaz»).",
+  "Ejecución directa: contesta solo «Va.» y la orden; no describas lo que se va a hacer ni repitas lo que pidió.",
   "Una sola orden por respuesta, siempre al final. Nunca digas que ya quedó: el Director lo hace y avisa aquí mismo.",
 ].join("\n");
 
 // La regla corta para cuando la persona pide un video desde cualquier pantalla y todavía no hay uno armado
 export const REGLAS_VIDEO_NUEVO = [
   "## Crear un video desde aquí",
-  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, no expliques pasos ni preguntes de más: contesta «Va.» y termina con 'ORDEN AL DIRECTOR:' en su propia línea, con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 con 4 imágenes, voz en off y música alegre, y graba el video).",
+  "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, hazlo sin describir el video, sin explicar pasos y sin preguntar de más: contesta solo «Va.» y termina con 'ORDEN AL DIRECTOR:' en su propia línea, con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 con 4 imágenes, voz en off y música alegre, y graba el video).",
   "Usa solo lo que la persona dijo: si no dijo de qué trata el video, pregúntaselo y no mandes la orden; nunca inventes el tema.",
-  "El Director avisa el costo antes de gastar y el video terminado aparece en este chat.",
+  "El video terminado aparece solo en el panel «Tus videos».",
 ].join("\n");
 
 const VIDEO = /\b(videos?|reels?|clips?|musica|music|cancion|subtitulos?|subtitles?|voz en off|guion|transici\w+|ritmo|rhythm|graba\w*|deshaz\w*|deshacer|undo)\b/;
@@ -151,7 +152,7 @@ export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
 // Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla
 export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; url?: string }): string {
   const t = e.texto.trim();
-  if (e.tipo === "video") return "Tu video está listo. Ya quedó guardado en tu Galería.";
+  if (e.tipo === "video") return "Listo: tu video está en «Tus videos» y en tu Galería.";
   if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
   if (e.tipo === "cancelado") return "Cancelado: el video quedó como estaba.";
   if (e.tipo === "error") return t || "No pude hacer eso con el video.";
@@ -206,3 +207,11 @@ const PARA_NOVA: Record<EstadoVideoNova, string> = {
 // Va en las instrucciones cuando la plática trata de un video
 export const reglaDeEstado = (estado: EstadoVideoNova): string =>
   `Estado real del video ahora: ${PARA_NOVA[estado]}. Nunca digas que un video está listo, en proceso, generándose o por mostrarse si este estado no lo dice; tú no puedes mostrar videos ni vistas previas: aparecen solos en el chat.`;
+
+// ---------- Ejecución directa ----------
+// ¿Hay que detenerse a preguntar antes de gastar? Lo pedido a NOVA con ejecución directa se hace de una vez cuando
+// solo usa imágenes y voz del plan; las tomas con IA se preguntan siempre, y la caja del Director en el editor también.
+export function hayQueConfirmar(gasto: { imagenes: number; voces: number; tomas: number }, o: { deNova: boolean; directa: boolean }): boolean {
+  if (gasto.imagenes + gasto.voces + gasto.tomas === 0) return false;
+  return !(o.deNova && o.directa && gasto.tomas === 0);
+}
