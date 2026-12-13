@@ -103,7 +103,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, esDeshacer, hayQueConfirmar } from "@/lib/nova-video";
+import { conGrabacion, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1410,7 +1410,7 @@ export default function ReelStudio({
             : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
         body: JSON.stringify({
           mode: "director",
-          prompt: orden,
+          prompt: deNova.current ? ordenConVoz(orden) : orden, // los videos de NOVA llevan narración salvo «sin voz»
           estado: resumenProyecto(estado),
           catalogo: {
             estilos: MUSIC_STYLES.map((e) => ({ id: e.id, nombre: e.label })),
@@ -1424,7 +1424,9 @@ export default function ReelStudio({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
-      const { acciones } = validarAcciones(data, catalogo);
+      const validas = validarAcciones(data, catalogo).acciones;
+      // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
+      const acciones = deNova.current ? guionDeNova(validas, orden) : validas;
       if (acciones.length === 0) {
         // La IA explicó por qué no puede: se muestra su mensaje y el video no cambia
         if (!mensaje) throw new Error("No entendí la orden. Dila de otra forma.");
