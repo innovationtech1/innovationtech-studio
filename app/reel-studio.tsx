@@ -103,7 +103,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { esDeshacer, hayQueConfirmar } from "@/lib/nova-video";
+import { conGrabacion, esDeshacer, hayQueConfirmar } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1526,8 +1526,10 @@ export default function ReelStudio({
     ponerAjustes(p.r.estado.ajustes);
     setElegido(-1);
     setResultadoDir({ mensaje: p.mensaje, hecho: p.r.hecho, avisos: p.r.avisos });
-    faltaGrabar.current = p.r.pendientes.some((x) => x.tipo === "crear_video" || x.tipo === "generar_ia");
-    if (p.r.pendientes.length) setCola(p.r.pendientes);
+    // Lo que pidió NOVA siempre termina grabado, aunque la orden no lo diga (si no, su chat se queda esperando)
+    const pendientes = conGrabacion(p.r.pendientes, { deNova: deNova.current, hayFotos: p.r.estado.clips.some(presente) });
+    faltaGrabar.current = pendientes.some((x) => x.tipo === "crear_video" || x.tipo === "generar_ia");
+    if (pendientes.length) setCola(pendientes);
   }
 
   function deshacerOrden() {
