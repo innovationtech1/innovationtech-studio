@@ -1544,3 +1544,19 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-grabacion { margin-top: 10px; display: grid; gap: 8px; }
 .nova-grabacion video { width: 100%; max-width: 420px; border-radius: 12px; background: #000; }
 .nova-grabacion audio { width: 100%; max-width: 420px; }
+
+/* La voz de NOVA a la vista: el emblema vibra y la barra de modulación sigue la voz (app/nova-onda.tsx) */
+.nova-onda { --nivel: 0; display: flex; align-items: center; gap: 18px; padding: 6px 4px; }
+.nova-onda-logo { position: relative; flex: none; display: grid; place-items: center; }
+.nova-onda-logo svg { position: relative; z-index: 1; overflow: visible; transform: scale(calc(0.92 + var(--nivel) * 0.12)); filter: drop-shadow(0 0 calc(4px + var(--nivel) * 22px) rgba(120, 200, 255, calc(0.25 + var(--nivel) * 0.6))); }
+.nova-onda-aro { position: absolute; inset: 8%; border-radius: 50%; border: 2px solid rgba(140, 210, 255, 0.55); opacity: calc(var(--nivel) * 0.9); transform: scale(calc(1 + var(--nivel) * 0.55)); }
+.nova-onda-aro.dos { border-color: rgba(255, 255, 255, 0.35); transform: scale(calc(1.15 + var(--nivel) * 0.95)); opacity: calc(var(--nivel) * 0.55); }
+.nova-onda[data-quien="persona"] .nova-onda-aro { border-color: rgba(34, 197, 94, 0.6); }
+.nova-onda-barras { flex: 1 1 auto; min-width: 120px; height: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.nova-onda-barras span { flex: 1 1 0; max-width: 7px; height: 100%; border-radius: 4px; background: linear-gradient(180deg, #ffffff, #a9d7ee 45%, #2b93bd); transform: scaleY(0.06); transform-origin: center; }
+.nova-onda[data-quien="persona"] .nova-onda-barras span { background: linear-gradient(180deg, #d1fae5, #22c55e); }
+.nova-live:has(.nova-onda) { flex-wrap: wrap; }
+.nova-live .nova-onda { flex: 1 1 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .nova-onda-brillo { display: none; }
+}

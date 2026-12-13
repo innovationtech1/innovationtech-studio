@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { nivelDeOnda } from "@/lib/onda-voz";
 import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
@@ -25,6 +26,8 @@ type Sesion = {
   cam: MediaStream | null;
   entrada: AudioContext | null;
   salida: AudioContext | null;
+  oidoSalida: AnalyserNode | null; // por aquí pasa la voz de NOVA: de ahí sale el nivel para la onda
+  oidoMic: AnalyserNode | null; // y por aquí la de la persona
   sonando: Set<AudioBufferSourceNode>;
   sigue: number; // cuándo le toca sonar al siguiente trozo de voz
   lista: boolean;
@@ -34,7 +37,7 @@ type Sesion = {
   cerrada: boolean;
 };
 
-const nueva = (): Sesion => ({ ws: null, mic: null, cam: null, entrada: null, salida: null, sonando: new Set(), sigue: 0, lista: false, silencio: false, dicho: { persona: "", nova: "" }, reloj: null, cerrada: false });
+const nueva = (): Sesion => ({ ws: null, mic: null, cam: null, entrada: null, salida: null, oidoSalida: null, oidoMic: null, sonando: new Set(), sigue: 0, lista: false, silencio: false, dicho: { persona: "", nova: "" }, reloj: null, cerrada: false });
 
 export function useNovaLive(o: Opciones) {
   const [estado, setEstado] = useState<EstadoLive>("apagada");
@@ -110,7 +113,7 @@ export function useNovaLive(o: Opciones) {
     buf.getChannelData(0).set(datos);
     const nodo = a.salida.createBufferSource();
     nodo.buffer = buf;
-    nodo.connect(a.salida.destination);
+    nodo.connect(a.oidoSalida ?? a.salida.destination);
     const cuando = Math.max(a.salida.currentTime + 0.02, a.sigue);
     nodo.start(cuando);
     a.sigue = cuando + buf.duration;
@@ -163,6 +166,11 @@ export function useNovaLive(o: Opciones) {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     a.salida = new Ctx();
     a.entrada = new Ctx();
+    a.oidoSalida = a.salida.createAnalyser();
+    a.oidoSalida.fftSize = 512;
+    a.oidoSalida.connect(a.salida.destination);
+    a.oidoMic = a.entrada.createAnalyser();
+    a.oidoMic.fftSize = 512;
     void a.salida.resume().catch(() => {});
     let permiso: { token: string; instrucciones: string };
     try {
@@ -194,6 +202,7 @@ export function useNovaLive(o: Opciones) {
       mandar(mensajeAudio(aBase64(new Uint8Array(pcm.buffer))));
     };
     fuente.connect(proc);
+    if (a.oidoMic) fuente.connect(a.oidoMic);
     proc.connect(mudo);
     mudo.connect(a.entrada.destination);
   };
@@ -239,10 +248,24 @@ export function useNovaLive(o: Opciones) {
     mandar(mensajeTexto("[Studio] La persona adjuntó esta foto. Dile en una frase qué ves y pregúntale qué quiere hacer con ella."));
   };
 
+  // Qué tan fuerte suena ahora mismo y quién habla, para dibujar la onda (se llama en cada cuadro)
+  const muestra = useRef(new Uint8Array(512));
+  const leerNivel = (): { nivel: number; quien: "nova" | "persona" } => {
+    const a = s.current;
+    if (a.cerrada) return { nivel: 0, quien: "persona" };
+    const medir = (oido: AnalyserNode | null) => {
+      if (!oido) return 0;
+      oido.getByteTimeDomainData(muestra.current);
+      return nivelDeOnda(muestra.current);
+    };
+    if (a.sonando.size) return { nivel: medir(a.oidoSalida), quien: "nova" };
+    return { nivel: a.silencio ? 0 : medir(a.oidoMic), quien: "persona" };
+  };
+
   // Un aviso de Studio (lo que hizo el Director, un costo por confirmar): NOVA lo recibe y lo cuenta
   const avisar = (texto: string) => mandar(mensajeTexto(texto));
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar };
+  return { estado, activa: estado !== "apagada", iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar, leerNivel };
 }

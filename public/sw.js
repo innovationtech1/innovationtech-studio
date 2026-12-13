@@ -2,7 +2,7 @@
 // Permite instalar la app y que abra rápido; si no hay internet muestra una pantalla de aviso.
 // Nunca guarda en caché las llamadas a /api (claves y contenido generado).
 
-const VERSION = "its-v5";
+const VERSION = "its-v6";
 // Grabaciones de instrumentos y efectos: se guardan aparte y no se borran al actualizar la app
 // (cambia este nombre solo si cambian los archivos de /samples).
 const SAMPLES = "its-samples-v1";
