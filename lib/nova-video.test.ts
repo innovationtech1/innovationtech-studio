@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nuevoClip } from "./linea-tiempo";
-import type { Estado, Pendiente } from "./director";
+import type { Accion, Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -329,4 +329,41 @@ test("si la orden ya termina grabando, generando con IA o en vista previa, no se
 });
 test("una orden escrita en el editor (no es de NOVA) queda como está", () => {
   assert.deepEqual(conGrabacion([{ tipo: "voz", ajustarFotos: false }], { deNova: false, hayFotos: true }), [{ tipo: "voz", ajustarFotos: false }]);
+});
+
+// ---------- La narración va siempre en los videos de NOVA, hecha a la medida ----------
+const armar = (extra: Partial<Extract<Accion, { tipo: "armar" }>> = {}): Accion => ({
+  tipo: "armar", tema: "InnovationTECH", clips: 2, segundosPorFoto: 8, textos: ["Creamos tu app", "Marketing digital"], imagenes: ["a", "b"], cta: "Contáctanos hoy", guion: "", conIa: false, ...extra,
+});
+const guionDe = (l: Accion[]) => (l[0] as Extract<Accion, { tipo: "armar" }>).guion;
+
+test("un video de NOVA sin guion lleva narración hecha con sus textos y su cierre", () => {
+  assert.equal(guionDe(guionDeNova([armar()], "hazme un video de InnovationTECH")), "Creamos tu app. Marketing digital. Contáctanos hoy.");
+});
+test("si la persona pide el video sin voz, no lleva guion aunque el Director lo haya escrito", () => {
+  for (const orden of ["un video de tacos sin voz en off", "hazlo sin narración", "video de 15 segundos, no le pongas voz", "a video without voiceover"])
+    assert.equal(guionDe(guionDeNova([armar({ guion: "Hola a todos." })], orden)), "", orden);
+});
+test("un guion más largo que el video se recorta por oraciones completas", () => {
+  // 2 fotos de 8 s = 16 s → unas 37 palabras
+  const largo = Array.from({ length: 6 }, (_, i) => `Esta es la oración número ${i + 1} del guion de prueba para el video.`).join(" ");
+  const g = guionDe(guionDeNova([armar({ guion: largo })], "video de InnovationTECH"));
+  assert.ok(g.split(/\s+/).length <= 37, g);
+  assert.ok(g.endsWith("video."), g);
+  assert.ok(g.startsWith("Esta es la oración número 1"));
+});
+test("una sola oración larguísima se corta a las palabras que caben", () => {
+  const g = guionDe(guionDeNova([armar({ guion: Array(80).fill("palabra").join(" ") })], "video"));
+  assert.equal(g.split(/\s+/).length, 37);
+  assert.ok(g.endsWith("."));
+});
+test("un guion que cabe se deja tal cual, y lo que no es armar no se toca", () => {
+  assert.equal(guionDe(guionDeNova([armar({ guion: "Ven hoy. Te esperamos." })], "video")), "Ven hoy. Te esperamos.");
+  const otra: Accion[] = [{ tipo: "duracion_total", segundos: 30 }];
+  assert.deepEqual(guionDeNova(otra, "que dure 30 segundos"), otra);
+});
+test("al Director se le recuerda la voz en off, salvo que pidan el video sin voz", () => {
+  assert.match(ordenConVoz("hazme un video de tacos"), /^hazme un video de tacos .*voz en off/);
+  assert.equal(ordenConVoz("un video de tacos sin voz"), "un video de tacos sin voz");
+  assert.ok(ordenConVoz("x".repeat(MAX_ORDEN)).length <= MAX_ORDEN);
 });

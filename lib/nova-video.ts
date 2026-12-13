@@ -4,7 +4,7 @@
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
 import { SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
-import type { Estado, Pendiente } from "./director";
+import type { Accion, Estado, Pendiente } from "./director";
 import { MAX_ORDEN } from "./orden";
 import type { Hallazgo } from "./revision-video";
 
@@ -223,4 +223,48 @@ export function conGrabacion(pendientes: Pendiente[], o: { deNova: boolean; hayF
   if (pendientes.some((p) => p.tipo === "crear_video" || p.tipo === "generar_ia" || p.tipo === "vista_previa")) return pendientes;
   if (!o.hayFotos && !pendientes.some((p) => p.tipo === "imagen")) return pendientes;
   return [...pendientes, { tipo: "crear_video" }];
+}
+
+// ---------- La narración de los videos de NOVA: va siempre (salvo «sin voz»), hecha de lo pedido y a la medida ----------
+const SIN_VOZ = /\b(sin|without|no)\s+(la\s+|una\s+|a\s+)?(voz|narraci[oó]n|narrador|locuci[oó]n|voice-?\s?over|voice|narration)|\bno\s+(le\s+|lo\s+)?(pongas|quiero|lleve|uses|agregues)\s+(la\s+|una\s+)?(voz|narraci[oó]n)/i;
+export const pideSinVoz = (orden: string) => SIN_VOZ.test(orden);
+
+const PALABRAS_POR_SEGUNDO = 2.3; // el mismo ritmo que se le pide al Director
+const palabras = (t: string) => t.trim().split(/\s+/).filter(Boolean);
+
+// Deja el guion en lo que la voz alcanza a decir en esos segundos: oraciones completas; si ni la primera cabe, se corta
+export function recortarGuion(guion: string, segundos: number): string {
+  const tope = Math.max(6, Math.round(segundos * PALABRAS_POR_SEGUNDO));
+  if (palabras(guion).length <= tope) return guion.trim();
+  const oraciones = guion.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g)?.map((o) => o.trim()).filter(Boolean) ?? [];
+  const dentro: string[] = [];
+  let n = 0;
+  for (const o of oraciones) {
+    const k = palabras(o).length;
+    if (n + k > tope) break;
+    dentro.push(o);
+    n += k;
+  }
+  if (dentro.length) return dentro.join(" ");
+  return `${palabras(guion).slice(0, tope).join(" ").replace(/[,;:.]+$/, "")}.`;
+}
+
+// El video que arma NOVA lleva narración aunque el Director no la escriba (sale de sus textos y su cierre),
+// no la lleva si la persona dijo «sin voz», y nunca es más larga que el video
+export function guionDeNova(acciones: Accion[], orden: string): Accion[] {
+  const sinVoz = pideSinVoz(orden);
+  return acciones.map((a) => {
+    if (a.tipo !== "armar") return a;
+    if (sinVoz) return { ...a, guion: "" };
+    const respaldo = [...a.textos, a.cta].map((t) => t.trim().replace(/[.!?…]+$/, "")).filter(Boolean).map((t) => `${t}.`).join(" ");
+    return { ...a, guion: recortarGuion(a.guion.trim() || respaldo, a.clips * a.segundosPorFoto) };
+  });
+}
+
+// Al Director se le recuerda escribir el guion cuando arma un video nuevo para NOVA
+const RECORDATORIO_VOZ = "(si armas un video nuevo, escribe el guion para la voz en off, del largo del video)";
+export function ordenConVoz(orden: string): string {
+  if (pideSinVoz(orden)) return orden;
+  const junta = `${orden} ${RECORDATORIO_VOZ}`;
+  return junta.length <= MAX_ORDEN ? junta : orden;
 }
