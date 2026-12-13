@@ -1974,6 +1974,8 @@ export const EN: Record<string, string> = {
   "El editor de video está ocupado. Pídemelo otra vez en un momento.": "The video editor is busy. Ask me again in a moment.",
   "No pude abrir el editor de video. Inténtalo de nuevo.": "I couldn't open the video editor. Try again.",
   "Abrir en el editor": "Open in the editor",
+  "Nueva conversación": "New conversation",
+  "Empezar una conversación nueva: limpia el panel (la anterior queda guardada en «Mis conversaciones»)": "Start a new conversation: clears the panel (the previous one stays saved in “My conversations”)",
   "Ejecución directa": "Direct execution",
   "NOVA crea de una vez lo que le pidas, sin detenerse a preguntar por las imágenes y la voz del plan. Las tomas con IA siempre te las pregunta.": "NOVA creates what you ask right away, without stopping to ask about your plan's images and voice. AI takes are always confirmed with you.",
   "Creando tu video: aparece en «Tus videos» en cuanto termine.": "Creating your video: it will show up in “Your videos” as soon as it's done.",
