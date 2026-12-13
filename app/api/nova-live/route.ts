@@ -2,7 +2,7 @@ import { jsonError } from "@/lib/replicate";
 import { cuentasActivas, jsonAcceso, requireAccess } from "@/lib/account";
 import { instruccionesNova, limpiarCuenta, limpiarMarca } from "@/lib/nova";
 import { limpiarSeccion } from "@/lib/nova-flotante";
-import { MODELO_LIVE, REGLAS_LIVE } from "@/lib/nova-live";
+import { MODELO_LIVE, REGLAS_LIVE, contextoDeConversacion } from "@/lib/nova-live";
 
 export const maxDuration = 30;
 
@@ -39,6 +39,6 @@ export async function POST(req: Request) {
 
   const english = req.headers.get("x-lang") === "en";
   const cuentasOn = cuentasActivas();
-  const instrucciones = `${instruccionesNova({ english, marca: limpiarMarca(brand), cuenta: cuentasOn ? limpiarCuenta(nova?.cuenta) : null, cuentasOn, velocidad: "rapida", seccion: limpiarSeccion(nova?.seccion), conversar: true })}\n\n${REGLAS_LIVE}`;
+  const instrucciones = `${instruccionesNova({ english, marca: limpiarMarca(brand), cuenta: cuentasOn ? limpiarCuenta(nova?.cuenta) : null, cuentasOn, velocidad: "rapida", seccion: limpiarSeccion(nova?.seccion), conversar: true })}\n\n${REGLAS_LIVE}${nova?.antes ? `\n\n${contextoDeConversacion(nova.antes)}` : ""}`;
   return Response.json({ token: data.name, modelo: MODELO_LIVE, instrucciones }, { headers: { "cache-control": "no-store" } });
 }

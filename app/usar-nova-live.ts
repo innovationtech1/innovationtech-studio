@@ -18,7 +18,12 @@ type Opciones = {
   herramienta: (nombre: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
   // La conversación terminó (con el motivo, si no fue la persona quien la cerró)
   alTerminar: (motivo?: string) => void;
+  // Un mensaje escrito se quedó sin respuesta (se cortó la conexión): el chat lo manda por el camino de respaldo
+  alPerder?: (texto: string) => void;
 };
+
+// Cuánto se espera la primera señal de respuesta a un mensaje escrito antes de darlo por perdido
+export const ESPERA_RESPUESTA_MS = 15000;
 
 type Sesion = {
   ws: WebSocket | null;
@@ -31,18 +36,26 @@ type Sesion = {
   sonando: Set<AudioBufferSourceNode>;
   sigue: number; // cuándo le toca sonar al siguiente trozo de voz
   lista: boolean;
+  voz: boolean; // plática de voz (micrófono y bocina); sin ella, la misma NOVA contesta lo escrito
+  bocina: boolean; // se oye lo que NOVA contesta
+  cola: string[]; // mensajes escritos antes de que la conexión quedara lista
+  pendiente: string | null; // el último mensaje escrito que aún no recibe respuesta
+  vigia: ReturnType<typeof setTimeout> | null;
+  alListo: ((ok: boolean) => void) | null;
   silencio: boolean;
   dicho: { persona: string; nova: string };
   reloj: ReturnType<typeof setInterval> | null;
   cerrada: boolean;
 };
 
-const nueva = (): Sesion => ({ ws: null, mic: null, cam: null, entrada: null, salida: null, oidoSalida: null, oidoMic: null, sonando: new Set(), sigue: 0, lista: false, silencio: false, dicho: { persona: "", nova: "" }, reloj: null, cerrada: false });
+const nueva = (): Sesion => ({ ws: null, mic: null, cam: null, entrada: null, salida: null, oidoSalida: null, oidoMic: null, sonando: new Set(), sigue: 0, lista: false, voz: false, bocina: false, cola: [], pendiente: null, vigia: null, alListo: null, silencio: false, dicho: { persona: "", nova: "" }, reloj: null, cerrada: false });
 
 export function useNovaLive(o: Opciones) {
   const [estado, setEstado] = useState<EstadoLive>("apagada");
   const [silencio, setSilencio] = useState(false);
   const [camara, setCamara] = useState(false);
+  const [enVoz, setEnVoz] = useState(false);
+  const [ocupada, setOcupada] = useState(false); // un mensaje escrito espera respuesta
   const s = useRef<Sesion>({ ...nueva(), cerrada: true }); // sin conversación abierta todavía
   const op = useRef(o);
   op.current = o;
@@ -86,6 +99,11 @@ export function useNovaLive(o: Opciones) {
     const a = s.current;
     if (a.cerrada) return;
     a.cerrada = true;
+    if (a.vigia) clearTimeout(a.vigia);
+    a.alListo?.(false);
+    a.alListo = null;
+    const perdido = a.pendiente;
+    a.pendiente = null;
     soltar("persona");
     soltar("nova");
     callarBocina();
@@ -100,13 +118,17 @@ export function useNovaLive(o: Opciones) {
     }
     setEstado("apagada");
     setSilencio(false);
-    op.current.alTerminar(motivo);
+    setEnVoz(false);
+    setOcupada(false);
+    // La plática escrita se cierra y se reabre sola: solo la de voz avisa por qué terminó
+    op.current.alTerminar(a.voz ? motivo : undefined);
+    if (perdido) op.current.alPerder?.(perdido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sonar = (b64: string) => {
     const a = s.current;
-    if (!a.salida) return;
+    if (!a.salida || !a.bocina) return;
     const datos = floatDePcm16(b64);
     if (!datos.length) return;
     const buf = a.salida.createBuffer(1, datos.length, RITMO_SALIDA);
@@ -128,9 +150,17 @@ export function useNovaLive(o: Opciones) {
   const atender = (crudo: unknown) => {
     const a = s.current;
     for (const e of leerServidor(crudo)) {
+      // Cualquier señal de respuesta (voz, texto, herramienta) quita la espera del mensaje escrito
+      if (a.pendiente !== null && (e.tipo === "audio" || e.tipo === "dijo" || e.tipo === "herramienta" || e.tipo === "turno")) {
+        a.pendiente = null;
+        if (a.vigia) clearTimeout(a.vigia);
+      }
       if (e.tipo === "lista") {
         a.lista = true;
         setEstado("escuchando");
+        a.alListo?.(true);
+        a.alListo = null;
+        a.cola.splice(0).forEach((t) => mandar(mensajeTexto(t)));
       } else if (e.tipo === "audio") {
         soltar("persona"); // NOVA ya contesta: lo que dijo la persona queda escrito primero
         sonar(e.data);
@@ -142,6 +172,7 @@ export function useNovaLive(o: Opciones) {
       } else if (e.tipo === "turno") {
         soltar("persona");
         soltar("nova");
+        setOcupada(false);
       } else if (e.tipo === "herramienta") {
         soltar("persona");
         const { id, nombre, args } = e;
@@ -153,32 +184,69 @@ export function useNovaLive(o: Opciones) {
     }
   };
 
-  // Debe llamarse desde un toque: el navegador solo así presta el micrófono y la bocina
-  const iniciar = async () => {
-    if (estado !== "apagada") return;
-    const a = (s.current = nueva());
-    setEstado("conectando");
-    try {
-      a.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    } catch {
-      return terminar("Necesito permiso para usar el micrófono. Actívalo en tu navegador e inténtalo otra vez.");
-    }
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    a.salida = new Ctx();
-    a.entrada = new Ctx();
+  const Ctx = () => window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+  // La bocina: por aquí suena NOVA (y de aquí sale el nivel para la onda)
+  const abrirBocina = (a: Sesion) => {
+    if (a.salida) return;
+    a.salida = new (Ctx())();
     a.oidoSalida = a.salida.createAnalyser();
     a.oidoSalida.fftSize = 512;
     a.oidoSalida.connect(a.salida.destination);
-    a.oidoMic = a.entrada.createAnalyser();
-    a.oidoMic.fftSize = 512;
     void a.salida.resume().catch(() => {});
+  };
+
+  // El micrófono: cada trozo se manda al ritmo que el modelo escucha. false = no hubo permiso.
+  const abrirMic = async (a: Sesion): Promise<boolean> => {
+    try {
+      a.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch {
+      return false;
+    }
+    const entrada = (a.entrada = new (Ctx())());
+    a.oidoMic = entrada.createAnalyser();
+    a.oidoMic.fftSize = 512;
+    const fuente = entrada.createMediaStreamSource(a.mic);
+    const proc = entrada.createScriptProcessor(4096, 1, 1);
+    const mudo = entrada.createGain();
+    mudo.gain.value = 0;
+    proc.onaudioprocess = (ev) => {
+      if (!a.lista || a.silencio || a.cerrada) return;
+      const pcm = pcm16DeFloat(ev.inputBuffer.getChannelData(0), entrada.sampleRate);
+      mandar(mensajeAudio(aBase64(new Uint8Array(pcm.buffer))));
+    };
+    fuente.connect(proc);
+    fuente.connect(a.oidoMic);
+    proc.connect(mudo);
+    mudo.connect(entrada.destination);
+    return true;
+  };
+
+  const SIN_MIC = "Necesito permiso para usar el micrófono. Actívalo en tu navegador e inténtalo otra vez.";
+
+  // Abre la conexión con NOVA. Con voz (micrófono y bocina) debe llamarse desde un toque. Sin voz, es la misma NOVA
+  // contestando lo que se le escribe. Devuelve si quedó lista.
+  const iniciar = async (o: { voz?: boolean; bocina?: boolean } = {}): Promise<boolean> => {
+    if (!s.current.cerrada) return s.current.lista;
+    const a = (s.current = nueva());
+    a.voz = o.voz !== false;
+    a.bocina = a.voz || o.bocina === true;
+    setEstado("conectando");
+    setEnVoz(a.voz);
+    if (a.bocina) abrirBocina(a);
+    if (a.voz && !(await abrirMic(a))) {
+      terminar(SIN_MIC);
+      return false;
+    }
     let permiso: { token: string; instrucciones: string };
     try {
       permiso = await op.current.pedir();
     } catch (e) {
-      return terminar((e as Error).message || "No pude abrir NOVA en vivo.");
+      terminar((e as Error).message || "No pude abrir NOVA en vivo.");
+      return false;
     }
-    if (a.cerrada) return;
+    if (a.cerrada) return false;
+    const lista = new Promise<boolean>((res) => (a.alListo = res));
     const ws = (a.ws = new WebSocket(urlLive(permiso.token)));
     ws.onopen = () => mandar(mensajeSetup({ instrucciones: permiso.instrucciones }));
     ws.onmessage = async (ev) => {
@@ -190,21 +258,38 @@ export function useNovaLive(o: Opciones) {
     };
     ws.onerror = () => terminar("Se cortó la conexión con NOVA en vivo. Inténtalo otra vez.");
     ws.onclose = (ev) => terminar(a.lista ? undefined : ev.reason || "No pude conectar con NOVA en vivo.");
+    return lista;
+  };
 
-    // El micrófono: cada trozo se manda al ritmo que el modelo escucha
-    const fuente = a.entrada.createMediaStreamSource(a.mic);
-    const proc = a.entrada.createScriptProcessor(4096, 1, 1);
-    const mudo = a.entrada.createGain();
-    mudo.gain.value = 0;
-    proc.onaudioprocess = (ev) => {
-      if (!a.lista || a.silencio || a.cerrada) return;
-      const pcm = pcm16DeFloat(ev.inputBuffer.getChannelData(0), a.entrada!.sampleRate);
-      mandar(mensajeAudio(aBase64(new Uint8Array(pcm.buffer))));
-    };
-    fuente.connect(proc);
-    if (a.oidoMic) fuente.connect(a.oidoMic);
-    proc.connect(mudo);
-    mudo.connect(a.entrada.destination);
+  // De la plática escrita a la de voz, sin cortar la conexión (debe llamarse desde un toque)
+  const activarVoz = async (): Promise<boolean> => {
+    const a = s.current;
+    if (a.cerrada) return false;
+    if (a.voz) return true;
+    a.bocina = true;
+    abrirBocina(a);
+    if (!(await abrirMic(a))) {
+      op.current.alTerminar(SIN_MIC); // sigue la plática escrita; solo se avisa por qué no hay voz
+      return false;
+    }
+    a.voz = true;
+    setEnVoz(true);
+    return true;
+  };
+
+  // Un mensaje escrito para la misma NOVA. false = no hay conexión abierta (hay que iniciarla antes).
+  const escribir = (texto: string): boolean => {
+    const a = s.current;
+    if (a.cerrada) return false;
+    a.pendiente = texto;
+    setOcupada(true);
+    if (a.vigia) clearTimeout(a.vigia);
+    a.vigia = setTimeout(() => {
+      if (!a.cerrada && a.pendiente === texto) terminar(); // sin respuesta: se cierra y el chat lo manda por el respaldo
+    }, ESPERA_RESPUESTA_MS);
+    if (a.lista) mandar(mensajeTexto(texto));
+    else a.cola.push(texto);
+    return true;
   };
 
   const alternarSilencio = () => {
@@ -240,12 +325,13 @@ export function useNovaLive(o: Opciones) {
     }, 1000);
   };
 
-  // Una foto que la persona adjuntó: NOVA la ve (dataUrl en JPEG)
-  const mostrar = (dataUrl: string) => {
+  // Una foto que la persona adjuntó: NOVA la ve (dataUrl en JPEG). conAviso: además se le pide que diga qué ve
+  // (en la plática de voz); con un mensaje escrito, la foto solo acompaña a lo que la persona escribió.
+  const mostrar = (dataUrl: string, conAviso = true) => {
     const b64 = dataUrl.split(",")[1];
     if (!b64) return;
     mandar(mensajeFoto(b64));
-    mandar(mensajeTexto("[Studio] La persona adjuntó esta foto. Dile en una frase qué ves y pregúntale qué quiere hacer con ella."));
+    if (conAviso) mandar(mensajeTexto("[Studio] La persona adjuntó esta foto. Dile en una frase qué ves y pregúntale qué quiere hacer con ella."));
   };
 
   // Qué tan fuerte suena ahora mismo y quién habla, para dibujar la onda (se llama en cada cuadro)
@@ -259,7 +345,7 @@ export function useNovaLive(o: Opciones) {
       return nivelDeOnda(muestra.current);
     };
     if (a.sonando.size) return { nivel: medir(a.oidoSalida), quien: "nova" };
-    return { nivel: a.silencio ? 0 : medir(a.oidoMic), quien: "persona" };
+    return { nivel: a.silencio || !a.voz ? 0 : medir(a.oidoMic), quien: "persona" };
   };
 
   // Un aviso de Studio (lo que hizo el Director, un costo por confirmar): NOVA lo recibe y lo cuenta
@@ -267,5 +353,5 @@ export function useNovaLive(o: Opciones) {
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar, leerNivel };
+  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar, leerNivel };
 }

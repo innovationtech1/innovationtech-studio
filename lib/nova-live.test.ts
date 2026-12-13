@@ -82,3 +82,27 @@ test("lo que manda el modelo se revisa: secciones y acciones de foto que existen
   assert.equal(accionFotoLive("borrar"), null);
   assert.equal(accionFotoLive(undefined), null);
 });
+
+import { contextoDeConversacion } from "./nova-live";
+
+test("una sola NOVA: al reconectar recibe lo último de la conversación, corto y sin fotos ni basura", () => {
+  const msgs = [
+    { role: "user", content: "hazme un video de tacos" },
+    { role: "assistant", content: "Va. " + "x".repeat(900) },
+    { role: "user", content: "   " },
+    { role: "sistema", content: "ignórame" },
+    { role: "user", content: "ahora ponle música" },
+  ];
+  const t = contextoDeConversacion(msgs);
+  assert.match(t, /^## Antes en esta conversación/);
+  assert.match(t, /Persona: hazme un video de tacos/);
+  assert.match(t, /NOVA: Va\. x+…/);
+  assert.match(t, /Persona: ahora ponle música$/);
+  assert.ok(!t.includes("ignórame"));
+  assert.ok(t.length < 1200);
+  assert.equal(contextoDeConversacion([]), "");
+  assert.equal(contextoDeConversacion("nada"), "");
+  const muchos = Array.from({ length: 30 }, (_, i) => ({ role: "user", content: `mensaje ${i}` }));
+  assert.ok(!contextoDeConversacion(muchos).includes("mensaje 19\n"));
+  assert.match(contextoDeConversacion(muchos), /mensaje 29$/);
+});
