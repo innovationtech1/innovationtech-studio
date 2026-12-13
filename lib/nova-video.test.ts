@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nuevoClip } from "./linea-tiempo";
-import type { Estado } from "./director";
+import type { Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -309,4 +309,24 @@ test("sin ejecución directa, o desde la caja del Director en el editor, se preg
 test("las reglas piden hacer sin describir ni repetir, por escrito y en vivo", () => {
   for (const r of [REGLAS_VIDEO, REGLAS_VIDEO_NUEVO, REGLAS_LIVE]) assert.match(r, /no describas|sin describir/i);
   assert.match(REGLAS_LIVE, /ni repitas/);
+});
+
+// ---------- Lo que NOVA pide siempre termina en un video grabado ----------
+test("una orden de NOVA que crea imágenes y voz pero no pide grabar, se graba al final", () => {
+  const r = conGrabacion([{ tipo: "imagen", clipId: "a", descripcion: "oficina" }, { tipo: "voz", ajustarFotos: true }], { deNova: true, hayFotos: false });
+  assert.deepEqual(r.at(-1), { tipo: "crear_video" });
+  assert.equal(r.length, 3);
+});
+test("una orden de NOVA sin nada pendiente (solo cambió textos o música) también se graba si el video tiene fotos", () => {
+  assert.deepEqual(conGrabacion([], { deNova: true, hayFotos: true }), [{ tipo: "crear_video" }]);
+});
+test("sin fotos ni imágenes por crear no hay nada que grabar", () => {
+  assert.deepEqual(conGrabacion([], { deNova: true, hayFotos: false }), []);
+});
+test("si la orden ya termina grabando, generando con IA o en vista previa, no se toca", () => {
+  const finales: Pendiente[] = [{ tipo: "crear_video" }, { tipo: "generar_ia", tomas: 1 }, { tipo: "vista_previa" }];
+  for (const f of finales) assert.deepEqual(conGrabacion([f], { deNova: true, hayFotos: true }), [f]);
+});
+test("una orden escrita en el editor (no es de NOVA) queda como está", () => {
+  assert.deepEqual(conGrabacion([{ tipo: "voz", ajustarFotos: false }], { deNova: false, hayFotos: true }), [{ tipo: "voz", ajustarFotos: false }]);
 });

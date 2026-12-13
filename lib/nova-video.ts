@@ -4,7 +4,7 @@
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
 import { SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
-import type { Estado } from "./director";
+import type { Estado, Pendiente } from "./director";
 import { MAX_ORDEN } from "./orden";
 import type { Hallazgo } from "./revision-video";
 
@@ -214,4 +214,13 @@ export const reglaDeEstado = (estado: EstadoVideoNova): string =>
 export function hayQueConfirmar(gasto: { imagenes: number; voces: number; tomas: number }, o: { deNova: boolean; directa: boolean }): boolean {
   if (gasto.imagenes + gasto.voces + gasto.tomas === 0) return false;
   return !(o.deNova && o.directa && gasto.tomas === 0);
+}
+
+// Lo que NOVA pide siempre termina en un video grabado: la persona solo ve el panel de NOVA, así que una orden
+// que arma o cambia el video sin pedir «grábalo» la dejaría esperando para siempre. Lo escrito en el editor no se toca.
+export function conGrabacion(pendientes: Pendiente[], o: { deNova: boolean; hayFotos: boolean }): Pendiente[] {
+  if (!o.deNova) return pendientes;
+  if (pendientes.some((p) => p.tipo === "crear_video" || p.tipo === "generar_ia" || p.tipo === "vista_previa")) return pendientes;
+  if (!o.hayFotos && !pendientes.some((p) => p.tipo === "imagen")) return pendientes;
+  return [...pendientes, { tipo: "crear_video" }];
 }
