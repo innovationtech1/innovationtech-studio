@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Clapperboard, Download, FolderOpen, Trash2 } from "lucide-react";
 import CompartirBotones from "./compartir-botones";
 import { nombreDeVideo, tituloDeVideo, videosRecientes } from "@/lib/nova-videos";
+import { imagenesRecientes } from "@/lib/nova-panel";
 import type { Item } from "@/lib/types";
 
 // «Tus videos»: el panel de NOVA para ver y manejar los videos creados, sin salir de su pantalla.
@@ -26,6 +27,7 @@ export default function NovaVideos({
 }) {
   const videos = videosRecientes(items, MAX);
   const total = items.filter((i) => i.kind === "video").length;
+  const recientes = imagenesRecientes(items, 6); // lo último que NOVA dibujó, a un toque de la Galería
   const [elegido, setElegido] = useState<string | null>(null);
   const [porBorrar, setPorBorrar] = useState<string | null>(null);
   const nuevo = videos[0]?.id ?? null;
@@ -97,7 +99,19 @@ export default function NovaVideos({
           )}
         </>
       )}
-      {onGaleria && total > 0 && (
+      {recientes.length > 0 && (
+        <div className="nova-recientes">
+          <span className="muted small">Imágenes recientes</span>
+          <div className="nova-recientes-fila">
+            {recientes.map((r) => (
+              <button key={r.id ?? r.url} type="button" onClick={onGaleria} title={r.prompt || "Abrir la Galería"} aria-label="Abrir la Galería">
+                <img src={r.url} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {onGaleria && total + recientes.length > 0 && (
         <button type="button" className="btn ghost small nova-videos-todos" onClick={onGaleria}>
           <FolderOpen size={15} aria-hidden /> {total > videos.length ? "Ver todos en la Galería" : "Abrir la Galería"}
         </button>

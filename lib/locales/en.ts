@@ -2083,6 +2083,10 @@ export const EN: Record<string, string> = {
   "Cambiar la forma de la cámara: normal, cuadrada o circular": "Change the camera shape: normal, square or round",
   "Circular": "Round",
   "Pequeña": "Small",
+  "Imágenes recientes": "Recent images",
+  "Pausar": "Pause",
+  "Reanudar": "Resume",
+  "En pausa: NOVA no te escucha ni habla.": "Paused: NOVA is not listening or speaking.",
 };
 
 // Textos con números u otras partes que cambian
