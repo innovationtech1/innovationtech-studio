@@ -28,6 +28,7 @@ import { Mic, MoreHorizontal, Camera,
   VolumeX,
   X,
   Maximize2,
+  Aperture,
   MonitorUp,
   Upload,
   Pause,
@@ -65,7 +66,9 @@ import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
-import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
+import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
+import { quedanDe } from "@/lib/secuencia-pantalla";
+import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -149,17 +152,7 @@ function reconocedor(): (new () => Reconocedor) | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-// Los 4 atajos de inicio. id = el atajo que recibe /api/chat para elegir el modelo (lib/nova.ts).
-const ATAJOS = [
-  {
-    id: "comercial",
-    texto: "Crear un comercial",
-    mensaje: "Quiero crear un comercial. Pregúntame lo que necesites saber (mi negocio, el producto y la red social) y después escríbelo.",
-  },
-  { id: "ideas", texto: "Ideas para publicar", mensaje: "Dame ideas para publicar esta semana en las redes de mi negocio." },
-  { id: "studio", texto: "¿Cómo uso Studio?", mensaje: "¿Cómo uso Studio? Explícame paso a paso qué puedo hacer y por dónde empiezo." },
-  { id: "plan", texto: "Mi plan y mis límites", mensaje: "¿Qué plan tengo, cuánto me queda este mes y cuándo se reinicia?" },
-];
+// Las fichas de inicio se eligen según en qué va la persona: lib/nova-revision.ts (fichasDeInicio).
 
 // Ideas sugeridas que ya vio en esta visita (para no repetirlas)
 const VISTAS_KEY = "nova:vistas";
@@ -751,6 +744,19 @@ export default function AssistantChat({
         return;
       }
     }
+    // «Revísate», «haz un autoanálisis»: NOVA revisa su propio estado con reglas, sin gastar IA
+    if (!base && !foto && pideAutoanalisis(content)) {
+      if (!charla.current.id) {
+        const idNuevo = newId();
+        setCurrentId(idNuevo);
+        charla.current = { id: idNuevo, messages: [] };
+      }
+      contestarSinIa();
+      const reporte = await autoanalisisRef.current();
+      agregarDeNova(reporte);
+      if (puedeHablar(conv.current)) decir.current(reporte.split("\n")[0]);
+      return;
+    }
     // «Graba mi voz», «graba la pantalla», «deja de grabar»: la grabadora se maneja sin IA
     const deGrabar = !base && !foto ? ordenDeGrabar(content) : null;
     if (deGrabar) {
@@ -952,9 +958,12 @@ export default function AssistantChat({
   // Una sola NOVA: lo escrito también lo contesta el cerebro en tiempo real. Si falla, descansa 5 minutos y
   // contesta el de respaldo (el modelo anterior), para que el chat nunca se quede mudo.
   const sinGeminiDesde = useRef(0);
+  const newChatRef = useRef<() => void>(() => {});
+  const geminiRespondio = useRef(false); // el cerebro en vivo ya contestó en esta visita
   const DESCANSO_GEMINI_MS = 5 * 60_000;
   // Deja escrito en la conversación lo que se dijo o se hizo en vivo; devuelve dónde quedó
   const anotarLive = (m: Msg): { id: string; lugar: number } => {
+    geminiRespondio.current = true; // llegó algo de la plática en vivo: el cerebro nuevo está respondiendo
     const id = charla.current.id || newId();
     if (id !== charla.current.id) setCurrentId(id);
     const previos = charla.current.messages;
@@ -1069,6 +1078,26 @@ export default function AssistantChat({
       await hacerConFoto(id, lugar, imagen, ref);
       return { ok: true, nota: "El resultado está en el chat; si algo falló, ahí se ve el motivo." };
     }
+    if (nombre === "revisar_nova") {
+      const reporte = await autoanalisisRef.current();
+      anotarLive({ role: "assistant", content: reporte });
+      return { ok: true, nota: "El reporte completo ya está escrito en el chat. Dile solo el resumen en una o dos frases.", resumen: reporte.slice(0, 700) };
+    }
+    if (nombre === "nueva_conversacion") {
+      newChatRef.current();
+      return { ok: true, nota: "El chat quedó limpio. Salúdala y pregúntale qué quiere crear." };
+    }
+    if (nombre === "tomar_foto") {
+      const r = await tomarFotoRef.current();
+      return r.ok ? { ok: true, nota: "La foto quedó en el chat y en la Galería. Pregúntale qué quiere hacer con ella: adaptarla, mejorarla, una idea nueva (usar_foto) o un video (foto_a_video)." } : { error: r.motivo };
+    }
+    if (nombre === "foto_a_video") {
+      const ref = referencia(charla.current.messages);
+      if (!ref) return { error: "No hay ninguna foto en esta conversación. Dile que tome una con la cámara o que adjunte una." };
+      if (!onImagenAVideo) return { error: "El editor de video no está disponible aquí." };
+      onImagenAVideo(ref);
+      return { ok: true, nota: "Se abrió el editor de video con la foto puesta. Dile que ahí puede agregar textos, música y voz, o volver contigo desde el menú." };
+    }
     if (nombre === "ajustar_camara") {
       const ajuste = ajusteDeCamara(args);
       if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), forma (normal, cuadrada o circular) o girar (true)." };
@@ -1142,7 +1171,70 @@ export default function AssistantChat({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.enVoz, foto]);
+  // Tomar una foto con la cámara de NOVA: se guarda en la Galería y queda en el chat como foto de la persona,
+  // lista para que NOVA trabaje sobre ella (adaptarla, mejorarla, una idea nueva o llevarla al video)
+  const tomarFoto = async (): Promise<{ ok: true } | { ok: false; motivo: string }> => {
+    const el = liveRef.current.video.current;
+    if (!liveRef.current.camara || !el) return { ok: false, motivo: "La cámara está apagada. Toca «Cámara» para encenderla." };
+    const medida = medidaDeFoto(el.videoWidth, el.videoHeight);
+    if (!medida) return { ok: false, motivo: "La cámara todavía no da imagen. Espera un segundo e inténtalo otra vez." };
+    const lienzo = document.createElement("canvas");
+    lienzo.width = medida.ancho;
+    lienzo.height = medida.alto;
+    lienzo.getContext("2d")?.drawImage(el, 0, 0, medida.ancho, medida.alto);
+    const completa = lienzo.toDataURL("image/jpeg", 0.9);
+    const fotoId = newId();
+    completas.current.set(fotoId, completa);
+    onGuardarImagen?.(completa, tituloDeFoto(new Date()));
+    const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => undefined);
+    anotarLive({ role: "user", content: tr("Foto tomada con la cámara."), ...(mini ? { foto: mini } : {}), fotoId });
+    return { ok: true };
+  };
+  const tomarFotoRef = useRef(tomarFoto);
+  tomarFotoRef.current = tomarFoto;
+  const [avisoFotoCam, setAvisoFotoCam] = useState("");
+  const botonFoto = async () => {
+    const r = await tomarFoto();
+    setAvisoFotoCam(r.ok ? tr("Foto guardada en tu Galería.") : tr(r.motivo));
+    if (r.ok && liveRef.current.enVoz) liveRef.current.avisar("[Studio] La persona tomó una foto con su cámara; ya está en el chat y en la Galería. Pregúntale en una frase qué quiere hacer con ella.");
+    setTimeout(() => setAvisoFotoCam(""), 4000);
+  };
   // «Cámara»: si aún no hablan en vivo, empieza la conversación y enciende la cámara en cuanto conecte
+  // ---------- Autoanálisis de NOVA: junta su estado real y lo revisa con reglas (lib/nova-revision.ts) ----------
+  const cuentaUso = valorCuenta.activo && valorCuenta.cuenta && "limites" in valorCuenta.cuenta ? (valorCuenta.cuenta as Parameters<typeof usoDelPlan>[0]) : null;
+  const datosBase = {
+    quedan: { imagenes: quedanDe(cuentaUso, "imagenes"), voces: quedanDe(cuentaUso, "voces"), tomas_ia: quedanDe(cuentaUso, "tomas_ia") },
+    marca: { nombre: !!brand.name.trim(), giro: !!brand.industry.trim(), publico: !!brand.audience.trim(), tono: !!brand.tone.trim(), logo: !!brand.logo },
+    videos: (galeria ?? []).filter((i) => i.kind === "video").length,
+    imagenes: (galeria ?? []).filter((i) => i.kind === "imagen").length,
+  };
+  const datosBaseRef = useRef(datosBase);
+  datosBaseRef.current = datosBase;
+  const sesionRef = useRef(true);
+  sesionRef.current = !valorCuenta.activo || !!valorCuenta.cuenta?.usuario; // con las cuentas apagadas no hace falta sesión
+  const autoanalisis = async (): Promise<string> => {
+    const permiso = async (nombre: "microphone" | "camera"): Promise<Permiso> => {
+      if (!navigator.mediaDevices?.getUserMedia) return "no_hay";
+      try {
+        const p = await navigator.permissions.query({ name: nombre as PermissionName });
+        return p.state === "granted" ? "permitido" : p.state === "denied" ? "negado" : "sin_preguntar";
+      } catch {
+        return "sin_preguntar"; // este navegador no dice el estado del permiso: se sabrá al usarlo
+      }
+    };
+    const enDescanso = sinGeminiDesde.current > 0 && Date.now() - sinGeminiDesde.current < DESCANSO_GEMINI_MS;
+    const hallazgos = revisarNova({
+      ...datosBaseRef.current,
+      sesion: sesionRef.current,
+      gemini: enDescanso ? "descanso" : geminiRespondio.current || liveRef.current.activa ? "bien" : "sin_probar",
+      microfono: await permiso("microphone"),
+      camara: await permiso("camera"),
+      grabaPantalla: puedeGrabarPantalla(),
+    });
+    return resumenDeRevision(hallazgos);
+  };
+  const autoanalisisRef = useRef(autoanalisis);
+  autoanalisisRef.current = autoanalisis;
   // La vista de la cámara (tamaño, cuadrada, cuál cámara): la cambian los botones del panel y NOVA por voz
   const [vistaGuardada, setVistaCamara] = usePersistentState<VistaCamara>("nova:camara", VISTA_INICIAL);
   const vistaCamara = vistaValida(vistaGuardada);
@@ -1371,6 +1463,7 @@ export default function AssistantChat({
     setShowHistory(false);
     inputRef.current?.focus();
   };
+  newChatRef.current = newChat;
 
   // «Escuchar» de cada respuesta: con la misma voz de NOVA (tocar otra vez la detiene)
   const speak = (i: number, text: string) => {
@@ -1590,7 +1683,7 @@ export default function AssistantChat({
               )}
             </div>
             <div className="chat-suggestions nova-atajos">
-              {ATAJOS.map((a) => (
+              {fichasDeInicio(datosBase).map((a) => (
                 <button key={a.id} onClick={() => send(tr(a.mensaje), undefined, a.id)}>
                   {a.texto}
                 </button>
@@ -1995,7 +2088,7 @@ export default function AssistantChat({
     </section>
     {panelVoz && (
       <div className="nova-lado">
-      <aside className={`card nova-panel-voz${live.enVoz ? " en-vivo" : ""}`} aria-label="Voz de NOVA">
+      <aside className={`card nova-panel-voz${live.enVoz ? " en-vivo" : ""}${live.camara ? " con-camara" : ""}`} aria-label="Voz de NOVA">
         <div className="nova-panel-titulo">
           <span className={`nova-dot${live.enVoz && !live.silencio ? " on" : ""}`} aria-hidden />
           <b data-no-translate>NOVA</b>
@@ -2023,7 +2116,15 @@ export default function AssistantChat({
             <button type="button" className="caja-boton" onClick={() => ajustarCamara({ girar: true })} title="Cambiar entre la cámara de enfrente y la de atrás">
               <SwitchCamera size={15} aria-hidden /> Girar
             </button>
+            <button type="button" className="caja-boton nova-panel-foto" onClick={() => void botonFoto()} title="Toma una foto y guárdala en tu Galería">
+              <Aperture size={15} aria-hidden /> Tomar foto
+            </button>
           </div>
+        )}
+        {avisoFotoCam && (
+          <p className="muted small nova-panel-uso" role="status">
+            {avisoFotoCam}
+          </p>
         )}
         <div className="nova-panel-controles">
           {live.enVoz ? (

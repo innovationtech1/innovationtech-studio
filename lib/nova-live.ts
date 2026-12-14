@@ -61,6 +61,26 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
     description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
     parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
   },  {
+    name: "revisar_nova",
+    description: "NOVA se revisa a sí misma: sesión, cerebro en vivo, micrófono, cámara, plan y datos de la marca. Deja el reporte escrito en el chat y te devuelve el resumen. Úsala cuando la persona pida que te revises, un diagnóstico, una auditoría o pregunte si todo funciona.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
+    name: "nueva_conversacion",
+    description: "Empieza una conversación nueva y limpia el chat. Úsala solo cuando la persona pida empezar de cero o limpiar el chat.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
+    name: "tomar_foto",
+    description: "Toma una foto con la cámara de la persona (debe estar encendida), la guarda en su Galería y la deja lista en el chat para trabajar sobre ella con usar_foto. Úsala cuando pida tomar, sacar o capturar una foto.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
+    name: "foto_a_video",
+    description: "Lleva al editor de video la última foto de la conversación (la que tomó con la cámara, adjuntó o se creó), ya puesta como primera imagen. Úsala cuando pida hacer un video con esa foto.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
     name: "ajustar_camara",
     description: "Cambia cómo se ve la cámara de la persona en el panel de NOVA: el tamaño del recuadro, su forma (normal, cuadrada o circular), o gira entre la cámara de enfrente y la de atrás. Úsala cuando pida ver la cámara más grande o más pequeña, ponerla cuadrada o circular, o girarla. Pon solo lo que pidió.",
     parameters: {
@@ -81,7 +101,7 @@ export const REGLAS_LIVE = [
   "En Studio tu personalidad es creativa: propones ideas con chispa para el negocio de la persona, sin rodeos y sin presumir.",
   "A veces la persona te escribe en vez de hablar: contéstale igual de breve; lo que digas se muestra escrito en el chat.",
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
-  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
+  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, tomar_foto para sacar una foto con su cámara y guardarla en la Galería, foto_a_video para llevar esa foto al editor de video, revisar_nova para revisarte a ti misma y decir qué falla, nueva_conversacion para empezar de cero, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
   "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Ejecución directa: al pedirte algo, llama a la herramienta de inmediato; no describas lo que vas a crear ni repitas el pedido, y no pidas confirmación (el costo solo se pregunta si [Studio] lo pide).",

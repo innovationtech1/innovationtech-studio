@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida } from "./nova-camara";
+import { VISTA_INICIAL, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida } from "./nova-camara";
 import { HERRAMIENTAS_LIVE, REGLAS_LIVE } from "./nova-live";
 
 test("el tamaño de la cámara da la vuelta: chica, mediana, grande y otra vez chica", () => {
@@ -48,4 +48,21 @@ test("NOVA en vivo tiene la herramienta para ajustar la cámara y sus reglas la 
   assert.ok(h);
   assert.deepEqual(Object.keys(h.parameters.properties).sort(), ["forma", "girar", "tamano"]);
   assert.match(REGLAS_LIVE, /ajustar_camara/);
+});
+
+// ---------- Tomar fotos con la cámara de NOVA ----------
+test("la foto se guarda a buen tamaño: se achica si es enorme y nunca se agranda", () => {
+  assert.deepEqual(medidaDeFoto(1920, 1080), { ancho: 1280, alto: 720 });
+  assert.deepEqual(medidaDeFoto(1080, 1920), { ancho: 720, alto: 1280 });
+  assert.deepEqual(medidaDeFoto(640, 480), { ancho: 640, alto: 480 });
+  assert.equal(medidaDeFoto(0, 0), null);
+});
+test("el nombre de la foto dice de dónde salió y cuándo", () => {
+  assert.equal(tituloDeFoto(new Date(2026, 11, 14, 1, 5)), "Foto de la cámara · 14/12 01:05");
+});
+test("NOVA en vivo puede tomar una foto y llevarla al editor de video con herramientas", () => {
+  const nombres = HERRAMIENTAS_LIVE.map((h) => h.name);
+  assert.ok(nombres.includes("tomar_foto"));
+  assert.ok(nombres.includes("foto_a_video"));
+  assert.match(REGLAS_LIVE, /tomar_foto/);
 });
