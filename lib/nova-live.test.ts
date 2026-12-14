@@ -12,7 +12,7 @@ test("el primer mensaje configura modelo, voz, instrucciones, herramientas y tra
   assert.equal(setup.model, `models/${MODELO_LIVE}`);
   assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
   assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
-  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo", "ajustar_camara"]);
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo", "revisar_nova", "nueva_conversacion", "tomar_foto", "foto_a_video", "ajustar_camara"]);
   assert.deepEqual(setup.inputAudioTranscription, {});
   assert.deepEqual(setup.outputAudioTranscription, {});
 });

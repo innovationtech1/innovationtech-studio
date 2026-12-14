@@ -2093,6 +2093,17 @@ export const EN: Record<string, string> = {
   "Ese video está vacío. Graba la pantalla otra vez e inténtalo de nuevo.": "That video is empty. Record the screen again and retry.",
   "Ese video pesa más de 300 MB. Graba un tramo más corto e inténtalo de nuevo.": "That video is larger than 300 MB. Record a shorter clip and retry.",
   "Graba tu pantalla y guárdala en la Galería": "Record your screen and save it to the Gallery",
+  "Contarle mi negocio a NOVA": "Tell NOVA about my business",
+  "Crear un video de mi negocio": "Create a video for my business",
+  "Revisar a NOVA": "Check NOVA",
+  "Quiero que conozcas mi negocio. Pregúntame su nombre, a qué se dedica y a quién le vende, y dime cómo guardarlo en «Mi marca».": "I want you to know my business. Ask me its name, what it does and who it sells to, and tell me how to save it in “My brand”.",
+  "Hazme un video de 15 segundos para promocionar mi negocio.": "Make me a 15-second video to promote my business.",
+  "Revísate y dime si todo está funcionando.": "Check yourself and tell me if everything is working.",
+  "Toma una foto y guárdala en tu Galería": "Take a photo and save it to your Gallery",
+  "Foto tomada con la cámara.": "Photo taken with the camera.",
+  "Foto guardada en tu Galería.": "Photo saved to your Gallery.",
+  "La cámara está apagada. Toca «Cámara» para encenderla.": "The camera is off. Tap “Camera” to turn it on.",
+  "La cámara todavía no da imagen. Espera un segundo e inténtalo otra vez.": "The camera has no image yet. Wait a second and try again.",
 };
 
 // Textos con números u otras partes que cambian
