@@ -2080,6 +2080,9 @@ export const EN: Record<string, string> = {
   "Cuadrada": "Square",
   "Chica": "Small",
   "Mediana": "Medium",
+  "Cambiar la forma de la cámara: normal, cuadrada o circular": "Change the camera shape: normal, square or round",
+  "Circular": "Round",
+  "Pequeña": "Small",
 };
 
 // Textos con números u otras partes que cambian
