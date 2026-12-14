@@ -40,3 +40,20 @@ export function nombreDeGrabacion(tipo: TipoGrabacion, mime: string, fecha: Date
 export const reloj = (segundos: number): string => `${Math.floor(segundos / 60)}:${dos(Math.floor(segundos % 60))}`;
 
 export const tituloDeGrabacion = (tipo: TipoGrabacion, segundos: number): string => `${tipo === "voz" ? "Grabación de voz" : "Grabación de pantalla"} · ${reloj(segundos)}`;
+
+// ---------- Subir una grabación hecha fuera de Studio ----------
+// En el teléfono el navegador no deja grabar la pantalla: se graba con la grabadora del propio teléfono y el video se sube aquí.
+export const MAX_SUBIDA_BYTES = 300 * 1024 * 1024;
+const ES_VIDEO = /\.(mp4|mov|m4v|webm|mkv|3gp)$/i;
+
+export function revisarSubida(a: { type: string; size: number; name: string }): { ok: true } | { ok: false; motivo: string } {
+  if (!a.type.startsWith("video/") && !(a.type === "" && ES_VIDEO.test(a.name))) return { ok: false, motivo: "Ese archivo no es un video. Elige la grabación de pantalla que hiciste con tu teléfono." };
+  if (a.size <= 0) return { ok: false, motivo: "Ese video está vacío. Graba la pantalla otra vez e inténtalo de nuevo." };
+  if (a.size > MAX_SUBIDA_BYTES) return { ok: false, motivo: "Ese video pesa más de 300 MB. Graba un tramo más corto e inténtalo de nuevo." };
+  return { ok: true };
+}
+
+export function tituloDeSubida(nombre: string): string {
+  const base = nombre.replace(/\.[a-z0-9]{2,5}$/i, "").trim().slice(0, 45);
+  return base ? `Grabación de pantalla · ${base}` : "Grabación de pantalla";
+}
