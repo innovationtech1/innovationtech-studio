@@ -68,3 +68,16 @@ export function vistaValida(x: unknown): VistaCamara {
     lado: a.lado === "frente" ? "frente" : "atras",
   };
 }
+
+// ---------- Fotos tomadas con la cámara ----------
+const LADO_FOTO = 1280; // suficiente para un anuncio y ligero para guardarlo en el aparato
+
+// A qué tamaño se guarda la foto: el lado mayor a lo más 1280 px, sin agrandar; null si la cámara aún no da imagen
+export function medidaDeFoto(ancho: number, alto: number, tope = LADO_FOTO): { ancho: number; alto: number } | null {
+  if (!ancho || !alto) return null;
+  const escala = Math.min(1, tope / Math.max(ancho, alto));
+  return { ancho: Math.round(ancho * escala), alto: Math.round(alto * escala) };
+}
+
+const dos = (n: number) => String(n).padStart(2, "0");
+export const tituloDeFoto = (f: Date): string => `Foto de la cámara · ${dos(f.getDate())}/${dos(f.getMonth() + 1)} ${dos(f.getHours())}:${dos(f.getMinutes())}`;

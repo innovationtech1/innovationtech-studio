@@ -1590,9 +1590,9 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
      desplazamiento: el emblema y el reproductor se achican con la ventana y todos los botones quedan a la vista */
   .nova-lado { position: fixed; z-index: 30; top: 24px; left: calc(var(--rail) + var(--ancho-contenido) + 40px); width: 320px; height: calc(100vh - 48px); height: calc(100dvh - 48px); overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 2px; }
   .nova-lado .nova-panel-voz { flex: none; gap: clamp(6px, 1.2vh, 12px); padding: clamp(10px, 1.6vh, 16px) 16px; }
-  .nova-lado .nova-onda.vertical { gap: clamp(4px, 1.2vh, 14px); padding: clamp(2px, 1.6vh, 22px) 0 clamp(0px, 0.8vh, 8px); }
-  .nova-lado .nova-onda-logo, .nova-lado .nova-onda-logo svg { width: clamp(48px, 15vh, 150px) !important; height: clamp(48px, 15vh, 150px) !important; }
-  .nova-lado .nova-onda.vertical .nova-onda-barras { height: clamp(28px, 6vh, 76px); }
+  .nova-lado .nova-onda.vertical { gap: clamp(4px, 1vh, 10px); padding: clamp(2px, 1vh, 10px) 0 clamp(0px, 0.6vh, 6px); }
+  .nova-lado .nova-onda-logo, .nova-lado .nova-onda-logo svg { width: clamp(48px, 10vh, 110px) !important; height: clamp(48px, 10vh, 110px) !important; }
+  .nova-lado .nova-onda.vertical .nova-onda-barras { height: clamp(28px, 5vh, 56px); }
   .nova-lado .nova-panel-estado { min-height: 0; font-size: 14px; }
   .nova-lado .nova-panel-camara { max-height: min(200px, 16vh); }
   .nova-lado .nova-videos { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; gap: clamp(6px, 1vh, 10px); padding: clamp(10px, 1.6vh, 16px) 16px; }
@@ -1666,13 +1666,13 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-panel-camara-ajustes .caja-boton { flex: 1 1 0; justify-content: center; padding: 6px 8px; font-size: 13px; min-height: 0; white-space: nowrap; }
 @media (min-width: 1280px) {
   /* en la columna de la derecha la cámara nunca empuja a «Tus videos» fuera de la pantalla */
-  .nova-lado .nova-panel-camara.tam-chica { max-height: min(120px, 12vh); }
-  .nova-lado .nova-panel-camara.tam-mediana { max-height: min(200px, 20vh); }
-  .nova-lado .nova-panel-camara.tam-grande { max-height: min(340px, 32vh); }
+  .nova-lado .nova-panel-camara.tam-chica { max-height: min(120px, 9vh); }
+  .nova-lado .nova-panel-camara.tam-mediana { max-height: min(200px, 16vh); }
+  .nova-lado .nova-panel-camara.tam-grande { max-height: min(340px, 23vh); }
   .nova-lado .nova-panel-camara:is(.cuadrada, .circular) { max-height: none; }
-  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-chica { width: min(45%, 12vh); }
-  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-mediana { width: min(70%, 20vh); }
-  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-grande { width: min(100%, 32vh); }
+  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-chica { width: min(45%, 9vh); }
+  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-mediana { width: min(70%, 16vh); }
+  .nova-lado .nova-panel-camara:is(.cuadrada, .circular).tam-grande { width: min(100%, 23vh); }
 }
 
 /* Panel de NOVA de un vistazo: lo que queda del plan y las imágenes recientes */
@@ -1688,3 +1688,25 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 
 /* «Grabar pantalla» en el panel de voz de NOVA: ocupa su propio renglón */
 .nova-panel-controles .nova-panel-grabar { flex: 1 1 100%; }
+
+@media (min-width: 1280px) {
+  /* Con la cámara encendida el emblema va chico junto a la barra: así la cámara, sus ajustes y «Tus videos» caben sin salirse */
+  .nova-lado .nova-panel-voz.con-camara .nova-onda.vertical { flex-direction: row; gap: 10px; padding: 2px 0; }
+  .nova-lado .nova-panel-voz.con-camara .nova-onda-logo, .nova-lado .nova-panel-voz.con-camara .nova-onda-logo svg { width: 52px !important; height: 52px !important; }
+  .nova-lado .nova-panel-voz.con-camara .nova-onda.vertical .nova-onda-barras { height: 40px; width: auto; flex: 1 1 auto; min-width: 0; }
+  .nova-lado .nova-panel-voz.con-camara .nova-panel-estado { font-size: 13px; }
+}
+@media (min-width: 1280px) and (max-height: 700px) {
+  /* Ventana muy bajita con la cámara encendida: «Tus videos» se queda en su título y el avance, para que nada quede cortado */
+  .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos > :not(.nova-panel-titulo):not(.nova-videos-avance) { display: none; }
+}
+
+/* «Tomar foto» ocupa su renglón bajo los ajustes de la cámara */
+.nova-panel-camara-ajustes { flex-wrap: wrap; }
+.nova-panel-camara-ajustes .nova-panel-foto { flex: 1 1 100%; background: var(--signal); border-color: var(--signal); color: #fff; }
+@media (min-width: 1280px) {
+  /* Con la cámara encendida, «Tus videos» deja solo lo principal (el video y sus botones): la fila de imágenes
+     recientes y el acceso a la Galería vuelven al apagar la cámara, y la Galería sigue en el Menú */
+  .nova-lado:has(.nova-panel-voz.con-camara) .nova-recientes,
+  .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos-todos { display: none; }
+}
