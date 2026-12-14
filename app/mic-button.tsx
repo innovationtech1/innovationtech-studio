@@ -5,6 +5,7 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { blobToBase64, toWav16k } from "@/lib/captions";
 import { getLang } from "@/lib/i18n";
 import { friendlyError } from "@/lib/errors";
+import { UMBRAL_VOZ, nivelDeVoz, terminoDeHablar } from "@/lib/dictado";
 
 // Dictado por voz: escribe lo que dices.
 // 1) Si el navegador reconoce voz (Chrome, Edge, Safari), el texto aparece mientras hablas.
@@ -35,11 +36,14 @@ export default function MicButton({
   disabled,
   size = "md",
   onActive,
+  onDone,
 }: {
   onText: (text: string) => void;
   onInterim?: (text: string) => void;
   // avisa si está escuchando, grabando o transcribiendo (true) o en reposo (false)
   onActive?: (activo: boolean) => void;
+  // con esto el dictado termina solo al dejar de hablar y avisa para que el mensaje se envíe
+  onDone?: () => void;
   cfHeaders: Record<string, string>;
   disabled?: boolean;
   size?: "md" | "lg";
@@ -55,6 +59,26 @@ export default function MicButton({
   onInterimRef.current = onInterim;
   const onActiveRef = useRef(onActive);
   onActiveRef.current = onActive;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  // Para terminar solo: si ya habló, cuándo sonó por última vez y el reloj que lo revisa
+  const habla = useRef({ hablo: false, ultimoSonido: 0 });
+  const vigia = useRef<ReturnType<typeof setInterval> | null>(null);
+  const soltarVigia = () => {
+    if (vigia.current) clearInterval(vigia.current);
+    vigia.current = null;
+  };
+  // Cada 300 ms: si ya habló y lleva callada la pausa completa, se detiene sola
+  const vigilar = (detener: () => void) => {
+    soltarVigia();
+    habla.current = { hablo: false, ultimoSonido: Date.now() };
+    if (!onDoneRef.current) return;
+    vigia.current = setInterval(() => {
+      if (!terminoDeHablar({ ...habla.current, ahora: Date.now() })) return;
+      soltarVigia();
+      detener();
+    }, 300);
+  };
   const activo = state !== "idle";
   const primera = useRef(true);
   useEffect(() => {
@@ -66,6 +90,7 @@ export default function MicButton({
 
   useEffect(
     () => () => {
+      soltarVigia();
       rec.current?.abort();
       media.current?.state === "recording" && media.current.stop();
     },
@@ -80,6 +105,7 @@ export default function MicButton({
     r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => {
+      habla.current = { hablo: true, ultimoSonido: Date.now() };
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
@@ -99,11 +125,15 @@ export default function MicButton({
       } else if (e.error !== "no-speech" && e.error !== "aborted") setError("No se pudo usar el dictado. Intenta de nuevo.");
     };
     r.onend = () => {
+      soltarVigia();
       onInterimRef.current?.("");
       setState((s) => (s === "listening" ? "idle" : s));
+      // terminó de dictar (sola o con un toque): el mensaje se envía
+      if (habla.current.hablo && !forceRecord.current) setTimeout(() => onDoneRef.current?.(), 60);
     };
     rec.current = r;
     r.start();
+    vigilar(() => r.stop());
     setState("listening");
   }
 
@@ -113,7 +143,28 @@ export default function MicButton({
       const chunks: Blob[] = [];
       const mr = new MediaRecorder(stream);
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      // Sin reconocimiento del navegador se escucha el volumen del micrófono para saber cuándo dejó de hablar
+      let oido: AudioContext | null = null;
+      let medidor: ReturnType<typeof setInterval> | null = null;
+      if (onDoneRef.current) {
+        try {
+          oido = new AudioContext();
+          const analizador = oido.createAnalyser();
+          analizador.fftSize = 512;
+          oido.createMediaStreamSource(stream).connect(analizador);
+          const muestras = new Uint8Array(analizador.fftSize);
+          medidor = setInterval(() => {
+            analizador.getByteTimeDomainData(muestras);
+            if (nivelDeVoz(muestras) >= UMBRAL_VOZ) habla.current = { hablo: true, ultimoSonido: Date.now() };
+          }, 100);
+        } catch {
+          oido = null; // sin medidor: se termina con un toque, como antes
+        }
+      }
       mr.onstop = async () => {
+        soltarVigia();
+        if (medidor) clearInterval(medidor);
+        oido?.close().catch(() => {});
         stream.getTracks().forEach((t) => t.stop());
         setState("transcribing");
         try {
@@ -130,8 +181,10 @@ export default function MicButton({
           const data = await res.json();
           if (!res.ok) throw new Error(data.error);
           const text = String(data.text || "").trim();
-          if (text) onTextRef.current(text);
-          else setError("No se escuchó nada. Acércate al micrófono e intenta de nuevo.");
+          if (text) {
+            onTextRef.current(text);
+            setTimeout(() => onDoneRef.current?.(), 60);
+          } else setError("No se escuchó nada. Acércate al micrófono e intenta de nuevo.");
         } catch (e) {
           setError(friendlyError((e as Error).message));
         } finally {
@@ -140,6 +193,7 @@ export default function MicButton({
       };
       media.current = mr;
       mr.start();
+      vigilar(() => mr.state === "recording" && mr.stop());
       setState("recording");
     } catch {
       setError("Permite el uso del micrófono en tu navegador para dictar.");

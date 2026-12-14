@@ -74,6 +74,7 @@ export const REGLAS_LIVE = [
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Ejecución directa: al pedirte algo, llama a la herramienta de inmediato; no describas lo que vas a crear ni repitas el pedido, y no pidas confirmación (el costo solo se pregunta si [Studio] lo pide).",
   "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
+  "Un video o una imagen solo está listo cuando [Studio] dice «YA ESTÁ LISTO». Antes de eso nunca digas que ya está, que ya quedó ni que está disponible: di que se está creando. Si te preguntan por él y [Studio] no ha dicho que está listo, di que sigue en proceso.",
   "Si [Studio] trae una pregunta de costo, pregúntale a la persona si lo hace; con su respuesta llama a responder_costo. Nunca aceptes un costo por tu cuenta.",
   "Si la persona manda una foto sin decir qué quiere, dile en una frase qué ves y pregúntale qué hacer con ella; no uses usar_foto ni crear_imagen hasta que lo pida.",
   "Si la cámara está encendida, ves lo que la persona te muestra: descríbelo solo si te lo pide o si hace falta para ayudarle.",
@@ -199,4 +200,13 @@ export function floatDePcm16(b64: string): Float32Array {
   const out = new Float32Array(pcm.length);
   for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
   return out;
+}
+
+// Lo que el editor le avisa a NOVA en vivo, con el estado dicho sin ambigüedad: así no anuncia «ya está listo»
+// un video que apenas se está armando (ni calla uno que falló)
+export function avisoParaLive(e: { tipo: string; grabando?: boolean; [otro: string]: unknown }, frase: string): string {
+  if (e.tipo === "video") return `[Studio] YA ESTÁ LISTO. ${frase}`;
+  if (e.tipo === "hecho" && e.grabando) return `[Studio] TODAVÍA NO ESTÁ LISTO: se está creando. ${frase} Dile solo que lo estás creando y que le avisas al terminar.`;
+  if (e.tipo === "error") return `[Studio] NO SE HIZO. ${frase}`;
+  return `[Studio] ${frase}`;
 }
