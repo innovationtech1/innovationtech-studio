@@ -28,6 +28,8 @@ import { Mic, MoreHorizontal, Camera,
   VolumeX,
   X,
   Maximize2,
+  Pause,
+  Play,
   SwitchCamera,
   Circle,
 } from "lucide-react";
@@ -60,6 +62,7 @@ import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
+import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
@@ -1377,15 +1380,9 @@ export default function AssistantChat({
   const panelVoz = !encoger || live.enVoz;
   const textoVoz = conversando
     ? "Plática de voz de respaldo en curso."
-    : live.estado === "conectando"
-      ? "Conectando con NOVA…"
-      : !live.enVoz
-        ? "Toca «En vivo» y háblale: te escucha, te contesta y crea lo que le pidas."
-        : live.silencio
-          ? "Micrófono apagado. NOVA no te escucha."
-          : live.estado === "hablando"
-            ? "NOVA está hablando… puedes interrumpirla."
-            : "Te escucho. Pídeme una imagen o un video.";
+    : estadoDelPanel({ conectando: live.estado === "conectando", enVoz: live.enVoz, pausa: live.silencio, hablando: live.estado === "hablando", avance: avanceVideo?.texto ?? null });
+  // Cuánto queda del plan, a la vista en el panel (solo con cuenta y límites conocidos)
+  const usoPlan = usoDelPlan(valorCuenta.activo && valorCuenta.cuenta && "limites" in valorCuenta.cuenta ? (valorCuenta.cuenta as Parameters<typeof usoDelPlan>[0]) : null);
   return (
     <div className={`nova-dos${panelVoz ? " con-panel" : ""}`}>
     <section className="card chat-card" ref={sectionRef}>
@@ -1962,6 +1959,11 @@ export default function AssistantChat({
         <p className="nova-panel-estado" role="status" aria-live="polite">
           {textoVoz}
         </p>
+        {usoPlan && (
+          <p className="nova-panel-uso muted small" data-no-translate>
+            {usoPlan}
+          </p>
+        )}
         <video ref={live.video} className={claseDeCamara(vistaCamara)} hidden={!live.camara} muted playsInline />
         {live.camara && (
           <div className="nova-panel-camara-ajustes" role="group" aria-label="Ajustes de la cámara">
@@ -1983,7 +1985,7 @@ export default function AssistantChat({
                 <Camera size={18} aria-hidden /> {live.camara ? "Apagar cámara" : "Cámara"}
               </button>
               <button type="button" className={`caja-boton${live.silencio ? " on" : ""}`} onClick={live.alternarSilencio} aria-pressed={live.silencio}>
-                <Mic size={18} aria-hidden /> {live.silencio ? "Activar micrófono" : "Silenciar"}
+                {live.silencio ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />} {live.silencio ? "Reanudar" : "Pausar"}
               </button>
               <button type="button" className="caja-boton nova-panel-terminar" onClick={() => live.terminar()}>
                 <Square size={14} fill="currentColor" aria-hidden /> Terminar
