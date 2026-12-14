@@ -129,7 +129,7 @@ export function useNovaLive(o: Opciones) {
 
   const sonar = (b64: string) => {
     const a = s.current;
-    if (!a.salida || !a.bocina) return;
+    if (!a.salida || !a.bocina || a.silencio) return; // en pausa NOVA no habla
     const datos = floatDePcm16(b64);
     if (!datos.length) return;
     const buf = a.salida.createBuffer(1, datos.length, RITMO_SALIDA);
@@ -294,7 +294,9 @@ export function useNovaLive(o: Opciones) {
   };
 
   const alternarSilencio = () => {
+    // Pausa: NOVA deja de escuchar (micrófono y cámara) y se calla; al reanudar todo sigue donde iba
     s.current.silencio = !s.current.silencio;
+    if (s.current.silencio) callarBocina();
     setSilencio(s.current.silencio);
   };
 
@@ -339,7 +341,7 @@ export function useNovaLive(o: Opciones) {
     const lienzo = document.createElement("canvas");
     a.reloj = setInterval(() => {
       const el = video.current;
-      if (!el || !el.videoWidth || !a.lista) return;
+      if (!el || !el.videoWidth || !a.lista || a.silencio) return;
       const escala = Math.min(1, 640 / el.videoWidth);
       lienzo.width = Math.round(el.videoWidth * escala);
       lienzo.height = Math.round(el.videoHeight * escala);
