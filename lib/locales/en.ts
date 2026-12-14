@@ -2073,6 +2073,16 @@ export const EN: Record<string, string> = {
   "Poner textos": "Add text",
   "Mostrar la barra": "Show the sidebar",
   "Ocultar la barra": "Hide the sidebar",
+  "Ajustes de la cámara": "Camera settings",
+  "Cambiar el tamaño de la cámara": "Change the camera size",
+  "Ver la cámara cuadrada": "Show the camera as a square",
+  "Cambiar entre la cámara de enfrente y la de atrás": "Switch between the front and rear camera",
+  "Cuadrada": "Square",
+  "Chica": "Small",
+  "Mediana": "Medium",
+  "Cambiar la forma de la cámara: normal, cuadrada o circular": "Change the camera shape: normal, square or round",
+  "Circular": "Round",
+  "Pequeña": "Small",
 };
 
 // Textos con números u otras partes que cambian
