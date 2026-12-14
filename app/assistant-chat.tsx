@@ -29,6 +29,7 @@ import { Mic, MoreHorizontal, Camera,
   X,
   Maximize2,
   SwitchCamera,
+  Circle,
 } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
 import type { CuentaNova } from "@/lib/nova";
@@ -59,7 +60,7 @@ import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
-import { NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteTamano, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
+import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -1045,10 +1046,10 @@ export default function AssistantChat({
     }
     if (nombre === "ajustar_camara") {
       const ajuste = ajusteDeCamara(args);
-      if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), cuadrada (true o false) o girar (true)." };
+      if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), forma (normal, cuadrada o circular) o girar (true)." };
       if (!liveRef.current.camara) return { error: "La cámara está apagada. Dile que toque «Cámara» para encenderla." };
       const v = ajustarCamara(ajuste);
-      return { ok: true, nota: `La cámara quedó ${v.tamano}${v.cuadrada ? ", cuadrada" : ""}, usando la de ${v.lado === "frente" ? "enfrente" : "atrás"}.` };
+      return { ok: true, nota: `La cámara quedó ${v.tamano}, ${v.forma}, usando la de ${v.lado === "frente" ? "enfrente" : "atrás"}.` };
     }
     if (nombre === "abrir_seccion") {
       const seccion = seccionLive(args.seccion);
@@ -1118,7 +1119,8 @@ export default function AssistantChat({
   }, [live.enVoz, foto]);
   // «Cámara»: si aún no hablan en vivo, empieza la conversación y enciende la cámara en cuanto conecte
   // La vista de la cámara (tamaño, cuadrada, cuál cámara): la cambian los botones del panel y NOVA por voz
-  const [vistaCamara, setVistaCamara] = usePersistentState<VistaCamara>("nova:camara", VISTA_INICIAL);
+  const [vistaGuardada, setVistaCamara] = usePersistentState<VistaCamara>("nova:camara", VISTA_INICIAL);
+  const vistaCamara = vistaValida(vistaGuardada);
   const vistaCamaraRef = useRef(vistaCamara);
   vistaCamaraRef.current = vistaCamara;
   const ajustarCamara = (a: AjusteCamara): VistaCamara => {
@@ -1966,8 +1968,8 @@ export default function AssistantChat({
             <button type="button" className="caja-boton" onClick={() => ajustarCamara({ tamano: siguienteTamano(vistaCamara.tamano) })} title="Cambiar el tamaño de la cámara">
               <Maximize2 size={15} aria-hidden /> {NOMBRE_TAMANO[vistaCamara.tamano]}
             </button>
-            <button type="button" className={`caja-boton${vistaCamara.cuadrada ? " on" : ""}`} onClick={() => ajustarCamara({ cuadrada: !vistaCamara.cuadrada })} aria-pressed={vistaCamara.cuadrada} title="Ver la cámara cuadrada">
-              <Square size={15} aria-hidden /> Cuadrada
+            <button type="button" className={`caja-boton${vistaCamara.forma !== "normal" ? " on" : ""}`} onClick={() => ajustarCamara({ forma: siguienteForma(vistaCamara.forma) })} title="Cambiar la forma de la cámara: normal, cuadrada o circular">
+              {vistaCamara.forma === "circular" ? <Circle size={15} aria-hidden /> : <Square size={15} aria-hidden />} {NOMBRE_FORMA[vistaCamara.forma]}
             </button>
             <button type="button" className="caja-boton" onClick={() => ajustarCamara({ girar: true })} title="Cambiar entre la cámara de enfrente y la de atrás">
               <SwitchCamera size={15} aria-hidden /> Girar
