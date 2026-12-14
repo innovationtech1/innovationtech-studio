@@ -28,6 +28,7 @@ import { Mic, MoreHorizontal, Camera,
   VolumeX,
   X,
   Maximize2,
+  MonitorUp,
   Upload,
   Pause,
   Play,
@@ -2050,6 +2051,16 @@ export default function AssistantChat({
                 <Camera size={18} aria-hidden /> Cámara
               </button>
             </>
+          )}
+          {/* Grabar la pantalla sin salir del panel: en vivo o en reposo; en el teléfono ofrece subir la grabación */}
+          {grabadora.grabando === "pantalla" ? (
+            <button type="button" className="caja-boton on nova-panel-grabar" onClick={grabadora.detener}>
+              <Square size={14} fill="currentColor" aria-hidden /> Detener y guardar · <span data-no-translate>{reloj(grabadora.segundos)}</span>
+            </button>
+          ) : (
+            <button type="button" className="caja-boton nova-panel-grabar" onClick={() => grabar("pantalla")} disabled={!!grabadora.grabando} title="Graba tu pantalla y guárdala en la Galería">
+              <MonitorUp size={18} aria-hidden /> Grabar pantalla
+            </button>
           )}
         </div>
       </aside>
