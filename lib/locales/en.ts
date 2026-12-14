@@ -2087,6 +2087,11 @@ export const EN: Record<string, string> = {
   "Pausar": "Pause",
   "Reanudar": "Resume",
   "En pausa: NOVA no te escucha ni habla.": "Paused: NOVA is not listening or speaking.",
+  "Subir grabación": "Upload recording",
+  "En el teléfono, graba la pantalla con la grabadora de tu teléfono y sube aquí ese video.": "On a phone, record the screen with your phone's recorder and upload that video here.",
+  "Ese archivo no es un video. Elige la grabación de pantalla que hiciste con tu teléfono.": "That file is not a video. Choose the screen recording you made with your phone.",
+  "Ese video está vacío. Graba la pantalla otra vez e inténtalo de nuevo.": "That video is empty. Record the screen again and retry.",
+  "Ese video pesa más de 300 MB. Graba un tramo más corto e inténtalo de nuevo.": "That video is larger than 300 MB. Record a shorter clip and retry.",
 };
 
 // Textos con números u otras partes que cambian

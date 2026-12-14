@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_SEGUNDOS, mimeDeGrabacion, nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion } from "./grabadora";
+import { MAX_SEGUNDOS, MAX_SUBIDA_BYTES, revisarSubida, tituloDeSubida, mimeDeGrabacion, nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion } from "./grabadora";
 
 test("lo que se pide por texto o voz: grabar voz, grabar pantalla o detener", () => {
   for (const t of ["graba mi voz", "Grábame una nota de voz", "quiero grabar un audio", "abre la grabadora de voz", "record my voice"]) assert.equal(ordenDeGrabar(t), "voz", t);
@@ -32,4 +32,24 @@ test("reloj y topes", () => {
   assert.equal(reloj(0), "0:00");
   assert.equal(reloj(605.9), "10:05");
   assert.ok(MAX_SEGUNDOS.voz >= 300 && MAX_SEGUNDOS.pantalla >= 120);
+});
+
+// ---------- Subir a Studio la grabación de pantalla hecha con el teléfono ----------
+test("se acepta un video del teléfono (mp4, mov, webm), aunque el aparato no diga su tipo", () => {
+  assert.deepEqual(revisarSubida({ type: "video/mp4", size: 20_000_000, name: "Screen_Recording.mp4" }), { ok: true });
+  assert.deepEqual(revisarSubida({ type: "video/quicktime", size: 5_000_000, name: "RPReplay.MOV" }), { ok: true });
+  assert.deepEqual(revisarSubida({ type: "", size: 5_000_000, name: "pantalla.webm" }), { ok: true });
+});
+test("lo que no es video, está vacío o pesa demasiado se rechaza diciendo por qué", () => {
+  const foto = revisarSubida({ type: "image/png", size: 1000, name: "captura.png" });
+  assert.equal(foto.ok, false);
+  assert.match(foto.ok ? "" : foto.motivo, /video/);
+  assert.equal(revisarSubida({ type: "video/mp4", size: 0, name: "a.mp4" }).ok, false);
+  const grande = revisarSubida({ type: "video/mp4", size: MAX_SUBIDA_BYTES + 1, name: "largo.mp4" });
+  assert.match(grande.ok ? "" : grande.motivo, /300 MB/);
+});
+test("el título de lo subido lleva el nombre del archivo sin extensión, y uno genérico si no tiene", () => {
+  assert.equal(tituloDeSubida("Screen_Recording_20261213.mp4"), "Grabación de pantalla · Screen_Recording_20261213");
+  assert.equal(tituloDeSubida(""), "Grabación de pantalla");
+  assert.equal(tituloDeSubida("x".repeat(90) + ".mov").length <= 70, true);
 });

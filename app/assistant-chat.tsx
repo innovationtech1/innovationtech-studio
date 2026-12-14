@@ -28,6 +28,7 @@ import { Mic, MoreHorizontal, Camera,
   VolumeX,
   X,
   Maximize2,
+  Upload,
   Pause,
   Play,
   SwitchCamera,
@@ -60,8 +61,8 @@ import { useNovaLive } from "./usar-nova-live";
 import NovaOnda from "./nova-onda";
 import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
-import { useGrabadora } from "./usar-grabadora";
-import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
+import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
+import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
@@ -983,10 +984,28 @@ export default function AssistantChat({
     },
   });
   const grabar = (tipo: TipoGrabacion) => {
-    setPideGrabar(null);
     setAvisoGraba("");
+    // En el teléfono el navegador no graba la pantalla: se ofrece subir la que se hizo con la grabadora del teléfono
+    if (tipo === "pantalla" && !puedeGrabarPantalla()) return setPideGrabar("pantalla");
+    setPideGrabar(null);
     void grabadora.iniciar(tipo);
   };
+  // Subir a Studio una grabación de pantalla hecha fuera (con la grabadora del teléfono): queda en la Galería como las demás
+  const archivoGrabacion = useRef<HTMLInputElement>(null);
+  const subirGrabacion = (archivo: File | undefined) => {
+    if (!archivo) return;
+    const revision = revisarSubida(archivo);
+    if (!revision.ok) return setAvisoGraba(revision.motivo);
+    setPideGrabar(null);
+    setAvisoGraba("");
+    const titulo = tituloDeSubida(archivo.name);
+    const idGrab = newId();
+    grabaciones.current.set(idGrab, URL.createObjectURL(archivo));
+    onGuardarGrabacion?.("pantalla", archivo, titulo);
+    anotarLive({ role: "assistant", content: `${tr("Grabación de pantalla")}. ${tr("Quedó guardada en tu Galería.")}`, grabacion: { id: idGrab, tipo: "pantalla", nombre: archivo.name || nombreDeGrabacion("pantalla", archivo.type, new Date()) } });
+    if (liveRef.current.enVoz) liveRef.current.avisar("[Studio] La grabación de pantalla que subió quedó guardada en la Galería.");
+  };
+  const sinPantalla = pideGrabar === "pantalla" && !puedeGrabarPantalla();
   const herramientaLive = async (nombre: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
     // Candado de la foto sola: si la persona solo mandó la foto, NOVA pregunta antes de gastar una imagen
     if (nombre === "crear_imagen" || nombre === "usar_foto") {
@@ -999,6 +1018,8 @@ export default function AssistantChat({
       if (grabadora.grabando) return { error: "Ya hay una grabación en curso." };
       // El navegador solo deja empezar con un toque de la persona: se le muestra el botón
       setPideGrabar(tipo);
+      if (tipo === "pantalla" && !puedeGrabarPantalla())
+        return { ok: true, nota: "En este teléfono la página no puede grabar la pantalla. Dile que la grabe con la grabadora de su teléfono y que toque el botón «Subir grabación» que apareció para guardarla en Studio." };
       return { ok: true, nota: "En pantalla apareció el botón para empezar. Dile que lo toque; al terminar, llega un mensaje [Studio]." };
     }
     if (nombre === "detener_grabacion") {
@@ -1873,10 +1894,35 @@ export default function AssistantChat({
       )}
       {pideGrabar && !grabadora.grabando && (
         <div className="nova-conv" role="status" aria-live="polite">
-          <span className="nova-conv-texto">{pideGrabar === "voz" ? "NOVA está lista para grabar tu voz." : "NOVA está lista para grabar tu pantalla."}</span>
-          <button type="button" className="btn small" onClick={() => grabar(pideGrabar)}>
-            Empezar a grabar
-          </button>
+          <span className="nova-conv-texto">
+            {pideGrabar === "voz"
+              ? "NOVA está lista para grabar tu voz."
+              : sinPantalla
+                ? "En el teléfono, graba la pantalla con la grabadora de tu teléfono y sube aquí ese video."
+                : "NOVA está lista para grabar tu pantalla."}
+          </span>
+          {!sinPantalla && (
+            <button type="button" className="btn small" onClick={() => grabar(pideGrabar)}>
+              Empezar a grabar
+            </button>
+          )}
+          {pideGrabar === "pantalla" && (
+            <>
+              <button type="button" className={`btn small${sinPantalla ? "" : " ghost"}`} onClick={() => archivoGrabacion.current?.click()}>
+                <Upload size={14} aria-hidden /> Subir grabación
+              </button>
+              <input
+                ref={archivoGrabacion}
+                type="file"
+                accept="video/*"
+                hidden
+                onChange={(e) => {
+                  subirGrabacion(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
           <button type="button" className="btn ghost small" onClick={() => setPideGrabar(null)}>
             Ahora no
           </button>
