@@ -1650,3 +1650,26 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
   .barra-ocultar { position: static; align-self: center; margin-bottom: -12px; }
 }
 @media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
+
+/* La cámara de NOVA: tres tamaños, modo cuadrado y espejo con la cámara de enfrente */
+.nova-panel-camara { justify-self: center; }
+.nova-panel-camara.tam-chica { max-height: 120px; }
+.nova-panel-camara.tam-mediana { max-height: 200px; }
+.nova-panel-camara.tam-grande { max-height: 340px; }
+.nova-panel-camara.cuadrada { aspect-ratio: 1 / 1; height: auto; max-height: none; object-fit: cover; }
+.nova-panel-camara.cuadrada.tam-chica { width: 45%; }
+.nova-panel-camara.cuadrada.tam-mediana { width: 70%; }
+.nova-panel-camara.cuadrada.tam-grande { width: 100%; }
+.nova-panel-camara.espejo { transform: scaleX(-1); }
+.nova-panel-camara-ajustes { display: flex; gap: 6px; }
+.nova-panel-camara-ajustes .caja-boton { flex: 1 1 0; justify-content: center; padding: 6px 8px; font-size: 13px; min-height: 0; white-space: nowrap; }
+@media (min-width: 1280px) {
+  /* en la columna de la derecha la cámara nunca empuja a «Tus videos» fuera de la pantalla */
+  .nova-lado .nova-panel-camara.tam-chica { max-height: min(120px, 12vh); }
+  .nova-lado .nova-panel-camara.tam-mediana { max-height: min(200px, 20vh); }
+  .nova-lado .nova-panel-camara.tam-grande { max-height: min(340px, 32vh); }
+  .nova-lado .nova-panel-camara.cuadrada { max-height: none; }
+  .nova-lado .nova-panel-camara.cuadrada.tam-chica { width: min(45%, 12vh); }
+  .nova-lado .nova-panel-camara.cuadrada.tam-mediana { width: min(70%, 20vh); }
+  .nova-lado .nova-panel-camara.cuadrada.tam-grande { width: min(100%, 32vh); }
+}

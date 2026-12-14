@@ -27,6 +27,8 @@ import { Mic, MoreHorizontal, Camera,
   Volume2,
   VolumeX,
   X,
+  Maximize2,
+  SwitchCamera,
 } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
 import type { CuentaNova } from "@/lib/nova";
@@ -57,6 +59,7 @@ import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
+import { NOMBRE_TAMANO, VISTA_INICIAL, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteTamano, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -1040,6 +1043,13 @@ export default function AssistantChat({
       await hacerConFoto(id, lugar, imagen, ref);
       return { ok: true, nota: "El resultado está en el chat; si algo falló, ahí se ve el motivo." };
     }
+    if (nombre === "ajustar_camara") {
+      const ajuste = ajusteDeCamara(args);
+      if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), cuadrada (true o false) o girar (true)." };
+      if (!liveRef.current.camara) return { error: "La cámara está apagada. Dile que toque «Cámara» para encenderla." };
+      const v = ajustarCamara(ajuste);
+      return { ok: true, nota: `La cámara quedó ${v.tamano}${v.cuadrada ? ", cuadrada" : ""}, usando la de ${v.lado === "frente" ? "enfrente" : "atrás"}.` };
+    }
     if (nombre === "abrir_seccion") {
       const seccion = seccionLive(args.seccion);
       if (!seccion || !onIr) return { error: "Esa sección no existe." };
@@ -1107,6 +1117,17 @@ export default function AssistantChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.enVoz, foto]);
   // «Cámara»: si aún no hablan en vivo, empieza la conversación y enciende la cámara en cuanto conecte
+  // La vista de la cámara (tamaño, cuadrada, cuál cámara): la cambian los botones del panel y NOVA por voz
+  const [vistaCamara, setVistaCamara] = usePersistentState<VistaCamara>("nova:camara", VISTA_INICIAL);
+  const vistaCamaraRef = useRef(vistaCamara);
+  vistaCamaraRef.current = vistaCamara;
+  const ajustarCamara = (a: AjusteCamara): VistaCamara => {
+    const v = aplicarAjuste(vistaCamaraRef.current, a);
+    vistaCamaraRef.current = v;
+    setVistaCamara(v);
+    void liveRef.current.ponerLadoCamara(v.lado);
+    return v;
+  };
   const alternarCamaraLive = () => {
     if (live.enVoz) return void live.alternarCamara();
     camaraAlConectar.current = true;
@@ -1939,7 +1960,20 @@ export default function AssistantChat({
         <p className="nova-panel-estado" role="status" aria-live="polite">
           {textoVoz}
         </p>
-        <video ref={live.video} className="nova-panel-camara" hidden={!live.camara} muted playsInline />
+        <video ref={live.video} className={claseDeCamara(vistaCamara)} hidden={!live.camara} muted playsInline />
+        {live.camara && (
+          <div className="nova-panel-camara-ajustes" role="group" aria-label="Ajustes de la cámara">
+            <button type="button" className="caja-boton" onClick={() => ajustarCamara({ tamano: siguienteTamano(vistaCamara.tamano) })} title="Cambiar el tamaño de la cámara">
+              <Maximize2 size={15} aria-hidden /> {NOMBRE_TAMANO[vistaCamara.tamano]}
+            </button>
+            <button type="button" className={`caja-boton${vistaCamara.cuadrada ? " on" : ""}`} onClick={() => ajustarCamara({ cuadrada: !vistaCamara.cuadrada })} aria-pressed={vistaCamara.cuadrada} title="Ver la cámara cuadrada">
+              <Square size={15} aria-hidden /> Cuadrada
+            </button>
+            <button type="button" className="caja-boton" onClick={() => ajustarCamara({ girar: true })} title="Cambiar entre la cámara de enfrente y la de atrás">
+              <SwitchCamera size={15} aria-hidden /> Girar
+            </button>
+          </div>
+        )}
         <div className="nova-panel-controles">
           {live.enVoz ? (
             <>
