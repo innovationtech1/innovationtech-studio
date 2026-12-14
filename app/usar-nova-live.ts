@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
+import { facingDe, type LadoCamara } from "@/lib/nova-camara";
 import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
@@ -297,13 +298,35 @@ export function useNovaLive(o: Opciones) {
     setSilencio(s.current.silencio);
   };
 
+  // Qué cámara se usa (la de atrás o la de enfrente). Si ese lado no existe (una laptop), el navegador da la que haya
+  const ladoCam = useRef<LadoCamara>("atras");
+  const pedirCamara = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: facingDe(ladoCam.current), width: { ideal: 640 } } });
+  // Girar la cámara: con la cámara encendida se cambia al otro lado sin cortar la plática
+  const ponerLadoCamara = async (lado: LadoCamara) => {
+    if (ladoCam.current === lado) return;
+    ladoCam.current = lado;
+    const a = s.current;
+    if (!a.cam) return;
+    a.cam.getTracks().forEach((t) => t.stop());
+    try {
+      a.cam = await pedirCamara();
+    } catch {
+      return apagarCamara();
+    }
+    const v = video.current;
+    if (v) {
+      v.srcObject = a.cam;
+      void v.play().catch(() => {});
+    }
+  };
+
   // La cámara: una foto por segundo, para que NOVA vea lo que se le muestra
   const alternarCamara = async () => {
     const a = s.current;
     if (a.cam) return apagarCamara();
     if (a.cerrada || !a.ws) return;
     try {
-      a.cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 640 } } });
+      a.cam = await pedirCamara();
     } catch {
       return;
     }
@@ -353,5 +376,5 @@ export function useNovaLive(o: Opciones) {
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, video, avisar, mostrar, leerNivel };
+  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, ponerLadoCamara, video, avisar, mostrar, leerNivel };
 }
