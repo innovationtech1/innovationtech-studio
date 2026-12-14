@@ -16,7 +16,7 @@ import { usePersistentState } from "@/lib/persist";
 import { useGallery } from "@/lib/use-gallery";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -342,6 +342,8 @@ export default function Home() {
   };
   // NOVA al frente: una sola pantalla para pedirle todo. Las secciones siguen ahí, guardadas en «Herramientas».
   const [soloNova, setSoloNova] = usePersistentState("solo-nova", true);
+  // La barra de la izquierda (logo, cuenta, idioma, ayuda) se puede ocultar; al entrar por primera vez está a la vista
+  const [barraOculta, setBarraOculta] = usePersistentState("barra-oculta", false);
   const enCasa = tab === "texto" && textMode === "chat";
   const [menuNova, setMenuNova] = useState(false); // el menú de hamburguesa con todas las secciones
   const aNova = () => (setNovaPanel(false), setTextMode("chat"), go("texto"));
@@ -369,8 +371,16 @@ export default function Home() {
       : { cls: "off", text: "Sin conectar" };
 
   return (
-    <div className={`app${soloNova ? " solo-nova" : ""}`}>
-      <aside className="rail">
+    <div className={`app${soloNova ? " solo-nova" : ""}${barraOculta ? " sin-barra" : ""}`}>
+      {barraOculta && (
+        <button type="button" className="barra-mostrar" onClick={() => setBarraOculta(false)} title="Mostrar la barra" aria-label="Mostrar la barra">
+          <PanelLeftOpen size={18} aria-hidden />
+        </button>
+      )}
+      <aside className="rail" aria-hidden={barraOculta || undefined}>
+        <button type="button" className="barra-ocultar" onClick={() => setBarraOculta(true)} title="Ocultar la barra" aria-label="Ocultar la barra" tabIndex={barraOculta ? -1 : 0}>
+          <PanelLeftClose size={18} aria-hidden />
+        </button>
         <div className="brand">
           <img src="/icons/icon-192.png" alt="" />
           <div className="logo">

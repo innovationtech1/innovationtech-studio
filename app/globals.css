@@ -1633,3 +1633,20 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-videos-avance progress { flex: 1 1 100%; height: 8px; accent-color: #22c55e; }
 .nova-videos-vacio { margin: 0; }
 .nova-videos-todos { justify-self: start; margin-top: 0; }
+
+/* La barra de la izquierda se puede ocultar con un botón (y volver a mostrar): el contenido y el panel de NOVA ocupan su lugar */
+.barra-ocultar, .barra-mostrar { display: none; }
+@media (min-width: 761px) {
+  .barra-ocultar, .barra-mostrar { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid var(--line-soft); background: #101a3a; color: var(--fog); cursor: pointer; }
+  .barra-ocultar:hover, .barra-mostrar:hover { color: #fff; border-color: var(--signal); }
+  .barra-ocultar { position: absolute; top: max(24px, env(safe-area-inset-top)); right: 10px; z-index: 1; }
+  .barra-mostrar { position: fixed; top: max(24px, env(safe-area-inset-top)); left: 12px; z-index: 41; }
+  .rail { transition: transform 0.2s ease; }
+  .app.sin-barra { --rail: 0px; }
+  .app.sin-barra .rail { width: 232px; transform: translateX(-100%); visibility: hidden; }
+  .app.sin-barra .shell { padding-left: 64px; }
+}
+@media (max-width: 1080px) and (min-width: 761px) {
+  .barra-ocultar { position: static; align-self: center; margin-bottom: -12px; }
+}
+@media (prefers-reduced-motion: reduce) { .rail { transition: none; } }

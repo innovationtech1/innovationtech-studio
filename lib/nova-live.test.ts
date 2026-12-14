@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accionFotoLive, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
+import { accionFotoLive, avisoParaLive, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
 
 test("la conexión usa el token corto, nunca la clave", () => {
   const u = urlLive("auth_tokens/abc 1");
@@ -105,4 +105,25 @@ test("una sola NOVA: al reconectar recibe lo último de la conversación, corto 
   const muchos = Array.from({ length: 30 }, (_, i) => ({ role: "user", content: `mensaje ${i}` }));
   assert.ok(!contextoDeConversacion(muchos).includes("mensaje 19\n"));
   assert.match(contextoDeConversacion(muchos), /mensaje 29$/);
+});
+
+// ---------- NOVA en vivo no dice «ya está listo» antes de tiempo ----------
+test("mientras el video se arma, el aviso a NOVA en vivo dice claro que todavía no está listo", () => {
+  const a = avisoParaLive({ tipo: "hecho", grabando: true, texto: "x" }, "Creando tu video: aparece en «Tus videos» en cuanto termine.");
+  assert.match(a, /^\[Studio\] /);
+  assert.match(a, /TODAVÍA NO ESTÁ LISTO/);
+  assert.match(a, /Creando tu video/);
+});
+test("cuando el video ya existe, el aviso lo dice sin ambigüedad", () => {
+  const a = avisoParaLive({ tipo: "video", texto: "x", url: "blob:1", nombre: "tacos" }, "Listo: tu video está en «Tus videos» y en tu Galería.");
+  assert.match(a, /YA ESTÁ LISTO/);
+  assert.doesNotMatch(a, /TODAVÍA/);
+});
+test("un error se avisa como que el video NO se hizo, y lo demás pasa tal cual", () => {
+  assert.match(avisoParaLive({ tipo: "error", texto: "falló" }, "No se pudo: falló"), /NO SE HIZO/);
+  assert.equal(avisoParaLive({ tipo: "costo", texto: "¿Lo hago?" }, "Usa 1 voz. ¿Lo hago?"), "[Studio] Usa 1 voz. ¿Lo hago?");
+  assert.equal(avisoParaLive({ tipo: "hecho", texto: "Cambié la música" }, "Cambié la música"), "[Studio] Cambié la música");
+});
+test("las reglas en vivo prohíben anunciar algo como listo antes de que Studio lo diga", () => {
+  assert.match(REGLAS_LIVE, /YA ESTÁ LISTO/);
 });
