@@ -57,7 +57,7 @@ import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { useGrabadora } from "./usar-grabadora";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
-import { accionFotoLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
+import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -704,7 +704,7 @@ export default function AssistantChat({
         const frase = tr(fraseDelDirector(e));
         if (e.tipo === "costo") fraseCosto.current = frase;
         // En vivo (cerebro nuevo): NOVA recibe el aviso y lo cuenta con su propia voz
-        if (liveRef.current.enVoz) liveRef.current.avisar(`[Studio] ${frase}`);
+        if (liveRef.current.enVoz) liveRef.current.avisar(avisoParaLive(e, frase));
         if (e.tipo === "video") {
           const idVideo = newId();
           videosListos.current.set(idVideo, e.url);
@@ -1263,6 +1263,8 @@ export default function AssistantChat({
     callar();
   };
   const sendRef = useRef(send);
+  const entradaRef = useRef(input); // lo último escrito o dictado, para enviarlo al terminar el dictado
+  entradaRef.current = input;
   sendRef.current = send;
   // Quién tiene el turno: mientras NOVA escribe o habla no se escucha (no se oye a sí misma); al terminar, se vuelve a escuchar
   useEffect(() => {
@@ -1823,6 +1825,8 @@ export default function AssistantChat({
             }}
             onInterim={setInterim}
             onText={(t) => setInput((v) => (v && !v.endsWith(" ") ? `${v} ${t}` : v + t))}
+            // al terminar de dictar (deja de hablar o toca el botón) el mensaje se envía solo
+            onDone={() => entradaRef.current.trim() && void sendRef.current(entradaRef.current)}
           />
           <FotoAdjunta redondo conTexto etiqueta="Crear con mi foto" foto={foto} disabled={streaming || viendoFoto} onFoto={(f) => (setFoto(f), setAvisoFoto(""))} />
           {streaming ? (

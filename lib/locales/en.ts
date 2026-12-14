@@ -2071,6 +2071,8 @@ export const EN: Record<string, string> = {
   "Acortarlo": "Make it shorter",
   "Ningún clip tiene texto en pantalla y tampoco hay voz: no se entiende el mensaje.": "No clip has on-screen text and there's no voice either: the message doesn't come across.",
   "Poner textos": "Add text",
+  "Mostrar la barra": "Show the sidebar",
+  "Ocultar la barra": "Hide the sidebar",
 };
 
 // Textos con números u otras partes que cambian
