@@ -1685,3 +1685,6 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
   .nova-lado .nova-recientes-fila button { width: 34px; height: 34px; }
   .nova-lado .nova-recientes > span { display: none; }
 }
+
+/* «Grabar pantalla» en el panel de voz de NOVA: ocupa su propio renglón */
+.nova-panel-controles .nova-panel-grabar { flex: 1 1 100%; }
