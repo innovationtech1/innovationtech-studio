@@ -2092,6 +2092,7 @@ export const EN: Record<string, string> = {
   "Ese archivo no es un video. Elige la grabación de pantalla que hiciste con tu teléfono.": "That file is not a video. Choose the screen recording you made with your phone.",
   "Ese video está vacío. Graba la pantalla otra vez e inténtalo de nuevo.": "That video is empty. Record the screen again and retry.",
   "Ese video pesa más de 300 MB. Graba un tramo más corto e inténtalo de nuevo.": "That video is larger than 300 MB. Record a shorter clip and retry.",
+  "Graba tu pantalla y guárdala en la Galería": "Record your screen and save it to the Gallery",
 };
 
 // Textos con números u otras partes que cambian
