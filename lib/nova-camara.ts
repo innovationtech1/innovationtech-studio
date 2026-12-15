@@ -81,3 +81,6 @@ export function medidaDeFoto(ancho: number, alto: number, tope = LADO_FOTO): { a
 
 const dos = (n: number) => String(n).padStart(2, "0");
 export const tituloDeFoto = (f: Date): string => `Foto de la cámara · ${dos(f.getDate())}/${dos(f.getMonth() + 1)} ${dos(f.getHours())}:${dos(f.getMinutes())}`;
+
+// ¿Hay otra cámara a la cual girar? (una computadora suele tener una sola)
+export const hayOtraCamara = (dispositivos: { kind: string }[]): boolean => dispositivos.filter((d) => d.kind === "videoinput").length >= 2;
