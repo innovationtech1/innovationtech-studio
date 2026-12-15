@@ -127,3 +127,24 @@ export const tituloDeFoto = (f: Date): string => `Foto de la cámara · ${dos(f.
 
 // ¿Hay otra cámara a la cual girar? (una computadora suele tener una sola)
 export const hayOtraCamara = (dispositivos: { kind: string }[]): boolean => dispositivos.filter((d) => d.kind === "videoinput").length >= 2;
+
+// Cuando la cámara de NOVA no abre: qué pasó y qué hacer, según el error que da el navegador
+export function motivoDeCamara(nombre: string): string {
+  switch (nombre) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "No tengo permiso para usar tu cámara. Toca el candado junto a la dirección de la página, permite «Cámara» y vuelve a tocar «Cámara».";
+    case "NotReadableError":
+    case "AbortError":
+      return "Tu cámara la está usando otra aplicación (una videollamada, OBS u otra pestaña). Ciérrala ahí y vuelve a tocar «Cámara».";
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return "No encuentro ninguna cámara en este aparato. Conecta una o revisa que no esté apagada, y vuelve a tocar «Cámara».";
+    case "SinSoporte":
+      return "Este navegador no deja usar la cámara desde la página. Prueba con Chrome o Safari actualizados.";
+    case "SinNova":
+      return "No pude conectar con NOVA en vivo, y la cámara solo funciona mientras hablas con ella. Toca «En vivo» otra vez.";
+    default:
+      return "No pude abrir la cámara. Vuelve a tocar «Cámara»; si sigue igual, recarga la página.";
+  }
+}
