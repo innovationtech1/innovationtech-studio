@@ -4,6 +4,7 @@ import { firestoreStore } from "./account-store";
 import { esCorreoAdmin, type Falla } from "./account-api";
 import type { Negocio } from "./plans";
 import type { VideoStore } from "./video-store";
+import type { GaleriaStore } from "./galeria-nube-store";
 import { huellaCorreo } from "./huella";
 
 export { huellaCorreo } from "./huella";
@@ -23,6 +24,9 @@ export type SesionBorrar = { uid: string; email: string; emailVerified: boolean 
 export type DepsBorrar = {
   store?: AccountStore;
   videos?: VideoStore;
+  galeria?: Pick<GaleriaStore, "borrarDeNegocio">; // la lista de la Galería en la nube
+  // La Galería en la nube de UNA persona (un miembro que se va): sus archivos y su espacio
+  borrarGaleriaPersona?: (negocioId: string, uid: string) => Promise<unknown>;
   now?: number;
   secreto?: string; // para la huella del correo
   cancelarStripe?: (n: Negocio) => Promise<{ ok: true } | Falla>;
@@ -61,6 +65,7 @@ export async function borrarCuenta(
   // Miembro del equipo: sale del negocio; el negocio y el plan del dueño no se tocan
   if (negocio.duenoUid !== sesion.uid) {
     await store.quitarMiembro(negocio.id, sesion.uid);
+    await d.borrarGaleriaPersona(negocio.id, sesion.uid).catch((e) => console.error(`Borrar cuenta: no se pudo borrar la Galería en la nube de un miembro (${motivo(e)}).`));
     await d.borrarAcceso(sesion.uid).catch((e) => console.error(`Borrar cuenta: no se pudo quitar el inicio de sesión de un miembro (${motivo(e)}).`));
     return { ok: true, tipo: "miembro" };
   }
@@ -77,6 +82,11 @@ export async function borrarCuenta(
   // 3) Video con IA: trabajos y archivos (fotos y clips). Lo que no se pueda borrar queda anotado.
   const pendientes: string[] = [];
   await d.videos.borrarTrabajosDeNegocio(negocio.id);
+  // La Galería en la nube: su lista (los archivos van en la misma carpeta del negocio, que se borra abajo)
+  await d.galeria.borrarDeNegocio(negocio.id).catch((e) => {
+    console.error(`Borrar cuenta: no se pudo borrar la lista de la Galería en la nube (${motivo(e)}).`);
+    pendientes.push("galería en la nube");
+  });
   // Solo las carpetas de ESTA versión: una versión de prueba nunca borra archivos de producción
   const carpetas = (await import("./r2")).carpetasNegocio(negocio.id);
   const sinBorrar = await d.borrarArchivos(carpetas).catch(() => carpetas);
@@ -115,6 +125,9 @@ const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function reales(deps: DepsBorrar) {
   return {
     videos: deps.videos ?? (await import("./video-store")).firestoreVideoStore(),
+    galeria: deps.galeria ?? (await import("./galeria-nube-store")).firestoreGaleriaStore(),
+    borrarGaleriaPersona:
+      deps.borrarGaleriaPersona ?? (async (negocioId: string, uid: string) => (await import("./galeria-nube")).borrarGaleriaDePersona(negocioId, uid)),
     cancelarStripe:
       deps.cancelarStripe ??
       (async (n: Negocio) => {

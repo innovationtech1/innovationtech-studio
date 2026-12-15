@@ -34,6 +34,8 @@ test("colecciones: sin prefijo, los nombres de siempre", () => {
     ideas: "studio_ideas",
     pushAparatos: "studio_push_aparatos",
     secretos: "studio_secretos",
+    galeria: "studio_galeria",
+    galeriaUso: "studio_galeria_uso",
   });
 });
 

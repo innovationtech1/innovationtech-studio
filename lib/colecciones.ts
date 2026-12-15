@@ -44,5 +44,7 @@ export function colecciones() {
     ideas: `${p}ideas`,
     pushAparatos: `${p}push_aparatos`,
     secretos: `${p}secretos`,
+    galeria: `${p}galeria`,
+    galeriaUso: `${p}galeria_uso`,
   };
 }

@@ -1710,3 +1710,10 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
   .nova-lado:has(.nova-panel-voz.con-camara) .nova-recientes,
   .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos-todos { display: none; }
 }
+
+/* Galería en la nube: el renglón de estado y la etiqueta de cada elemento */
+.nube-linea { display: flex; align-items: flex-start; gap: 8px; }
+.nube-linea svg { flex: none; margin-top: 2px; color: var(--signal); }
+.nube-estado { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 8px; font-size: 11px; color: var(--fog); }
+.nube-estado.si { color: var(--paper); }
+.nube-estado.si svg { color: var(--signal); }
