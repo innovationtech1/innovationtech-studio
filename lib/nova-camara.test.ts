@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida } from "./nova-camara";
+import { VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida, girarCamara } from "./nova-camara";
 import { HERRAMIENTAS_LIVE, REGLAS_LIVE } from "./nova-live";
 
 test("el tamaño de la cámara da la vuelta: chica, mediana, grande y otra vez chica", () => {
@@ -72,4 +72,87 @@ test("girar solo tiene sentido si el aparato tiene dos cámaras o más", () => {
   assert.equal(hayOtraCamara([cam, mic]), false);
   assert.equal(hayOtraCamara([cam, cam, mic]), true);
   assert.equal(hayOtraCamara([]), false);
+});
+
+// ---------- Girar la cámara ----------
+type Falsa = { id: string };
+const falla = (name: string) => Object.assign(new Error(name), { name });
+function aparato(o: { abrir: (v: Record<string, unknown>) => Falsa; lista?: { id: string; nombre: string }[] }) {
+  const pedidos: Record<string, unknown>[] = [];
+  const cerradas: string[] = [];
+  let esperas = 0;
+  return {
+    pedidos,
+    cerradas,
+    esperas: () => esperas,
+    partes: {
+      abrir: async (v: Record<string, unknown>) => {
+        pedidos.push(v);
+        return o.abrir(v);
+      },
+      idDe: (c: Falsa) => c.id,
+      cerrar: (c: Falsa) => void cerradas.push(c.id),
+      camaras: async () => o.lista ?? [],
+      esperar: async () => void esperas++,
+    },
+  };
+}
+const exacto = (v: Record<string, unknown>) => (v.facingMode as { exact?: string } | undefined)?.exact;
+const porId = (v: Record<string, unknown>) => (v.deviceId as { exact?: string } | undefined)?.exact;
+
+test("en el celular, girar abre la cámara del otro lado", async () => {
+  const a = aparato({ abrir: (v) => ({ id: exacto(v) === "environment" ? "trasera" : "delantera" }) });
+  const c = await girarCamara({ lado: "atras", anterior: "delantera", ...a.partes });
+  assert.equal(c?.id, "trasera");
+  assert.equal(exacto(a.pedidos[0]), "environment");
+});
+test("en la computadora (las cámaras no tienen lado), girar pasa a la siguiente cámara conectada", async () => {
+  const a = aparato({
+    lista: [{ id: "web", nombre: "Webcam" }, { id: "obs", nombre: "OBS Virtual Camera" }],
+    abrir: (v) => {
+      if (exacto(v)) throw falla("OverconstrainedError");
+      return { id: porId(v) ?? "web" };
+    },
+  });
+  assert.equal((await girarCamara({ lado: "frente", anterior: "web", ...a.partes }))?.id, "obs");
+  assert.equal((await girarCamara({ lado: "atras", anterior: "obs", ...a.partes }))?.id, "web");
+});
+test("si el navegador devuelve la misma cámara, se prueba con la siguiente de la lista", async () => {
+  const a = aparato({
+    lista: [{ id: "uno", nombre: "Cámara 1" }, { id: "dos", nombre: "Cámara 2" }],
+    abrir: (v) => ({ id: porId(v) ?? "uno" }),
+  });
+  const c = await girarCamara({ lado: "atras", anterior: "uno", ...a.partes });
+  assert.equal(c?.id, "dos");
+  assert.deepEqual(a.cerradas, ["uno"]); // la repetida se suelta antes de abrir la otra
+});
+test("si la cámara sigue ocupada al girar, se espera un momento y se vuelve a intentar", async () => {
+  let veces = 0;
+  const a = aparato({
+    abrir: () => {
+      if (veces++ === 0) throw falla("NotReadableError");
+      return { id: "trasera" };
+    },
+  });
+  const c = await girarCamara({ lado: "atras", anterior: "delantera", ...a.partes });
+  assert.equal(c?.id, "trasera");
+  assert.equal(a.esperas(), 1);
+});
+test("con una sola cámara, girar la deja encendida en vez de apagarla", async () => {
+  const a = aparato({
+    lista: [{ id: "unica", nombre: "Webcam" }],
+    abrir: (v) => {
+      if (exacto(v)) throw falla("OverconstrainedError");
+      return { id: "unica" };
+    },
+  });
+  assert.equal((await girarCamara({ lado: "frente", anterior: "unica", ...a.partes }))?.id, "unica");
+});
+test("si ninguna cámara abre, girar avisa que no se pudo (null)", async () => {
+  const a = aparato({
+    abrir: () => {
+      throw falla("NotFoundError");
+    },
+  });
+  assert.equal(await girarCamara({ lado: "frente", anterior: "x", ...a.partes }), null);
 });
