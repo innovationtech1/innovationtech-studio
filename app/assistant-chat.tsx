@@ -1248,7 +1248,7 @@ export default function AssistantChat({
     return v;
   };
   const alternarCamaraLive = () => {
-    if (live.enVoz) return void live.alternarCamara();
+    if (live.enVoz) return void live.alternarCamara(vistaCamaraRef.current.lado);
     camaraAlConectar.current = true;
     alternarLive();
   };
@@ -1256,7 +1256,7 @@ export default function AssistantChat({
     if (live.estado === "apagada") camaraAlConectar.current = false;
     if (live.estado !== "escuchando" || !camaraAlConectar.current) return;
     camaraAlConectar.current = false;
-    void liveRef.current.alternarCamara();
+    void liveRef.current.alternarCamara(vistaCamaraRef.current.lado);
   }, [live.estado]);
   const grabarRef = useRef(grabar);
   grabarRef.current = grabar;
@@ -2129,7 +2129,7 @@ export default function AssistantChat({
         <div className="nova-panel-controles">
           {live.enVoz ? (
             <>
-              <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={() => void live.alternarCamara()} aria-pressed={live.camara} disabled={live.estado === "conectando"}>
+              <button type="button" className={`caja-boton${live.camara ? " on" : ""}`} onClick={() => void live.alternarCamara(vistaCamara.lado)} aria-pressed={live.camara} disabled={live.estado === "conectando"}>
                 <Camera size={18} aria-hidden /> {live.camara ? "Apagar cámara" : "Cámara"}
               </button>
               <button type="button" className={`caja-boton${live.silencio ? " on" : ""}`} onClick={live.alternarSilencio} aria-pressed={live.silencio}>

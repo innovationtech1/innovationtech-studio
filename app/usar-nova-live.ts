@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
-import { facingDe, type LadoCamara } from "@/lib/nova-camara";
+import { facingDe, girarCamara, type LadoCamara } from "@/lib/nova-camara";
+import { camarasDe } from "@/lib/camara";
 import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
@@ -303,30 +304,59 @@ export function useNovaLive(o: Opciones) {
   // Qué cámara se usa (la de atrás o la de enfrente). Si ese lado no existe (una laptop), el navegador da la que haya
   const ladoCam = useRef<LadoCamara>("atras");
   const pedirCamara = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: facingDe(ladoCam.current), width: { ideal: 640 } } });
-  // Girar la cámara: con la cámara encendida se cambia al otro lado sin cortar la plática
+  // Girar la cámara: con la cámara encendida se cambia a la otra sin cortar la plática. En el celular es la del
+  // otro lado; en la computadora, la siguiente cámara conectada. Si la otra no abre, se queda la que estaba.
+  const girando = useRef(false);
+  const ladoPedido = useRef<LadoCamara>("atras");
   const ponerLadoCamara = async (lado: LadoCamara) => {
-    if (ladoCam.current === lado) return;
-    ladoCam.current = lado;
+    ladoPedido.current = lado;
+    if (girando.current) return; // ya está girando: al terminar revisa si se pidió otra vez
     const a = s.current;
-    if (!a.cam) return;
-    a.cam.getTracks().forEach((t) => t.stop());
+    girando.current = true;
     try {
-      a.cam = await pedirCamara();
-    } catch {
-      return apagarCamara();
-    }
-    const v = video.current;
-    if (v) {
-      v.srcObject = a.cam;
-      void v.play().catch(() => {});
+      while (ladoCam.current !== ladoPedido.current) {
+        ladoCam.current = ladoPedido.current;
+        if (!a.cam) continue;
+        const vieja = a.cam;
+        const anterior = vieja.getVideoTracks()[0]?.getSettings().deviceId;
+        vieja.getTracks().forEach((t) => t.stop());
+        const nueva = await girarCamara<MediaStream>({
+          lado: ladoCam.current,
+          anterior,
+          abrir: (video) => navigator.mediaDevices.getUserMedia({ video }),
+          idDe: (c) => c.getVideoTracks()[0]?.getSettings().deviceId,
+          cerrar: (c) => c.getTracks().forEach((t) => t.stop()),
+          camaras: async () => camarasDe(await navigator.mediaDevices.enumerateDevices()),
+          esperar: (ms) => new Promise((r) => setTimeout(r, ms)),
+        });
+        // Mientras giraba, la persona apagó la cámara (o la volvió a encender) o terminó la plática: la nueva se suelta
+        if (a.cerrada || s.current !== a || a.cam !== vieja) {
+          nueva?.getTracks().forEach((t) => t.stop());
+          continue;
+        }
+        if (!nueva) {
+          apagarCamara();
+          continue;
+        }
+        a.cam = nueva;
+        const v = video.current;
+        if (v) {
+          v.srcObject = nueva;
+          void v.play().catch(() => {});
+        }
+      }
+    } finally {
+      girando.current = false;
     }
   };
 
   // La cámara: una foto por segundo, para que NOVA vea lo que se le muestra
-  const alternarCamara = async () => {
+  // `lado`: el que la persona dejó elegido la última vez (si no se dice, el que ya estaba)
+  const alternarCamara = async (lado?: LadoCamara) => {
     const a = s.current;
     if (a.cam) return apagarCamara();
     if (a.cerrada || !a.ws) return;
+    if (lado) ladoCam.current = ladoPedido.current = lado;
     try {
       a.cam = await pedirCamara();
     } catch {
