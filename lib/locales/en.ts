@@ -2122,6 +2122,7 @@ export const EN: Record<string, string> = {
   "Foto guardada en tu Galería.": "Photo saved to your Gallery.",
   "La cámara está apagada. Toca «Cámara» para encenderla.": "The camera is off. Tap “Camera” to turn it on.",
   "La cámara todavía no da imagen. Espera un segundo e inténtalo otra vez.": "The camera has no image yet. Wait a second and try again.",
+  "Este aparato solo tiene una cámara: no hay otra a la cual girar.": "This device has only one camera: there is no other one to switch to.",
 };
 
 // Textos con números u otras partes que cambian

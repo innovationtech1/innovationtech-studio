@@ -68,7 +68,7 @@ import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida,
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
-import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
+import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -1102,8 +1102,12 @@ export default function AssistantChat({
       const ajuste = ajusteDeCamara(args);
       if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), forma (normal, cuadrada o circular) o girar (true)." };
       if (!liveRef.current.camara) return { error: "La cámara está apagada. Dile que toque «Cámara» para encenderla." };
-      const v = ajustarCamara(ajuste);
-      return { ok: true, nota: `La cámara quedó ${v.tamano}, ${v.forma}, usando la de ${v.lado === "frente" ? "enfrente" : "atrás"}.` };
+      let sinOtra = false;
+      if (ajuste.girar && !(await girarCamaraRef.current())) sinOtra = true;
+      const { girar: _girar, ...resto } = ajuste;
+      const v = Object.keys(resto).length ? ajustarCamara(resto) : vistaCamaraRef.current;
+      if (sinOtra && !Object.keys(resto).length) return { error: SIN_OTRA_CAMARA };
+      return { ok: true, nota: (sinOtra ? `${SIN_OTRA_CAMARA} ` : "") + `La cámara quedó ${v.tamano}, ${v.forma}, usando la de ${v.lado === "frente" ? "enfrente" : "atrás"}.` };
     }
     if (nombre === "abrir_seccion") {
       const seccion = seccionLive(args.seccion);
@@ -1247,6 +1251,16 @@ export default function AssistantChat({
     void liveRef.current.ponerLadoCamara(v.lado);
     return v;
   };
+  // Girar la cámara: solo si el aparato tiene otra; si no, se dice en vez de aparentar que giró
+  const SIN_OTRA_CAMARA = "Este aparato solo tiene una cámara: no hay otra a la cual girar.";
+  const girarCamara = async (): Promise<boolean> => {
+    const lista = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []);
+    if (!hayOtraCamara(lista ?? [])) return false;
+    ajustarCamara({ girar: true });
+    return true;
+  };
+  const girarCamaraRef = useRef(girarCamara);
+  girarCamaraRef.current = girarCamara;
   const alternarCamaraLive = () => {
     if (live.enVoz) return void live.alternarCamara();
     camaraAlConectar.current = true;
@@ -2113,7 +2127,16 @@ export default function AssistantChat({
             <button type="button" className={`caja-boton${vistaCamara.forma !== "normal" ? " on" : ""}`} onClick={() => ajustarCamara({ forma: siguienteForma(vistaCamara.forma) })} title="Cambiar la forma de la cámara: normal, cuadrada o circular">
               {vistaCamara.forma === "circular" ? <Circle size={15} aria-hidden /> : <Square size={15} aria-hidden />} {NOMBRE_FORMA[vistaCamara.forma]}
             </button>
-            <button type="button" className="caja-boton" onClick={() => ajustarCamara({ girar: true })} title="Cambiar entre la cámara de enfrente y la de atrás">
+            <button
+              type="button"
+              className="caja-boton"
+              onClick={async () => {
+                if (await girarCamara()) return;
+                setAvisoFotoCam(tr(SIN_OTRA_CAMARA));
+                setTimeout(() => setAvisoFotoCam(""), 5000);
+              }}
+              title="Cambiar entre la cámara de enfrente y la de atrás"
+            >
               <SwitchCamera size={15} aria-hidden /> Girar
             </button>
             <button type="button" className="caja-boton nova-panel-foto" onClick={() => void botonFoto()} title="Toma una foto y guárdala en tu Galería">

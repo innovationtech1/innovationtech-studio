@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISTA_INICIAL, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida } from "./nova-camara";
+import { VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida } from "./nova-camara";
 import { HERRAMIENTAS_LIVE, REGLAS_LIVE } from "./nova-live";
 
 test("el tamaño de la cámara da la vuelta: chica, mediana, grande y otra vez chica", () => {
@@ -65,4 +65,11 @@ test("NOVA en vivo puede tomar una foto y llevarla al editor de video con herram
   assert.ok(nombres.includes("tomar_foto"));
   assert.ok(nombres.includes("foto_a_video"));
   assert.match(REGLAS_LIVE, /tomar_foto/);
+});
+
+test("girar solo tiene sentido si el aparato tiene dos cámaras o más", () => {
+  const cam = { kind: "videoinput" }, mic = { kind: "audioinput" };
+  assert.equal(hayOtraCamara([cam, mic]), false);
+  assert.equal(hayOtraCamara([cam, cam, mic]), true);
+  assert.equal(hayOtraCamara([]), false);
 });
