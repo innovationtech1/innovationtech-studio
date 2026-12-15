@@ -2,7 +2,7 @@
 // BORRADOR del 13 de noviembre de 2026: debe revisarlo un abogado o contador antes del lanzamiento.
 // Si cambia el contenido de fondo, sube VERSION_LEGAL: las cuentas nuevas guardan qué versión aceptaron.
 
-export const VERSION_LEGAL = "2026-11-15";
+export const VERSION_LEGAL = "2026-12-14";
 export const CONTACTO_LEGAL = "hectordehoyos053@gmail.com";
 
 export type Seccion = { titulo: string; parrafos: string[] };
@@ -218,7 +218,7 @@ export const TERMINOS: Record<"es" | "en", DocumentoLegal> = {
 export const PRIVACIDAD: Record<"es" | "en", DocumentoLegal> = {
   es: {
     titulo: "Política de privacidad",
-    actualizado: "Última actualización: 30 de noviembre de 2026",
+    actualizado: "Última actualización: 14 de diciembre de 2026",
     secciones: [
       {
         titulo: "1. Quién es responsable",
@@ -240,7 +240,8 @@ export const PRIVACIDAD: Record<"es" | "en", DocumentoLegal> = {
       {
         titulo: "3. Lo que creas",
         parrafos: [
-          "Tus textos, imágenes, videos, proyectos y ajustes se guardan en tu navegador (en tu dispositivo), no en nuestros servidores, salvo lo que se indica arriba.",
+          "Tus textos, imágenes, videos, proyectos y ajustes se guardan en tu navegador (en tu dispositivo), no en nuestros servidores, salvo lo que se indica en este apartado.",
+          "Galería en la nube: con tu cuenta, las imágenes y los videos de tu Galería se copian también a nuestro almacenamiento privado (Cloudflare R2), ligados a tu cuenta y a tu negocio, para que no se pierdan y puedas verlos en tus otros dispositivos. Cada persona ve solo lo suyo. Puedes quitar de la nube o eliminar cualquier elemento cuando quieras desde la Galería; al borrar tu cuenta se borra todo. Las copias de la prueba gratis se borran a los 30 días.",
           "Para generar contenido, lo que escribes o subes (por ejemplo, una descripción, una foto de referencia o un audio para subtítulos) se envía al servicio de IA que corresponda: Cloudflare Workers AI, o Replicate o Anthropic si usas tus propias claves. Esos servicios lo procesan según sus propias políticas.",
           "Si usas las tomas de video con IA, la foto que marcas y el movimiento que escribes se envían a fal.ai para generar el clip. Esa foto y el clip que resulta se guardan en nuestro almacenamiento privado (Cloudflare R2), ligados a tu negocio, para armar tu video y no cobrarte dos veces la misma toma. Los de la prueba gratis se borran a los 30 días; los demás se conservan hasta que nos pidas borrarlos.",
           "Si nos escribes por «Sugerencias y ayuda», guardamos tus mensajes, las imágenes que adjuntes y datos básicos de tu aparato (sección de la app, tamaño de pantalla, idioma y navegador) para poder responderte y arreglar fallas. Solo los lee el equipo de InnovationTECH. El texto de tus mensajes se procesa con la IA de texto de Cloudflare, sin tu nombre ni tu correo, para que NOVA te conteste al momento y para agrupar las ideas. Tus otros chats con NOVA no se envían. Si activas los avisos, guardamos la dirección que el navegador de ese aparato nos da para mandarle notificaciones (por medio del servicio de avisos de Google, Apple, Mozilla o Microsoft, según tu navegador); puedes apagarlos cuando quieras. Todo esto se borra cuando borras tu cuenta.",
@@ -297,7 +298,7 @@ export const PRIVACIDAD: Record<"es" | "en", DocumentoLegal> = {
   },
   en: {
     titulo: "Privacy Policy",
-    actualizado: "Last updated: November 30, 2026",
+    actualizado: "Last updated: December 14, 2026",
     secciones: [
       {
         titulo: "1. Who is responsible",
@@ -319,7 +320,8 @@ export const PRIVACIDAD: Record<"es" | "en", DocumentoLegal> = {
       {
         titulo: "3. What you create",
         parrafos: [
-          "Your copy, images, videos, projects and settings are stored in your browser (on your device), not on our servers, except as described above.",
+          "Your copy, images, videos, projects and settings are stored in your browser (on your device), not on our servers, except as described in this section.",
+          "Cloud Gallery: with your account, the images and videos in your Gallery are also copied to our private storage (Cloudflare R2), linked to your account and your business, so they are not lost and you can see them on your other devices. Each person sees only their own items. You can remove any item from the cloud or delete it at any time from the Gallery; deleting your account deletes everything. Copies from the free trial are deleted after 30 days.",
           "To generate content, what you type or upload (for example, a description, a reference photo or an audio file for subtitles) is sent to the relevant AI service: Cloudflare Workers AI, or Replicate or Anthropic if you use your own keys. Those services process it under their own policies.",
           "If you use AI video shots, the photo you mark and the motion you describe are sent to fal.ai to generate the clip. That photo and the resulting clip are stored in our private storage (Cloudflare R2), linked to your business, to build your video and avoid charging you twice for the same shot. Those from the free trial are deleted after 30 days; the rest are kept until you ask us to delete them.",
           "If you write to us through “Suggestions and help”, we store your messages, the images you attach and basic device details (app section, screen size, language and browser) so we can reply and fix problems. Only the InnovationTECH team reads them. The text of your messages is processed with Cloudflare's text AI, without your name or email, so NOVA can answer you right away and to group ideas. Your other chats with NOVA are not sent. If you turn on notifications, we store the address your browser gives us for that device so we can send it notifications (through the push service of Google, Apple, Mozilla or Microsoft, depending on your browser); you can turn them off at any time. All of this is deleted when you delete your account.",
