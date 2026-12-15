@@ -1,6 +1,8 @@
 // La vista de la cámara de NOVA: su tamaño, si va cuadrada y qué cámara se usa (la de enfrente o la de atrás).
 // La cambian los botones del panel y también NOVA por voz (herramienta ajustar_camara).
 
+import { ESPERA_OCUPADA_MS, estaOcupada, siguienteCamara, type CamaraDetectada } from "./camara";
+
 export type TamanoCamara = "chica" | "mediana" | "grande";
 export type LadoCamara = "frente" | "atras";
 export type FormaCamara = "normal" | "cuadrada" | "circular";
@@ -67,6 +69,47 @@ export function vistaValida(x: unknown): VistaCamara {
     forma: FORMAS_CAMARA.includes(a.forma as FormaCamara) ? (a.forma as FormaCamara) : a.cuadrada === true ? "cuadrada" : VISTA_INICIAL.forma,
     lado: a.lado === "frente" ? "frente" : "atras",
   };
+}
+
+// ---------- Girar la cámara ----------
+// Lo que hace falta del navegador para girar (va aparte para poder probarlo sin una cámara de verdad)
+export type PartesDeGiro<T> = {
+  abrir: (video: Record<string, unknown>) => Promise<T>;
+  idDe: (camara: T) => string | undefined;
+  cerrar: (camara: T) => void;
+  camaras: () => Promise<CamaraDetectada[]>;
+  esperar: (ms: number) => Promise<void>;
+};
+const ANCHO_NOVA = { width: { ideal: 640 } };
+
+// Abre la otra cámara. `anterior` es la que estaba encendida (ya apagada). Orden:
+// 1) la del lado pedido, de verdad (celulares); 2) si el aparato no distingue lados o devolvió la misma
+// (computadora con webcam y cámara virtual), la siguiente de la lista; 3) la que haya, para no quedarse sin cámara.
+// null = no abrió ninguna.
+export async function girarCamara<T>(o: { lado: LadoCamara; anterior: string | undefined } & PartesDeGiro<T>): Promise<T | null> {
+  const abrir = async (video: Record<string, unknown>): Promise<T | null> => {
+    for (let intento = 0; intento < 2; intento++) {
+      try {
+        return await o.abrir({ ...video, ...ANCHO_NOVA });
+      } catch (e) {
+        // Recién apagada, el sistema puede tardar en soltarla: solo entonces vale esperar y repetir
+        if (intento > 0 || !estaOcupada((e as { name?: string } | null)?.name ?? "")) return null;
+        await o.esperar(ESPERA_OCUPADA_MS);
+      }
+    }
+    return null;
+  };
+  const delLado = await abrir({ facingMode: { exact: facingDe(o.lado) } });
+  if (delLado) {
+    if (!o.anterior || o.idDe(delLado) !== o.anterior) return delLado;
+    o.cerrar(delLado);
+  }
+  const otra = siguienteCamara(await o.camaras().catch(() => []), o.anterior ?? "");
+  if (otra && otra !== o.anterior) {
+    const c = await abrir({ deviceId: { exact: otra } });
+    if (c) return c;
+  }
+  return (await abrir({ facingMode: facingDe(o.lado) })) ?? (o.anterior ? await abrir({ deviceId: { exact: o.anterior } }) : null);
 }
 
 // ---------- Fotos tomadas con la cámara ----------
