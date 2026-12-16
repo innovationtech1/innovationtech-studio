@@ -33,7 +33,7 @@ import NovaAvatar from "./nova-avatar";
 import { lugarDeNova, seccionDeNova } from "@/lib/nova-flotante";
 import { alPedirEditor } from "@/lib/puente-video";
 import { extract, phrases } from "@/lib/phrases";
-import { BotonCuenta, CUENTAS_ON, MejorarPro, ProTag, useCuenta } from "./account-context";
+import { BotonCuenta, BotonPlanes, CUENTAS_ON, MejorarPro, ProTag, useCuenta } from "./account-context";
 import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
 import PublicarTexto from "./texto-adjunto";
@@ -400,7 +400,10 @@ export default function Home() {
           ))}
         </nav>
         <div className="rail-foot">
-          <BotonCuenta />
+          <div className="rail-cuenta">
+            <BotonCuenta />
+            <BotonPlanes />
+          </div>
           {(!CUENTAS_ON || hasOwnCf || cfEnCuenta) && (
             <button className={`status-chip ${estado.cls}`} onClick={() => go("config")} title="Ver configuración">
               <i aria-hidden />

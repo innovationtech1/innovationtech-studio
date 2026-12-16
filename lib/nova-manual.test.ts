@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { MANUAL_STUDIO, PARTES_MANUAL, manualPara, partesPara } from "./nova-manual";
 
 // El manual al 9 dic 2026, con la foto de referencia: no debe cambiar ni una letra sin querer
-const LARGO_HOY = 6106;
-const HUELLA_HOY = "312dee34dbeda875dcf4d09959e0199c35780691a92c3bd67e0e86d6216c1f9a";
+const LARGO_HOY = 6161;
+const HUELLA_HOY = "08b229193805752b1f8717e69b805c5eec31b9959aa278c8866992bc70414e76";
 
 test("MANUAL_STUDIO no cambió ni una letra", () => {
   assert.equal(MANUAL_STUDIO.length, LARGO_HOY);

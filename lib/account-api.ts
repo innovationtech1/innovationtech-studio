@@ -1,3 +1,4 @@
+import { tablasDePlanes, type TablasDePlanes } from "./planes-tabla";
 import "server-only";
 import { firestoreStore, type AccountStore, type Usuario } from "./account-store";
 import { stripeModoLive } from "./stripe-server";
@@ -59,6 +60,8 @@ export type EstadoCuenta =
       esAdmin: boolean;
       esDueno: boolean;
       precios: { basico: number; pro: number };
+      // Qué incluye cada plan (NOVA y lo demás de Studio), ya en tablas: para la pantalla «Planes»
+      tablasPlanes: TablasDePlanes;
       // Solo el dueño: puede pasar de pago a mano a tarjeta (fecha = primer cobro, en ms; precio en USD).
       pasarATarjeta: { fecha: number; precio: number } | null;
       // Solo lo ve el dueño. Las invitaciones y la lista de personas solo vienen si se piden
@@ -113,6 +116,7 @@ export async function obtenerCuenta(
     esAdmin,
     esDueno,
     precios: { basico: cfg.precios.basico.monto, pro: cfg.precios.pro.monto },
+    tablasPlanes: tablasDePlanes(cfg),
     pasarATarjeta:
       esDueno &&
       negocio.plan &&

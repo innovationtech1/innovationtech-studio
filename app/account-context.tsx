@@ -3,7 +3,7 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { UserRound } from "lucide-react";
+import { ListChecks, UserRound } from "lucide-react";
 import type { EstadoCuenta } from "@/lib/account-api";
 import type { Herramienta } from "@/lib/plans";
 import { esRutaPublica } from "@/lib/rutas-publicas";
@@ -36,6 +36,8 @@ export type ValorCuenta = {
   refrescar: () => Promise<void>;
   abrirMiCuenta: () => void;
   abrirPlanes: () => void;
+  // La pantalla «Planes»: qué incluye cada plan, en tablas
+  abrirTablaPlanes: () => void;
 };
 
 const nada = async () => {};
@@ -47,6 +49,7 @@ export const ContextoCuenta = createContext<ValorCuenta>({
   refrescar: nada,
   abrirMiCuenta: () => {},
   abrirPlanes: () => {},
+  abrirTablaPlanes: () => {},
 });
 
 export function useCuenta(): ValorCuenta {
@@ -113,6 +116,18 @@ export function BotonCuenta() {
     <button className="acct-btn" onClick={abrirMiCuenta} title="Mi cuenta">
       <UserRound size={16} aria-hidden />
       <span>Mi cuenta</span>
+    </button>
+  );
+}
+
+// «Planes», junto a «Mi cuenta»: abre las tablas de lo que incluye cada plan
+export function BotonPlanes() {
+  const { activo, cuenta, abrirTablaPlanes } = useCuenta();
+  if (!activo || !cuenta || !("negocio" in cuenta)) return null;
+  return (
+    <button className="acct-btn" onClick={abrirTablaPlanes} title="Planes: qué incluye cada uno">
+      <ListChecks size={16} aria-hidden />
+      <span>Planes</span>
     </button>
   );
 }

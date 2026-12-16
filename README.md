@@ -201,6 +201,25 @@ Cada plan trae una cantidad de usos **al mes** (no por día). Se reinicia el **d
 
 Quien conecta su **propia clave de Cloudflare** no gasta nada de esto: ese uso no se cuenta.
 
+### Lo que incluye NOVA en cada plan
+
+| NOVA | Prueba gratis | Básico ($19/mes) | Pro ($39/mes) |
+| --- | --- | --- | --- |
+| NOVA por escrito: mensajes y textos al mes | 100 | 1,000 | 3,000 |
+| NOVA en vivo (voz y cámara): minutos al mes | 5 | 60 | 300 |
+| Imágenes que NOVA crea al mes | 30 | 300 | 1,000 |
+| Videos que NOVA arma por voz | Sí | — | Sí |
+| Voz en off para los videos, al mes | 15 | — | 250 |
+| Tomas de video con IA al mes | 2 | Con paquete | 20 |
+| «Crear con mi foto» | Sí | Sí | Sí |
+| Cámara de NOVA: tomar foto y grabar video | Sí | Sí | Sí |
+| Grabar voz y pantalla | Sí | Sí | Sí |
+
+- Los **minutos de NOVA en vivo** se gastan solo mientras se habla con ella por voz (en pausa no corren); escribirle cuenta como mensaje. Al acabarse, se le puede seguir escribiendo. La clave propia de Cloudflare no los cubre: la plática en vivo corre en la cuenta de Google de InnovationTECH.
+- El administrador (`STUDIO_ADMIN_EMAILS`) no gasta minutos al probar.
+- Los clientes ven estas tablas en el botón **Planes**, junto a **Mi cuenta**, y NOVA las conoce: contesta qué incluye cada plan por escrito y en vivo.
+- Las tablas salen de la configuración de planes (`lib/planes-tabla.ts`): si cambias un límite o un precio, la pantalla **Planes** cambia sola. El texto que NOVA conoce usa los valores de fábrica de `lib/plans.ts`.
+
 ### Paquetes extra
 
 Si alguien se queda sin usos antes de fin de mes, puede comprar un **paquete** (pago único, no es suscripción) desde **Mi cuenta**, en la sección **Paquetes extra**: hay un botón por paquete (por ejemplo «Creativo · +500 textos y +150 imágenes · $5»). Solo lo puede comprar el dueño del negocio, con la cuenta activa.
