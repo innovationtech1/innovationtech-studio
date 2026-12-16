@@ -15,6 +15,7 @@ const COSAS: [string, string, string][] = [
   ["imagenes", "imagen", "imágenes"],
   ["voces", "voz", "voces"],
   ["tomas_ia", "toma con IA", "tomas con IA"],
+  ["minutos_nova", "min de NOVA en vivo", "min de NOVA en vivo"],
 ];
 
 // «Te quedan: 12 imágenes · 1 voz · 3 tomas con IA»; null si no hay cuenta o no se conocen sus límites

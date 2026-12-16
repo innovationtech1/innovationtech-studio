@@ -65,6 +65,7 @@ import NovaOnda from "./nova-onda";
 import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
+import { minutosPorCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
@@ -92,7 +93,7 @@ import { ESTILOS_VOZ, aplicarEstilo, estiloVoz } from "@/lib/estilos-voz";
 import type { Settings } from "@/lib/types";
 import { esFotoSola, mensajeConFoto } from "@/lib/foto-contexto";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
-import { useCuenta, type ValorCuenta } from "./account-context";
+import { refrescarCuenta, useCuenta, type ValorCuenta } from "./account-context";
 import FotoAdjunta from "./foto-adjunta";
 import MicButton from "./mic-button";
 import NovaAvatar, { type EstadoNova } from "./nova-avatar";
@@ -1304,6 +1305,49 @@ export default function AssistantChat({
   }, [live.estado, live.enVoz]);
   const grabarRef = useRef(grabar);
   grabarRef.current = grabar;
+  // ---------- Minutos de NOVA en vivo (lib/nova-minutos.ts) ----------
+  // La plática de voz cuesta por minuto: se cobra un minuto del plan al empezarlo (en pausa el reloj no corre).
+  // Cuando ya no quedan, la plática de voz termina con su aviso y se le puede seguir escribiendo a NOVA.
+  const medidor = useRef({ activoMs: 0, cobrados: 0, cobrando: false, esperaHasta: 0 });
+  const enVozLive = live.enVoz;
+  useEffect(() => {
+    medidor.current = { activoMs: 0, cobrados: 0, cobrando: false, esperaHasta: 0 };
+    if (!enVozLive) return;
+    let sigue = true;
+    const cobrar = async () => {
+      const m = medidor.current;
+      if (m.cobrando || Date.now() < m.esperaHasta || minutosPorCobrar(m.activoMs, m.cobrados) <= 0) return;
+      m.cobrando = true;
+      try {
+        const res = await fetch("/api/nova-live/minuto", { method: "POST" });
+        if (res.ok) {
+          m.cobrados += 1;
+          void refrescarCuenta().catch(() => {});
+        } else if (res.status === 429 || res.status === 403) {
+          const data = await res.json().catch(() => ({}));
+          if (sigue) {
+            liveRef.current.terminar();
+            setAvisoLive(tr(typeof data?.error === "string" ? data.error : "Se acabaron tus minutos de NOVA en vivo. Puedes seguir escribiéndole a NOVA."));
+            void refrescarCuenta().catch(() => {});
+          }
+        } else m.esperaHasta = Date.now() + 15000; // el servidor falló: se reintenta en un rato, sin cortar la plática
+      } catch {
+        m.esperaHasta = Date.now() + 15000; // sin conexión un momento: igual
+      } finally {
+        m.cobrando = false;
+      }
+    };
+    void cobrar();
+    const t = setInterval(() => {
+      if (!liveRef.current.silencio) medidor.current.activoMs += 1000;
+      void cobrar();
+    }, 1000);
+    return () => {
+      sigue = false;
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enVozLive]);
   // Si la cámara se apaga (o termina la plática) a media grabación, el video se guarda con lo que llevaba
   const camaraEncendida = live.camara;
   const tipoGrabando = grabadora.grabando;

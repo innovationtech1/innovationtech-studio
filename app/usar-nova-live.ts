@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
-import { facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
+import { CADA_FOTO_MS, facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
 import { camarasDe, estaOcupada } from "@/lib/camara";
 import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
@@ -350,7 +350,7 @@ export function useNovaLive(o: Opciones) {
     }
   };
 
-  // La cámara: una foto por segundo, para que NOVA vea lo que se le muestra
+  // La cámara: una foto cada 3 segundos (CADA_FOTO_MS), para que NOVA vea lo que se le muestra sin gastar de más
   // `lado`: el que la persona dejó elegido la última vez (si no se dice, el que ya estaba)
   const alternarCamara = async (lado?: LadoCamara) => {
     const a = s.current;
@@ -397,7 +397,7 @@ export function useNovaLive(o: Opciones) {
       lienzo.height = Math.round(el.videoHeight * escala);
       lienzo.getContext("2d")?.drawImage(el, 0, 0, lienzo.width, lienzo.height);
       mandar(mensajeFoto(lienzo.toDataURL("image/jpeg", 0.7).split(",")[1] ?? ""));
-    }, 1000);
+    }, CADA_FOTO_MS);
   };
 
   // Para grabar video con la cámara de NOVA: copia de lo que ve la cámara y, en la plática de voz, del micrófono.

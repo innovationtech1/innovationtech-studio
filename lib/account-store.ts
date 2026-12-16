@@ -385,6 +385,7 @@ export function firestoreStore(): AccountStore {
         voces: numero(d.voces),
         subtitulos: numero(d.subtitulos),
         tomas_ia: numero(d.tomas_ia),
+        minutos_nova: numero(d.minutos_nova),
       };
     },
 

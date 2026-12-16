@@ -19,8 +19,9 @@ export type Herramienta =
   | "video_ia";
 
 // Cosas que se cuentan por mes.
-export type Contador = "textos" | "imagenes" | "voces" | "subtitulos" | "tomas_ia";
-export const CONTADORES: Contador[] = ["textos", "imagenes", "voces", "subtitulos", "tomas_ia"];
+// minutos_nova: minutos de plática de voz con NOVA en vivo (cuesta por minuto: micrófono y cámara)
+export type Contador = "textos" | "imagenes" | "voces" | "subtitulos" | "tomas_ia" | "minutos_nova";
+export const CONTADORES: Contador[] = ["textos", "imagenes", "voces", "subtitulos", "tomas_ia", "minutos_nova"];
 
 // Usos extra comprados (saldo de paquetes). Solo aparecen los contadores con saldo.
 export type Saldo = Partial<Record<Contador, number>>;
@@ -83,9 +84,9 @@ export const DEFAULT_CONFIG: PlanesConfig = {
   },
   limitesMes: {
     // La prueba dura días (7, 15 o 30): alcanza para probar todo; las tomas con IA quedan bajas porque cuestan
-    prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2 },
-    basico: { textos: 1000, imagenes: 300, voces: 0, subtitulos: 0, tomas_ia: 0 },
-    pro: { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20 },
+    prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2, minutos_nova: 5 },
+    basico: { textos: 1000, imagenes: 300, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 60 },
+    pro: { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20, minutos_nova: 300 },
   },
   paquetes: {
     creativo: { monto: 5, contenido: { textos: 500, imagenes: 150 }, planes: ["basico", "pro"] },

@@ -80,6 +80,9 @@ export type PartesDeGiro<T> = {
   camaras: () => Promise<CamaraDetectada[]>;
   esperar: (ms: number) => Promise<void>;
 };
+// Cada cuánto se le manda a NOVA lo que ve la cámara. Cada imagen cuesta: una cada 3 segundos es suficiente para
+// que vea lo que se le muestra y gasta la tercera parte que una por segundo.
+export const CADA_FOTO_MS = 3000;
 // Ancho que se le pide a la cámara: alcanza para grabar video; a NOVA se le manda reducido a 640
 const ANCHO_NOVA = { width: { ideal: 1280 } };
 

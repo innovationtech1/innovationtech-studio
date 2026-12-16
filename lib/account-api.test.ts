@@ -226,7 +226,7 @@ test("obtenerCuenta con prueba vencida: sin herramientas y límites en cero", as
   const r = await cuenta("u1", "d@x.com", true, { store, now: AHORA });
   assert.equal(r.efectivo?.estado, "sin_plan");
   assert.deepEqual(r.herramientas, []);
-  assert.deepEqual(r.limites, { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0 });
+  assert.deepEqual(r.limites, { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
 });
 
 test("invitado sin correo confirmado: rechazado con VERIFICAR_CORREO y no se crea nada", async () => {
