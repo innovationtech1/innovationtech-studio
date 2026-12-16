@@ -4,6 +4,7 @@ import { borrarCuenta, huellaCorreo, PALABRA_BORRAR, type DepsBorrar } from "./b
 import { crearCuenta } from "./account-api";
 import type { Usuario } from "./account-store";
 import { memoryStore } from "./account-store-memory";
+import { memoryGaleriaStore } from "./galeria-nube-store-memory";
 import { memoryVideoStore } from "./video-store-memory";
 import type { TrabajoVideo } from "./video-store";
 import { mesChicago, type Negocio } from "./plans";
@@ -60,10 +61,17 @@ async function mundo(o: { stripeFalla?: boolean; archivosFallan?: boolean; acces
   const videos = memoryVideoStore();
   await videos.crearTrabajos([trabajo("t1", "n1"), trabajo("t2", "n1"), trabajo("t9", "n9")]);
   await store.registrarPagoManual({ id: "p1", negocioId: "n1", plan: "pro", monto: 2900, metodo: "efectivo", hasta: AHORA, fecha: AHORA, registradoPor: "admin@ejemplo.com" });
-  const hecho = { stripe: [] as string[], archivos: [] as string[], acceso: [] as string[] };
+  const hecho = { stripe: [] as string[], archivos: [] as string[], acceso: [] as string[], galeriaPersona: [] as string[] };
+  const galeria = memoryGaleriaStore();
+  const enNube = (id: string, negocioId: string, uid: string) =>
+    galeria.reservar({ id, negocioId, uid, dueno: `${negocioId}_${uid}`, kind: "imagen", tipo: "image/png", bytes: 10, key: `negocios/${negocioId}/galeria/${uid}/${id}.png`, prompt: "", date: "", creado: AHORA, listo: true }, 1000);
+  await enNube("g1", "n1", "u1");
+  await enNube("g9", "n9", "u9");
   const deps: DepsBorrar = {
     store,
     videos,
+    galeria,
+    borrarGaleriaPersona: async (negocioId, uid) => void hecho.galeriaPersona.push(`${negocioId}/${uid}`),
     now: AHORA,
     secreto: SECRETO,
     cancelarStripe: async (n) => {
@@ -79,7 +87,7 @@ async function mundo(o: { stripeFalla?: boolean; archivosFallan?: boolean; acces
       hecho.acceso.push(uid);
     },
   };
-  return { store, videos, deps, hecho };
+  return { store, videos, galeria, deps, hecho };
 }
 const S1 = { uid: "u1", email: "dueno@ejemplo.com", emailVerified: true };
 const S2 = { uid: "u2", email: "ana@ejemplo.com", emailVerified: true };
@@ -93,7 +101,7 @@ test("sin escribir BORRAR no pasa nada", async () => {
     if (!r.ok) assert.equal(r.status, 400);
   }
   assert.ok(await m.store.getNegocio("n1"));
-  assert.deepEqual(m.hecho, { stripe: [], archivos: [], acceso: [] });
+  assert.deepEqual(m.hecho, { stripe: [], archivos: [], acceso: [], galeriaPersona: [] });
 });
 
 test("el dueño borra: se cancela Stripe y desaparece el negocio con todo lo suyo", async () => {
@@ -107,6 +115,8 @@ test("el dueño borra: se cancela Stripe y desaparece el negocio con todo lo suy
   assert.deepEqual(await m.store.listarInvitaciones("n1"), []);
   assert.equal((await m.store.getUso("n1", MES)).textos, 0);
   assert.deepEqual(m.videos.todos().map((t) => t.id), ["t9"]);
+  assert.deepEqual(m.galeria.todos().map((g) => g.id), ["g9"]); // la Galería en la nube del negocio también se va
+  assert.equal(await m.galeria.usado("n1"), 0);
   assert.deepEqual(m.hecho.archivos.sort(), ["demo/negocios/n1/", "negocios/n1/"]);
 });
 
@@ -170,6 +180,7 @@ test("un miembro borra su cuenta: sale del equipo y el negocio sigue igual", asy
   const m = await mundo();
   const r = await borrarCuenta(S2, SI, m.deps);
   assert.deepEqual(r, { ok: true, tipo: "miembro" });
+  assert.deepEqual(m.hecho.galeriaPersona, ["n1/u2"]); // su copia en la nube se va con él
   assert.equal(await m.store.getUsuario("u2"), null);
   const n = (await m.store.getNegocio("n1"))!;
   assert.deepEqual(n.miembros, ["u1"]);

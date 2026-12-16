@@ -169,6 +169,15 @@ export async function borrarCarpeta(prefijo: string, opts: OpcionesBorrar = {}):
   throw new Error("La carpeta tiene demasiados archivos; quedó a medias.");
 }
 
+// Borra UN archivo (la Galería en la nube). Si ya no estaba, no pasa nada.
+export async function borrarArchivo(llave: string, opts: OpcionesBorrar = {}): Promise<void> {
+  const cfg = opts.cfg === undefined ? configR2() : opts.cfg;
+  if (!cfg) throw new Error("R2 sin configurar");
+  if (!llave || llave.endsWith("/")) throw new Error("Falta el archivo a borrar.");
+  const r = await (opts.traer ?? fetch)(firmarBucket(cfg, "DELETE", llave, undefined, opts.ahora), { method: "DELETE" });
+  if (!r.ok && r.status !== 404) throw new Error(`R2 no dejó borrar un archivo (${r.status}).`);
+}
+
 const MAX_CLIP = 100 * 1024 * 1024;
 
 // Descarga un archivo (el clip que entrega fal.ai) y lo guarda en R2.
