@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { FilaPlan, TablasDePlanes } from "@/lib/planes-tabla";
 import { Check, LogOut, Mail, Shield, X } from "lucide-react";
 import type { CuentaConNegocio } from "./account-context";
 import { mensajeAuth, mensajeReenvio, REENVIO_OK } from "@/lib/auth-mensajes";
@@ -577,6 +578,79 @@ function PlanCard({
         ))}
       </ul>
       {children}
+    </div>
+  );
+}
+
+/* ---------------- Planes: qué incluye cada uno, en tablas ---------------- */
+
+// La tabla sale de la configuración de planes (lib/planes-tabla.ts): es la misma que conoce NOVA
+function TablaDePlan({ titulo, filas, plan }: { titulo: string; filas: FilaPlan[]; plan: string | null }) {
+  const columnas: ["prueba" | "basico" | "pro", string][] = [["prueba", "Prueba gratis"], ["basico", "Básico"], ["pro", "Pro"]];
+  return (
+    <div className="planes-tabla-caja">
+      <table className="planes-tabla">
+        <caption>{titulo}</caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">Función</span>
+            </th>
+            {columnas.map(([id, nombre]) => (
+              <th key={id} scope="col" className={plan === id ? "mio" : undefined}>
+                {nombre}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((f) => (
+            <tr key={f.nombre}>
+              <th scope="row">{f.nombre}</th>
+              {columnas.map(([id]) => (
+                <td key={id} className={plan === id ? "mio" : undefined} data-no-translate={/\d/.test(f[id]) ? true : undefined}>
+                  {f[id]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: TablasDePlanes; plan: string | null; onCerrar: () => void; onElegir?: () => void }) {
+  return (
+    <div className="welcome-backdrop acct-capa" role="dialog" aria-modal="true" aria-label="Planes">
+      <div className="acct-caja acct-ancha">
+        <button className="acct-cerrar" onClick={onCerrar} title="Cerrar">
+          <X size={20} aria-hidden />
+        </button>
+        <h2>Planes</h2>
+        <p className="muted acct-pitch">Esto es lo que incluye cada plan. Tu plan actual va resaltado.</p>
+        <div className="planes-precios solo-web">
+          <p>
+            <span>Prueba gratis</span> <b data-no-translate>$0</b>
+          </p>
+          <p>
+            <span>Básico</span> <b data-no-translate>${tablas.precios.basico}</b> <span>al mes</span>
+          </p>
+          <p>
+            <span>Pro</span> <b data-no-translate>${tablas.precios.pro}</b> <span>al mes</span>
+          </p>
+        </div>
+        <TablaDePlan titulo="Lo que incluye NOVA" filas={tablas.nova} plan={plan} />
+        <TablaDePlan titulo="Lo demás de Studio" filas={tablas.studio} plan={plan} />
+        <p className="muted small">
+          Los minutos de NOVA en vivo se gastan solo mientras hablas con ella por voz; en pausa no corren y escribirle cuenta como mensaje. Todo se reinicia el día 1 de cada mes.
+        </p>
+        {onElegir && (
+          <button className="btn solo-web" onClick={onElegir}>
+            {plan === "pro" ? "Ver o cambiar mi plan" : "Contratar o cambiar de plan"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

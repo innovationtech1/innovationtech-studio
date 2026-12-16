@@ -4,14 +4,16 @@
 // Funciones puras (sin pantalla ni red) para poder probarlas.
 
 import { MAX_TOMAS } from "./linea-tiempo";
+import { DEFAULT_CONFIG } from "./plans";
+import { textoDePlanes } from "./planes-tabla";
 
-export type ParteManual = "inicio" | "textos" | "imagenes" | "editor" | "videos" | "compartir" | "galeria" | "fallas";
+export type ParteManual = "inicio" | "textos" | "imagenes" | "editor" | "videos" | "compartir" | "galeria" | "planes" | "fallas";
 
 // En este orden se arma el manual completo y se entregan las partes
-const ORDEN: ParteManual[] = ["inicio", "textos", "imagenes", "editor", "videos", "compartir", "galeria", "fallas"];
+const ORDEN: ParteManual[] = ["inicio", "textos", "imagenes", "editor", "videos", "compartir", "galeria", "planes", "fallas"];
 
 export const PARTES_MANUAL: Record<ParteManual, string> = {
-  inicio: `Studio tiene estas secciones en el menú: Textos, Imágenes, Editor, Videos, Galería, Mi marca y Configuración. «Mi cuenta» (arriba) muestra el plan, lo usado del mes, los paquetes y los pagos. El botón «English / Español» de arriba cambia el idioma de la app.`,
+  inicio: `Studio tiene estas secciones en el menú: Textos, Imágenes, Editor, Videos, Galería, Mi marca y Configuración. «Mi cuenta» muestra el plan, lo usado del mes, los paquetes y los pagos; junto a ella, «Planes» muestra en tablas qué incluye cada plan. El botón «English / Español» de arriba cambia el idioma de la app.`,
 
   textos: `TEXTOS
 - Asistente: este chat. Recuerda la conversación; toca «Hazlo más corto», «Más formal», «Dame 3 variantes» u «Otra respuesta» para ajustar. Botones de cada respuesta: Copiar, Escuchar, Llevar al editor (elige una frase para tu diseño) y Crear la imagen. Adjunta una foto y NOVA la analiza; puede adaptarla, mejorar su calidad o crear una idea nueva con ella (1 imagen cada una).
@@ -59,6 +61,8 @@ Si sales mientras se generan, al volver toca «Generar con IA» y se retoman sin
 - Mi marca: nombre, logo (ideal PNG sin fondo), colores, contacto y estilo. La IA lo usa en textos, imágenes y videos.
 - Configuración: «Configuración avanzada» con los proveedores, claves y modelos de IA (normalmente no hay que tocarla).`,
 
+  planes: textoDePlanes(DEFAULT_CONFIG),
+
   fallas: `SI ALGO FALLA
 - «Este navegador no puede grabar video»: usa Chrome, Edge o Safari actualizados.
 - Guardar en Drive no abre: abre Studio en Chrome o Safari; si sigue, descarga y sube a mano.
@@ -69,7 +73,8 @@ Si sales mientras se generan, al volver toca «Generar con IA» y se retoman sin
 - Algo más: recargar la página suele arreglarlo; si no, escribe al equipo de InnovationTECH.`,
 };
 
-export const MANUAL_STUDIO = ORDEN.map((p) => PARTES_MANUAL[p]).join("\n\n");
+// El manual completo no lleva la tabla de planes (lo alarga mucho): esa parte solo viaja cuando preguntan por planes
+export const MANUAL_STUDIO = ORDEN.filter((p) => p !== "planes").map((p) => PARTES_MANUAL[p]).join("\n\n");
 
 // Cómo se llama cada parte en la pantalla (para el índice de lo que no va)
 const NOMBRE: Record<Exclude<ParteManual, "inicio">, string> = {
@@ -79,6 +84,7 @@ const NOMBRE: Record<Exclude<ParteManual, "inicio">, string> = {
   videos: "Videos",
   compartir: "Compartir y guardar",
   galeria: "Galería, Mi marca y Configuración",
+  planes: "Planes y lo que incluye NOVA",
   fallas: "Si algo falla",
 };
 
@@ -102,6 +108,7 @@ const CLAVES: Record<Exclude<ParteManual, "inicio">, RegExp> = {
   videos: /\b(videos?|reels?|clips?|musica|music|voz|voces|voice\w*|subtitulos?|subtitles?|tomas?|guion(es)?|script|director|secuencia|animar?\w*|animate)\b/,
   compartir: /\b(compart\w*|share|drive|descarg\w*|download\w*|instagram|whatsapp|facebook|tiktok|youtube)\b/,
   galeria: /\b(galeria|gallery|mi marca|brand|logos?|configuracion|settings|colores|colors)\b/,
+  planes: /\b(plan(es|s)?|precios?|cuesta\w*|cuanto vale|costos?|basico|suscripci\w*|incluye\w*|minutos?|pricing|prices?|subscription|included?|minutes?)\b/,
   fallas: /\b(error(es)?|fall[ao]\w*|no funciona|no sirve|no puedo|no me deja|no abre|no carga|no sale|limites?|limits?|tarda\w*|not working|doesn'?t work|can'?t|cannot)\b/,
 };
 
@@ -131,7 +138,7 @@ export function partesPara(o: { seccion?: string | null; pregunta?: string }): P
 }
 
 function conIndice(partes: ParteManual[]): string {
-  const faltan = ORDEN.filter((p): p is Exclude<ParteManual, "inicio"> => p !== "inicio" && !partes.includes(p)).map((p) => NOMBRE[p]);
+  const faltan = ORDEN.filter((p): p is Exclude<ParteManual, "inicio"> => p !== "inicio" && p !== "planes" && !partes.includes(p)).map((p) => NOMBRE[p]);
   const texto = partes.map((p) => PARTES_MANUAL[p]).join("\n\n");
   if (!faltan.length) return texto;
   return `${texto}\n\nNo tienes aquí el detalle de: ${faltan.join(", ")}. Si te preguntan por una de ellas, di lo que sabes del inicio y pídele que abra esa sección y te pregunte ahí, sin inventar pasos.`;

@@ -1072,6 +1072,30 @@ body.acct-con-aviso .rail { top: var(--acct-espacio, var(--acct-aviso)); }
 /* Botón «Mi cuenta» en el menú */
 .acct-btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--deck); color: var(--paper); font: 500 13px var(--body); cursor: pointer; }
 .acct-btn:hover { background: var(--console); }
+/* «Mi cuenta» y «Planes», juntos al pie de la barra */
+.rail-cuenta { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Pantalla «Planes»: tablas de lo que incluye cada plan */
+.planes-precios { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.planes-precios p { margin: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--ink); font-weight: 600; font-size: 13px; }
+.planes-precios b { color: var(--signal); }
+.planes-tabla-caja { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius-inner); }
+.planes-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.planes-tabla caption { caption-side: top; text-align: left; padding: 12px 14px; font-family: var(--display); font-weight: 700; font-size: 17px; }
+.planes-tabla th, .planes-tabla td { padding: 9px 12px; border-top: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.planes-tabla thead th { font-size: 13px; white-space: nowrap; background: var(--ink); }
+.planes-tabla tbody th { text-align: left; font-weight: 500; color: var(--fog); min-width: 170px; }
+.planes-tabla td { font-weight: 600; white-space: nowrap; }
+.planes-tabla .mio { background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.planes-tabla thead .mio { color: var(--signal); }
+@media (max-width: 560px) {
+  /* En el celular las tres columnas caben sin desplazarse: letra y márgenes más chicos, y los títulos pueden partirse */
+  .planes-tabla { font-size: 12.5px; table-layout: fixed; }
+  .planes-tabla th, .planes-tabla td { padding: 8px 4px; }
+  .planes-tabla thead th { white-space: normal; font-size: 12px; }
+  .planes-tabla thead th:first-child { width: 40%; }
+  .planes-tabla tbody th { min-width: 0; padding-left: 10px; }
+  .planes-tabla td { white-space: normal; }
+}
 @media (max-width: 1080px) and (min-width: 761px) {
   .acct-btn { padding: 9px; }
   .acct-btn span { display: none; }

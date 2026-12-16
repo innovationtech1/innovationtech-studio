@@ -14,6 +14,7 @@ import {
   CrearNegocio,
   CerrarSesion,
   ElegirPlan,
+  TablaPlanes,
   ErrorCarga,
   MiCuenta,
   PagoPendiente,
@@ -45,7 +46,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
   const [errorCarga, setErrorCarga] = useState("");
   const [errorEntrada, setErrorEntrada] = useState("");
-  const [modal, setModal] = useState<null | "cuenta" | "planes" | "pago">(null);
+  const [modal, setModal] = useState<null | "cuenta" | "planes" | "tabla" | "pago">(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [pagando, setPagando] = useState(false);
   const [mensajePago, setMensajePago] = useState<string | undefined>(undefined);
@@ -243,6 +244,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
       refrescar,
       abrirMiCuenta: () => setModal("cuenta"),
       abrirPlanes: () => setModal("planes"),
+      abrirTablaPlanes: () => setModal("tabla"),
     }),
     [sesion, cuenta, refrescar],
   );
@@ -347,6 +349,14 @@ export default function AccountGate({ children }: { children: React.ReactNode })
             titulo={conNegocio.efectivo.plan === "basico" ? "Mejora a Pro" : "Elige tu plan"}
             texto="Elige el plan que mejor le queda a tu negocio."
             onCerrar={() => setModal(null)}
+          />
+        )}
+        {modal === "tabla" && (
+          <TablaPlanes
+            tablas={conNegocio.tablasPlanes}
+            plan={conNegocio.efectivo.plan}
+            onCerrar={() => setModal(null)}
+            onElegir={conNegocio.esDueno && estado !== "sin_plan" ? () => setModal("planes") : undefined}
           />
         )}
         {modal === "cuenta" && (
