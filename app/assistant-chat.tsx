@@ -958,6 +958,7 @@ export default function AssistantChat({
   const [directa, setDirecta] = usePersistentState("nova:directa", true);
   useEffect(() => ponerDirecta(directa), [directa]);
   const [mas, setMas] = useState<string | null>(null); // qué «Más» está abierto (t = texto, i = imagen, v = video + lugar)
+  const porQueSinLive = useRef(""); // el motivo real de la última vez que NOVA en vivo no conectó
   const camaraAlConectar = useRef(false); // «Cámara» tocada antes de empezar: se enciende en cuanto NOVA conecte
   const sinLive = useRef(false); // el cerebro nuevo no está disponible ahora: toca usar el respaldo
   const intentoVoz = useRef(false); // la conexión que se está abriendo es para hablar (no para un mensaje escrito)
@@ -1161,6 +1162,8 @@ export default function AssistantChat({
     alTerminar: (motivo) => {
       setMicActivo(false);
       if (motivo) setAvisoLive(motivo);
+      // Para el aviso de la cámara: por qué no hubo plática en vivo (sin cupo, o el motivo que dio la conexión)
+      porQueSinLive.current = sinLive.current ? tr(motivoDeCamara("SinCupo")) : motivo ? `${tr(motivo)} ${tr("La cámara solo funciona mientras hablas en vivo con NOVA.")}` : "";
       // Respaldo: sin el cerebro nuevo (no configurado o sin cupo hoy), sigue la plática de voz de siempre
       if (sinLive.current && intentoVoz.current) {
         sinLive.current = false;
@@ -1290,13 +1293,15 @@ export default function AssistantChat({
     if (live.estado === "apagada" && camaraAlConectar.current) {
       // Tocó «Cámara» pero la plática en vivo no llegó a conectar: se dice, en vez de quedarse sin hacer nada
       camaraAlConectar.current = false;
-      setAvisoFotoCam(tr(motivoDeCamara("SinNova")));
-      setTimeout(() => setAvisoFotoCam(""), 9000);
+      setAvisoFotoCam(porQueSinLive.current || tr(motivoDeCamara("SinNova")));
+      setTimeout(() => setAvisoFotoCam(""), 12000);
     }
-    if (live.estado !== "escuchando" || !camaraAlConectar.current) return;
+    // La cámara se enciende en cuanto hay plática de voz: recién conectada, o la escrita que pasó a voz
+    // (esa ya estaba «escuchando», así que también hay que mirar enVoz)
+    if (!live.enVoz || (live.estado !== "escuchando" && live.estado !== "hablando") || !camaraAlConectar.current) return;
     camaraAlConectar.current = false;
     void liveRef.current.alternarCamara(vistaCamaraRef.current.lado);
-  }, [live.estado]);
+  }, [live.estado, live.enVoz]);
   const grabarRef = useRef(grabar);
   grabarRef.current = grabar;
   // Si la cámara se apaga (o termina la plática) a media grabación, el video se guarda con lo que llevaba
@@ -1331,7 +1336,12 @@ export default function AssistantChat({
     intentoVoz.current = true;
     sinLive.current = false;
     // Si ya venían escribiéndose, la misma conexión pasa a voz; si no, se abre una con voz
-    if (live.activa) void live.activarVoz().then((ok) => !ok && setMicActivo(false));
+    if (live.activa)
+      void live.activarVoz().then((ok) => {
+        if (ok) return;
+        setMicActivo(false);
+        camaraAlConectar.current = false; // sin micrófono no hay plática de voz: la cámara ya no espera
+      });
     else void live.iniciar();
   };
 

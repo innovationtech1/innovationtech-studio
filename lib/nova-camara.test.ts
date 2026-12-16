@@ -169,3 +169,8 @@ test("cada falla de la cámara tiene su explicación y su arreglo, en palabras l
   assert.match(motivoDeCamara(""), /No pude abrir la cámara/);
   assert.match(motivoDeCamara("LoQueSea"), /No pude abrir la cámara/);
 });
+
+test("la cámara sin NOVA en vivo: se dice si fue por falta de cupo", () => {
+  assert.match(motivoDeCamara("SinCupo"), /cupo/);
+  assert.match(motivoDeCamara("SinNova"), /En vivo/);
+});

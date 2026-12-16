@@ -143,6 +143,8 @@ export function motivoDeCamara(nombre: string): string {
       return "No encuentro ninguna cámara en este aparato. Conecta una o revisa que no esté apagada, y vuelve a tocar «Cámara».";
     case "SinSoporte":
       return "Este navegador no deja usar la cámara desde la página. Prueba con Chrome o Safari actualizados.";
+    case "SinCupo":
+      return "NOVA en vivo no está disponible en este momento (se acabó su cupo de hoy o está saturada), y la cámara solo funciona con ella. Inténtalo más tarde.";
     case "SinNova":
       return "No pude conectar con NOVA en vivo, y la cámara solo funciona mientras hablas con ella. Toca «En vivo» otra vez.";
     default:
