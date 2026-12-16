@@ -13,10 +13,11 @@ import type { Doc } from "@/lib/editor-model";
 import { friendlyError } from "@/lib/errors";
 import { fileToResizedDataUrl } from "@/lib/resize";
 import { usePersistentState } from "@/lib/persist";
-import { useGallery } from "@/lib/use-gallery";
+import { useGallery, type EstadoNube } from "@/lib/use-gallery";
+import { estadoEnNube, textoDeUso } from "@/lib/galeria-sync";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { Cloud, CloudOff, CloudUpload, PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -139,7 +140,9 @@ export default function Home() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [brand, setBrand] = useState<Brand>(emptyBrand);
   // Galería permanente (IndexedDB): no se pierde al cerrar la app
-  const galleryStore = useGallery();
+  // Con cuenta, las imágenes y los videos se copian solos a la nube (lib/galeria-sync.ts)
+  const { cuenta: cuentaNube } = useCuenta();
+  const galleryStore = useGallery(cuentaNube?.usuario ? cuentaNube.usuario.uid : null);
   const gallery = galleryStore.items;
   const [imagePrompt, setImagePrompt] = usePersistentState("imagen:prompt", "");
   // Imagen enviada con «Animar en video» desde la pestaña Imágenes
@@ -715,6 +718,9 @@ export default function Home() {
           ready={galleryStore.ready}
           persistent={galleryStore.persistent}
           storeError={galleryStore.error}
+          nube={galleryStore.nube}
+          onSubirNube={galleryStore.subirALaNube}
+          onQuitarNube={galleryStore.quitarDeLaNube}
           onRemove={galleryStore.remove}
           onClear={galleryStore.clear}
           onEdit={openInEditor}
@@ -1533,12 +1539,18 @@ function Gallery({
   ready,
   persistent,
   storeError,
+  nube,
+  onSubirNube,
+  onQuitarNube,
   onRemove,
   onClear,
   onEdit,
   onUsar,
   visible,
 }: {
+  nube: EstadoNube;
+  onSubirNube: (id: string) => void;
+  onQuitarNube: (id: string) => void;
   items: Item[];
   onUsar: (item: Item, destino: DestinoId) => void;
   ready: boolean;
@@ -1593,6 +1605,23 @@ function Gallery({
         Todo lo que creas se guarda aquí, en tu dispositivo, aunque cierres la app.
         {persistent ? " Protegida: el navegador no la borrará." : ""}
       </p>
+      {nube.activa && (
+        <p className="hint nube-linea" role="status">
+          <Cloud size={16} aria-hidden />
+          <span>
+            {tr("Tus imágenes y videos se copian solos a la nube y aparecen en tus otros dispositivos.")}
+            {nube.uso ? ` ${tr("Espacio usado:")} ${textoDeUso(nube.uso.bytes, nube.uso.tope)}.` : ""}
+            {nube.subiendo > 0 ? ` ${tr("Subiendo")} ${nube.subiendo}…` : ""}
+            {nube.bajando > 0 ? ` ${tr("Bajando")} ${nube.bajando}…` : ""}
+          </span>
+        </p>
+      )}
+      {nube.activa && nube.lleno && (
+        <div className="notice" role="alert" style={{ margin: "0 0 12px" }}>
+          {tr("Tu espacio en la nube está lleno. Lo nuevo se queda guardado en este dispositivo. Para liberar espacio, quita de la nube o elimina lo que ya no uses.")}
+        </div>
+      )}
+      {nube.activa && nube.error && <div className="error">{tr(nube.error)}</div>}
       {storeError && <div className="error">{storeError}</div>}
 
       <div className="seg" style={{ marginBottom: 12 }}>
@@ -1653,14 +1682,34 @@ function Gallery({
                   <Download size={17} aria-hidden />
                 </a>
                 <CompartirBotones compacto src={it.blob ?? it.url} nombre={`innovationtech-${it.kind}.${ext(it)}`} />
+                {nube.activa && estadoEnNube(it, nube.enNube, nube.quitados) === "nube" && (
+                  <button title={tr("Quitar de la nube (se queda en este dispositivo)")} aria-label={tr("Quitar de la nube")} onClick={() => it.id && onQuitarNube(it.id)}>
+                    <CloudOff size={17} aria-hidden />
+                  </button>
+                )}
+                {nube.activa && ["aparato", "quitado"].includes(estadoEnNube(it, nube.enNube, nube.quitados)) && (
+                  <button title={tr("Subir a la nube")} aria-label={tr("Subir a la nube")} onClick={() => it.id && onSubirNube(it.id)}>
+                    <CloudUpload size={17} aria-hidden />
+                  </button>
+                )}
                 <button
                   title="Eliminar"
-                  onClick={() => it.id && confirm("¿Eliminar este elemento de la galería?") && onRemove(it.id)}
+                  onClick={() =>
+                    it.id &&
+                    confirm(tr(nube.activa && nube.enNube.has(it.id) ? "¿Eliminar este elemento? Se borra de este dispositivo y de la nube." : "¿Eliminar este elemento de la galería?")) &&
+                    onRemove(it.id)
+                  }
                 >
                   <Trash2 size={17} aria-hidden />
                 </button>
               </div>
             </div>
+            {nube.activa && estadoEnNube(it, nube.enNube, nube.quitados) !== "no_aplica" && (
+              <span className={`nube-estado ${estadoEnNube(it, nube.enNube, nube.quitados) === "nube" ? "si" : ""}`}>
+                {estadoEnNube(it, nube.enNube, nube.quitados) === "nube" ? <Cloud size={13} aria-hidden /> : <CloudOff size={13} aria-hidden />}
+                {tr(estadoEnNube(it, nube.enNube, nube.quitados) === "nube" ? "En la nube" : "Solo en este dispositivo")}
+              </span>
+            )}
             {it.external && <span className="muted" style={{ fontSize: 11 }}>Enlace externo: descárgalo para conservarlo</span>}
           </div>
         ))}
@@ -1669,7 +1718,7 @@ function Gallery({
       {items.length > 0 && (
         <button
           className="btn ghost small"
-          onClick={() => confirm("¿Borrar TODA la galería? Esto no se puede deshacer.") && onClear()}
+          onClick={() => confirm(tr(nube.activa ? "¿Borrar TODA la galería? Se borra de este dispositivo y de la nube. Esto no se puede deshacer." : "¿Borrar TODA la galería? Esto no se puede deshacer.")) && onClear()}
         >
           Vaciar galería
         </button>
