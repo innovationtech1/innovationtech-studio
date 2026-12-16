@@ -35,6 +35,7 @@ import { Mic, MoreHorizontal, Camera,
   Play,
   SwitchCamera,
   Circle,
+  Video,
 } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
 import type { CuentaNova } from "@/lib/nova";
@@ -776,6 +777,11 @@ export default function AssistantChat({
         contestarSinIa(tr("Va. Toca «Empezar a grabar» para elegir qué pantalla compartir."));
         return setPideGrabar("pantalla");
       }
+      if (deGrabar === "camara") {
+        const encendida = liveRef.current.camara;
+        contestarSinIa(tr(encendida ? "Va, empiezo a grabar video con la cámara." : "Enciende la cámara de NOVA para grabar video: toca «Cámara» y luego «Grabar video»."));
+        return encendida ? grabar("camara") : undefined;
+      }
       contestarSinIa(tr(deGrabar === "voz" ? "Va, empiezo a grabar tu voz." : "Va, elige qué pantalla compartir y empiezo a grabar."));
       return grabar(deGrabar);
     }
@@ -985,7 +991,7 @@ export default function AssistantChat({
       const idGrab = newId();
       grabaciones.current.set(idGrab, URL.createObjectURL(blob));
       onGuardarGrabacion?.(tipo, blob, titulo);
-      anotarLive({ role: "assistant", content: `${tr(titulo)}. ${tr("Quedó guardada en tu Galería.")}`, grabacion: { id: idGrab, tipo, nombre: nombreDeGrabacion(tipo, blob.type, new Date()) } });
+      anotarLive({ role: "assistant", content: `${tr(titulo)}. ${tr(tipo === "camara" ? "Quedó guardado en tu Galería." : "Quedó guardada en tu Galería.")}`, grabacion: { id: idGrab, tipo, nombre: nombreDeGrabacion(tipo, blob.type, new Date()) } });
       if (liveRef.current.enVoz) liveRef.current.avisar(`[Studio] ${titulo}. Quedó guardada en la Galería.`);
     },
     alFallar: (motivo) => {
@@ -993,12 +999,15 @@ export default function AssistantChat({
       if (liveRef.current.enVoz) liveRef.current.avisar(`[Studio] ${motivo}`);
     },
   });
+  const grabandoCamaraRef = useRef(false);
+  grabandoCamaraRef.current = grabadora.grabando === "camara";
   const grabar = (tipo: TipoGrabacion) => {
     setAvisoGraba("");
     // En el teléfono el navegador no graba la pantalla: se ofrece subir la que se hizo con la grabadora del teléfono
     if (tipo === "pantalla" && !puedeGrabarPantalla()) return setPideGrabar("pantalla");
     setPideGrabar(null);
-    void grabadora.iniciar(tipo);
+    // El video de la cámara usa la cámara de NOVA ya encendida (y el micrófono de la plática)
+    void grabadora.iniciar(tipo, tipo === "camara" ? liveRef.current.flujoDeCamara() : undefined);
   };
   // Subir a Studio una grabación de pantalla hecha fuera (con la grabadora del teléfono): queda en la Galería como las demás
   const archivoGrabacion = useRef<HTMLInputElement>(null);
@@ -1023,9 +1032,16 @@ export default function AssistantChat({
       if (ultimo && esFotoSola(ultimo.content)) return { error: "La persona solo mandó la foto, sin decir qué quiere. Dile qué ves y pregúntale qué hacer con ella; no gastes nada todavía." };
     }
     if (nombre === "grabar") {
-      const tipo = args.tipo === "pantalla" ? "pantalla" : args.tipo === "voz" ? "voz" : null;
-      if (!tipo) return { error: "El tipo debe ser voz o pantalla." };
+      const pedido = typeof args.tipo === "string" ? args.tipo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+      const tipo = pedido === "pantalla" ? "pantalla" : pedido === "voz" ? "voz" : pedido === "camara" ? "camara" : null;
+      if (!tipo) return { error: "El tipo debe ser voz, pantalla o camara." };
       if (grabadora.grabando) return { error: "Ya hay una grabación en curso." };
+      if (tipo === "camara") {
+        // La cámara ya está encendida y con permiso: se empieza a grabar de una vez, sin otro toque
+        if (!liveRef.current.camara) return { error: "La cámara está apagada. Dile que toque «Cámara» para encenderla y que lo pida otra vez." };
+        grabar("camara");
+        return { ok: true, nota: "Ya se está grabando el video con su cámara (máximo 2 minutos). Para terminar: «Detener y guardar» o que te lo pida; al guardarse llega un mensaje [Studio]." };
+      }
       // El navegador solo deja empezar con un toque de la persona: se le muestra el botón
       setPideGrabar(tipo);
       if (tipo === "pantalla" && !puedeGrabarPantalla())
@@ -1102,6 +1118,7 @@ export default function AssistantChat({
       const ajuste = ajusteDeCamara(args);
       if (!ajuste) return { error: "Di qué cambiar: tamano (chica, mediana o grande), forma (normal, cuadrada o circular) o girar (true)." };
       if (!liveRef.current.camara) return { error: "La cámara está apagada. Dile que toque «Cámara» para encenderla." };
+      if (ajuste.girar && grabandoCamaraRef.current) return { error: "Se está grabando video con la cámara: no se puede girar hasta que termine. Dile que detenga la grabación primero." };
       let sinOtra = false;
       if (ajuste.girar && !(await girarCamaraRef.current())) sinOtra = true;
       const { girar: _girar, ...resto } = ajuste;
@@ -1244,7 +1261,9 @@ export default function AssistantChat({
   const vistaCamara = vistaValida(vistaGuardada);
   const vistaCamaraRef = useRef(vistaCamara);
   vistaCamaraRef.current = vistaCamara;
-  const ajustarCamara = (a: AjusteCamara): VistaCamara => {
+  const ajustarCamara = (pedido: AjusteCamara): VistaCamara => {
+    // Mientras se graba video no se gira: cambiar de cámara cortaría la grabación
+    const a = grabandoCamaraRef.current ? { ...pedido, girar: false } : pedido;
     const v = aplicarAjuste(vistaCamaraRef.current, a);
     vistaCamaraRef.current = v;
     setVistaCamara(v);
@@ -1254,6 +1273,7 @@ export default function AssistantChat({
   // Girar la cámara: solo si el aparato tiene otra; si no, se dice en vez de aparentar que giró
   const SIN_OTRA_CAMARA = "Este aparato solo tiene una cámara: no hay otra a la cual girar.";
   const girarCamara = async (): Promise<boolean> => {
+    if (grabandoCamaraRef.current) return false;
     const lista = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []);
     if (!hayOtraCamara(lista ?? [])) return false;
     ajustarCamara({ girar: true });
@@ -1279,6 +1299,14 @@ export default function AssistantChat({
   }, [live.estado]);
   const grabarRef = useRef(grabar);
   grabarRef.current = grabar;
+  // Si la cámara se apaga (o termina la plática) a media grabación, el video se guarda con lo que llevaba
+  const camaraEncendida = live.camara;
+  const tipoGrabando = grabadora.grabando;
+  const detenerGrabacion = grabadora.detener;
+  useEffect(() => {
+    if (tipoGrabando === "camara" && !camaraEncendida) detenerGrabacion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipoGrabando, camaraEncendida]);
   // Con NOVA al frente, «Conversaciones», «Nueva» y los ajustes se abren desde el menú de la página
   useEffect(() => {
     const oir = (e: Event) => {
@@ -1998,7 +2026,7 @@ export default function AssistantChat({
         <div className="nova-conv nova-graba" role="status" aria-live="polite">
           <span className="nova-conv-punto" aria-hidden />
           <span className="nova-conv-texto">
-            {grabadora.grabando === "voz" ? "Grabando tu voz" : "Grabando tu pantalla"} · <b data-no-translate>{reloj(grabadora.segundos)}</b>
+            {grabadora.grabando === "voz" ? "Grabando tu voz" : grabadora.grabando === "camara" ? "Grabando video con la cámara" : "Grabando tu pantalla"} · <b data-no-translate>{reloj(grabadora.segundos)}</b>
           </span>
           <button type="button" className="btn small" onClick={grabadora.detener}>
             <Square size={13} fill="currentColor" aria-hidden /> Detener y guardar
@@ -2137,7 +2165,7 @@ export default function AssistantChat({
               className="caja-boton"
               onClick={async () => {
                 if (await girarCamara()) return;
-                setAvisoFotoCam(tr(SIN_OTRA_CAMARA));
+                setAvisoFotoCam(tr(grabadora.grabando === "camara" ? "Termina de grabar el video para girar la cámara." : SIN_OTRA_CAMARA));
                 setTimeout(() => setAvisoFotoCam(""), 5000);
               }}
               title="Cambiar entre la cámara de enfrente y la de atrás"
@@ -2147,6 +2175,16 @@ export default function AssistantChat({
             <button type="button" className="caja-boton nova-panel-foto" onClick={() => void botonFoto()} title="Toma una foto y guárdala en tu Galería">
               <Aperture size={15} aria-hidden /> Tomar foto
             </button>
+            {/* Grabar video con esta misma cámara: queda en la Galería como video, listo para el editor */}
+            {grabadora.grabando === "camara" ? (
+              <button type="button" className="caja-boton on nova-panel-video grabando" onClick={grabadora.detener}>
+                <Square size={13} fill="currentColor" aria-hidden /> Detener y guardar · <span data-no-translate>{reloj(grabadora.segundos)}</span>
+              </button>
+            ) : (
+              <button type="button" className="caja-boton nova-panel-video" onClick={() => grabar("camara")} disabled={!!grabadora.grabando} title="Graba video con esta cámara y guárdalo en tu Galería (máximo 2 minutos)">
+                <Video size={15} aria-hidden /> Grabar video
+              </button>
+            )}
           </div>
         )}
         {(avisoFotoCam || live.errorCamara) && (

@@ -80,7 +80,8 @@ export type PartesDeGiro<T> = {
   camaras: () => Promise<CamaraDetectada[]>;
   esperar: (ms: number) => Promise<void>;
 };
-const ANCHO_NOVA = { width: { ideal: 640 } };
+// Ancho que se le pide a la cámara: alcanza para grabar video; a NOVA se le manda reducido a 640
+const ANCHO_NOVA = { width: { ideal: 1280 } };
 
 // Abre la otra cámara. `anterior` es la que estaba encendida (ya apagada). Orden:
 // 1) la del lado pedido, de verdad (celulares); 2) si el aparato no distingue lados o devolvió la misma

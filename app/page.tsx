@@ -573,7 +573,8 @@ export default function Home() {
           encoger={nova.chat === "arriba" ? { encogida: novaEncogida, alternar: alternarNova } : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
           onGuardarImagen={(url, prompt) => galleryStore.add([{ kind: "imagen", url, prompt }])}
-          onGuardarGrabacion={(tipo, blob, titulo) => galleryStore.add([{ kind: tipo, blob, prompt: titulo }])}
+          // El video de la cámara entra a la Galería como un video más: se edita, se comparte y se copia a la nube
+          onGuardarGrabacion={(tipo, blob, titulo) => galleryStore.add([{ kind: tipo === "camara" ? "video" : tipo, blob, prompt: titulo }])}
           galeria={gallery}
           onGaleria={() => (setNovaPanel(false), go("galeria"))}
           onBorrarDeGaleria={(id) => void galleryStore.remove(id)}
