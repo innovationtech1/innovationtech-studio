@@ -68,7 +68,7 @@ import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida,
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
-import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
+import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
@@ -1267,7 +1267,12 @@ export default function AssistantChat({
     alternarLive();
   };
   useEffect(() => {
-    if (live.estado === "apagada") camaraAlConectar.current = false;
+    if (live.estado === "apagada" && camaraAlConectar.current) {
+      // Tocó «Cámara» pero la plática en vivo no llegó a conectar: se dice, en vez de quedarse sin hacer nada
+      camaraAlConectar.current = false;
+      setAvisoFotoCam(tr(motivoDeCamara("SinNova")));
+      setTimeout(() => setAvisoFotoCam(""), 9000);
+    }
     if (live.estado !== "escuchando" || !camaraAlConectar.current) return;
     camaraAlConectar.current = false;
     void liveRef.current.alternarCamara(vistaCamaraRef.current.lado);
@@ -2144,9 +2149,9 @@ export default function AssistantChat({
             </button>
           </div>
         )}
-        {avisoFotoCam && (
-          <p className="muted small nova-panel-uso" role="status">
-            {avisoFotoCam}
+        {(avisoFotoCam || live.errorCamara) && (
+          <p className="small nova-panel-uso nova-panel-aviso" role="status">
+            {avisoFotoCam || tr(live.errorCamara)}
           </p>
         )}
         <div className="nova-panel-controles">

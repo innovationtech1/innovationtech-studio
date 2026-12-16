@@ -1718,3 +1718,5 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nube-estado { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 8px; font-size: 11px; color: var(--fog); }
 .nube-estado.si { color: var(--paper); }
 .nube-estado.si svg { color: var(--signal); }
+
+.nova-panel-aviso { color: #ffd98a; }

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
-import { facingDe, girarCamara, type LadoCamara } from "@/lib/nova-camara";
-import { camarasDe } from "@/lib/camara";
+import { facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
+import { camarasDe, estaOcupada } from "@/lib/camara";
 import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
@@ -56,6 +56,7 @@ export function useNovaLive(o: Opciones) {
   const [estado, setEstado] = useState<EstadoLive>("apagada");
   const [silencio, setSilencio] = useState(false);
   const [camara, setCamara] = useState(false);
+  const [errorCamara, setErrorCamara] = useState(""); // por qué no abrió la cámara, en palabras llanas
   const [enVoz, setEnVoz] = useState(false);
   const [ocupada, setOcupada] = useState(false); // un mensaje escrito espera respuesta
   const s = useRef<Sesion>({ ...nueva(), cerrada: true }); // sin conversación abierta todavía
@@ -303,7 +304,6 @@ export function useNovaLive(o: Opciones) {
 
   // Qué cámara se usa (la de atrás o la de enfrente). Si ese lado no existe (una laptop), el navegador da la que haya
   const ladoCam = useRef<LadoCamara>("atras");
-  const pedirCamara = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: facingDe(ladoCam.current), width: { ideal: 640 } } });
   // Girar la cámara: con la cámara encendida se cambia a la otra sin cortar la plática. En el celular es la del
   // otro lado; en la computadora, la siguiente cámara conectada. Si la otra no abre, se queda la que estaba.
   const girando = useRef(false);
@@ -355,13 +355,33 @@ export function useNovaLive(o: Opciones) {
   const alternarCamara = async (lado?: LadoCamara) => {
     const a = s.current;
     if (a.cam) return apagarCamara();
-    if (a.cerrada || !a.ws) return;
+    if (a.cerrada || !a.ws) return setErrorCamara(motivoDeCamara("SinNova"));
     if (lado) ladoCam.current = ladoPedido.current = lado;
-    try {
-      a.cam = await pedirCamara();
-    } catch {
-      return;
+    setErrorCamara("");
+    if (!navigator.mediaDevices?.getUserMedia) return setErrorCamara(motivoDeCamara("SinSoporte"));
+    // De lo más preciso a lo más general: la del lado elegido, cualquiera que dé el navegador y, si la pedida
+    // está ocupada (otra aplicación la usa), las demás cámaras del aparato una por una
+    let falla = "";
+    const probar = async (video: MediaTrackConstraints | boolean): Promise<MediaStream | null> => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ video });
+      } catch (e) {
+        falla = falla || ((e as { name?: string } | null)?.name ?? "");
+        return null;
+      }
+    };
+    let abierta = (await probar({ facingMode: facingDe(ladoCam.current), width: { ideal: 640 } })) ?? (falla === "NotAllowedError" ? null : await probar(true));
+    if (!abierta && estaOcupada(falla)) {
+      const otras = camarasDe(await navigator.mediaDevices.enumerateDevices().catch(() => []));
+      for (const c of otras) {
+        abierta = await probar({ deviceId: { exact: c.id } });
+        if (abierta) break;
+      }
     }
+    // Mientras se abría, la persona terminó la plática: la cámara se suelta
+    if (abierta && (a.cerrada || s.current !== a)) return abierta.getTracks().forEach((t) => t.stop());
+    if (!abierta) return setErrorCamara(motivoDeCamara(falla));
+    a.cam = abierta;
     setCamara(true);
     const v = video.current;
     if (v) {
@@ -408,5 +428,5 @@ export function useNovaLive(o: Opciones) {
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, alternarCamara, ponerLadoCamara, video, avisar, mostrar, leerNivel };
+  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, errorCamara, alternarCamara, ponerLadoCamara, video, avisar, mostrar, leerNivel };
 }

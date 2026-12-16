@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISTA_INICIAL, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida, girarCamara } from "./nova-camara";
+import { VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, ladoContrario, siguienteForma, siguienteTamano, vistaValida, girarCamara } from "./nova-camara";
 import { HERRAMIENTAS_LIVE, REGLAS_LIVE } from "./nova-live";
 
 test("el tamaño de la cámara da la vuelta: chica, mediana, grande y otra vez chica", () => {
@@ -155,4 +155,17 @@ test("si ninguna cámara abre, girar avisa que no se pudo (null)", async () => {
     },
   });
   assert.equal(await girarCamara({ lado: "frente", anterior: "x", ...a.partes }), null);
+});
+
+// ---------- Cuando la cámara no abre, se dice por qué ----------
+test("cada falla de la cámara tiene su explicación y su arreglo, en palabras llanas", () => {
+  assert.match(motivoDeCamara("NotAllowedError"), /permiso/i);
+  assert.match(motivoDeCamara("NotAllowedError"), /candado/);
+  assert.match(motivoDeCamara("NotReadableError"), /otra aplicación/);
+  assert.match(motivoDeCamara("AbortError"), /otra aplicación/);
+  assert.match(motivoDeCamara("NotFoundError"), /no encuentro ninguna cámara/i);
+  assert.match(motivoDeCamara("OverconstrainedError"), /no encuentro ninguna cámara/i);
+  assert.match(motivoDeCamara("SecurityError"), /permiso/i);
+  assert.match(motivoDeCamara(""), /No pude abrir la cámara/);
+  assert.match(motivoDeCamara("LoQueSea"), /No pude abrir la cámara/);
 });
