@@ -1705,6 +1705,9 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 /* «Tomar foto» ocupa su renglón bajo los ajustes de la cámara */
 .nova-panel-camara-ajustes { flex-wrap: wrap; }
 .nova-panel-camara-ajustes .nova-panel-foto { flex: 1 1 100%; background: var(--signal); border-color: var(--signal); color: #fff; }
+/* Grabar video con la cámara de NOVA: a lo ancho, y en rojo mientras graba */
+.nova-panel-camara-ajustes .nova-panel-video { flex: 1 1 100%; }
+.nova-panel-camara-ajustes .nova-panel-video.grabando { background: #c62828; border-color: #c62828; color: #fff; }
 @media (min-width: 1280px) {
   /* Con la cámara encendida, «Tus videos» deja solo lo principal (el video y sus botones): la fila de imágenes
      recientes y el acceso a la Galería vuelven al apagar la cámara, y la Galería sigue en el Menú */

@@ -48,12 +48,12 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
   },
   {
     name: "grabar",
-    description: "Prepara la grabadora de Studio: una nota de voz o una grabación de la pantalla (la pantalla solo en computadora). Lo grabado se guarda en la Galería. Úsala cuando la persona pida grabar su voz o su pantalla; no sirve para crear videos con fotos (eso es crear_video).",
-    parameters: { type: "OBJECT", properties: { tipo: { type: "STRING", description: "voz o pantalla" } }, required: ["tipo"] },
+    description: "La grabadora de Studio: una nota de voz, una grabación de la pantalla (la pantalla solo en computadora) o un video con la cámara de la persona (tipo camara: la cámara debe estar encendida; empieza a grabar de inmediato, máximo 2 minutos). Lo grabado se guarda en la Galería. Úsala cuando la persona pida grabar su voz, su pantalla o grabar video con su cámara; no sirve para crear videos con fotos (eso es crear_video).",
+    parameters: { type: "OBJECT", properties: { tipo: { type: "STRING", description: "voz, pantalla o camara" } }, required: ["tipo"] },
   },
   {
     name: "detener_grabacion",
-    description: "Detiene la grabación de voz o de pantalla que está en curso y la guarda en la Galería.",
+    description: "Detiene la grabación de voz, de pantalla o de video con la cámara que está en curso y la guarda en la Galería.",
     parameters: { type: "OBJECT", properties: {}, required: [] },
   },
   {
@@ -101,7 +101,7 @@ export const REGLAS_LIVE = [
   "En Studio tu personalidad es creativa: propones ideas con chispa para el negocio de la persona, sin rodeos y sin presumir.",
   "A veces la persona te escribe en vez de hablar: contéstale igual de breve; lo que digas se muestra escrito en el chat.",
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
-  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, tomar_foto para sacar una foto con su cámara y guardarla en la Galería, foto_a_video para llevar esa foto al editor de video, revisar_nova para revisarte a ti misma y decir qué falla, nueva_conversacion para empezar de cero, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
+  "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla y para grabar video con su cámara, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, tomar_foto para sacar una foto con su cámara y guardarla en la Galería, foto_a_video para llevar esa foto al editor de video, revisar_nova para revisarte a ti misma y decir qué falla, nueva_conversacion para empezar de cero, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
   "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Ejecución directa: al pedirte algo, llama a la herramienta de inmediato; no describas lo que vas a crear ni repitas el pedido, y no pidas confirmación (el costo solo se pregunta si [Studio] lo pide).",

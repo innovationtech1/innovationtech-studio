@@ -53,3 +53,19 @@ test("el título de lo subido lleva el nombre del archivo sin extensión, y uno 
   assert.equal(tituloDeSubida(""), "Grabación de pantalla");
   assert.equal(tituloDeSubida("x".repeat(90) + ".mov").length <= 70, true);
 });
+
+test("grabadora: video con la cámara de NOVA", () => {
+  for (const t of ["graba video con la cámara", "Graba con la cámara", "empieza a grabar la cámara", "record with the camera"]) assert.equal(ordenDeGrabar(t), "camara", t);
+  assert.equal(ordenDeGrabar("graba la pantalla"), "pantalla");
+  assert.equal(ordenDeGrabar("graba el video"), null);
+  // mp4 primero (se comparte y se edita mejor); si el aparato no lo da, webm
+  assert.equal(mimeDeGrabacion("camara", () => true), "video/mp4;codecs=avc1.42E01E,mp4a.40.2");
+  assert.equal(mimeDeGrabacion("camara", (m) => m.startsWith("video/webm")), "video/webm;codecs=vp9,opus");
+  assert.equal(mimeDeGrabacion("camara", (m) => !m.includes("avc1")), "video/webm;codecs=vp9,opus"); // un mp4 sin H.264 no sirve para compartir
+  assert.equal(mimeDeGrabacion("camara", (m) => m === "video/mp4"), "video/mp4");
+  const f = new Date(2026, 11, 15, 20, 5);
+  assert.equal(nombreDeGrabacion("camara", "video/mp4", f), "camara-2026-12-15-2005.mp4");
+  assert.equal(nombreDeGrabacion("camara", "video/webm;codecs=vp9,opus", f), "camara-2026-12-15-2005.webm");
+  assert.equal(tituloDeGrabacion("camara", 42), "Video de la cámara · 0:42");
+  assert.ok(MAX_SEGUNDOS.camara >= 60 && MAX_SEGUNDOS.camara <= 120);
+});

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_SEGUNDOS, mimeDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 
-// Grabadora de NOVA: conecta el micrófono o la pantalla con el grabador del navegador (reglas en lib/grabadora.ts).
+// Grabadora de NOVA: conecta el micrófono, la pantalla o la cámara de NOVA con el grabador del navegador (reglas en lib/grabadora.ts).
 
 type Opciones = {
   // La grabación terminó y hay algo que guardar
@@ -48,13 +48,19 @@ export function useGrabadora(o: Opciones) {
     return { stream: new MediaStream([...pant.getVideoTracks(), ...salida.stream.getAudioTracks()]), pistas, mezcla };
   }
 
-  // Debe llamarse desde un toque: la pantalla solo se comparte así
-  const iniciar = async (tipo: TipoGrabacion) => {
-    if (s.current) return;
+  // Debe llamarse desde un toque: la pantalla solo se comparte así.
+  // `camara`: lo que ve la cámara de NOVA (y el micrófono), ya encendida; se graba sin pedir permisos otra vez.
+  const iniciar = async (tipo: TipoGrabacion, camara?: MediaStream | null) => {
+    if (s.current) return camara?.getTracks().forEach((t) => t.stop());
+    if (tipo === "camara" && !camara?.getVideoTracks().length) {
+      camara?.getTracks().forEach((t) => t.stop());
+      return op.current.alFallar("Enciende la cámara de NOVA para grabar video: toca «Cámara» y luego «Grabar video».");
+    }
     if (tipo === "pantalla" && !puedeGrabarPantalla()) return op.current.alFallar("Este aparato no puede grabar la pantalla desde el navegador. Funciona en computadora, con Chrome o Edge.");
     let fuente: { stream: MediaStream; pistas: MediaStreamTrack[]; mezcla: AudioContext | null };
     try {
       if (tipo === "pantalla") fuente = await pantalla();
+      else if (tipo === "camara") fuente = { stream: camara!, pistas: camara!.getTracks(), mezcla: null };
       else {
         const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         fuente = { stream: mic, pistas: mic.getTracks(), mezcla: null };
@@ -78,15 +84,21 @@ export function useGrabadora(o: Opciones) {
     }, 500) };
     s.current = a;
     rec.ondataavailable = (e) => e.data.size > 0 && trozos.push(e.data);
-    rec.onstop = () => {
+    rec.onstop = async () => {
       const seg = (Date.now() - a.desde) / 1000;
       soltar(a);
       s.current = null;
       setGrabando(null);
       setSegundos(0);
-      const blob = new Blob(trozos, { type: rec.mimeType || mime || (tipo === "voz" ? "audio/webm" : "video/webm") });
-      if (blob.size > 0) op.current.alTerminar({ tipo, blob, segundos: seg });
-      else op.current.alFallar("La grabación salió vacía. Inténtalo otra vez.");
+      let blob = new Blob(trozos, { type: rec.mimeType || mime || (tipo === "voz" ? "audio/webm" : "video/webm") });
+      if (blob.size <= 0) return op.current.alFallar("La grabación salió vacía. Inténtalo otra vez.");
+      // El webm del navegador sale sin duración (no deja adelantar ni lo mide el editor): se le pone la real
+      if (tipo === "camara" && blob.type.includes("webm")) {
+        blob = await import("fix-webm-duration")
+          .then((m) => m.default(blob, seg * 1000, { logger: false }))
+          .catch(() => blob);
+      }
+      op.current.alTerminar({ tipo, blob, segundos: seg });
     };
     // «Dejar de compartir» del navegador también termina y guarda la grabación
     fuente.stream.getVideoTracks().forEach((t) => (t.onended = detener));

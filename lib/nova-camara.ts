@@ -80,7 +80,8 @@ export type PartesDeGiro<T> = {
   camaras: () => Promise<CamaraDetectada[]>;
   esperar: (ms: number) => Promise<void>;
 };
-const ANCHO_NOVA = { width: { ideal: 640 } };
+// Ancho que se le pide a la cámara: alcanza para grabar video; a NOVA se le manda reducido a 640
+const ANCHO_NOVA = { width: { ideal: 1280 } };
 
 // Abre la otra cámara. `anterior` es la que estaba encendida (ya apagada). Orden:
 // 1) la del lado pedido, de verdad (celulares); 2) si el aparato no distingue lados o devolvió la misma
@@ -142,6 +143,8 @@ export function motivoDeCamara(nombre: string): string {
       return "No encuentro ninguna cámara en este aparato. Conecta una o revisa que no esté apagada, y vuelve a tocar «Cámara».";
     case "SinSoporte":
       return "Este navegador no deja usar la cámara desde la página. Prueba con Chrome o Safari actualizados.";
+    case "SinCupo":
+      return "NOVA en vivo no está disponible en este momento (se acabó su cupo de hoy o está saturada), y la cámara solo funciona con ella. Inténtalo más tarde.";
     case "SinNova":
       return "No pude conectar con NOVA en vivo, y la cámara solo funciona mientras hablas con ella. Toca «En vivo» otra vez.";
     default:

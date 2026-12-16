@@ -370,7 +370,7 @@ export function useNovaLive(o: Opciones) {
         return null;
       }
     };
-    let abierta = (await probar({ facingMode: facingDe(ladoCam.current), width: { ideal: 640 } })) ?? (falla === "NotAllowedError" ? null : await probar(true));
+    let abierta = (await probar({ facingMode: facingDe(ladoCam.current), width: { ideal: 1280 } })) ?? (falla === "NotAllowedError" ? null : await probar(true));
     if (!abierta && estaOcupada(falla)) {
       const otras = camarasDe(await navigator.mediaDevices.enumerateDevices().catch(() => []));
       for (const c of otras) {
@@ -398,6 +398,14 @@ export function useNovaLive(o: Opciones) {
       lienzo.getContext("2d")?.drawImage(el, 0, 0, lienzo.width, lienzo.height);
       mandar(mensajeFoto(lienzo.toDataURL("image/jpeg", 0.7).split(",")[1] ?? ""));
     }, 1000);
+  };
+
+  // Para grabar video con la cámara de NOVA: copia de lo que ve la cámara y, en la plática de voz, del micrófono.
+  // Son copias: quien graba las suelta al terminar, sin apagar la cámara ni cortar la plática. null = cámara apagada.
+  const flujoDeCamara = (): MediaStream | null => {
+    const a = s.current;
+    if (!a.cam) return null;
+    return new MediaStream([...a.cam.getVideoTracks(), ...(a.mic?.getAudioTracks() ?? [])].map((t) => t.clone()));
   };
 
   // Una foto que la persona adjuntó: NOVA la ve (dataUrl en JPEG). conAviso: además se le pide que diga qué ve
@@ -428,5 +436,5 @@ export function useNovaLive(o: Opciones) {
 
   useEffect(() => () => terminar(), [terminar]);
 
-  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, errorCamara, alternarCamara, ponerLadoCamara, video, avisar, mostrar, leerNivel };
+  return { estado, activa: estado !== "apagada", enVoz, ocupada, activarVoz, escribir, iniciar, terminar, silencio, alternarSilencio, camara, errorCamara, alternarCamara, ponerLadoCamara, flujoDeCamara, video, avisar, mostrar, leerNivel };
 }
