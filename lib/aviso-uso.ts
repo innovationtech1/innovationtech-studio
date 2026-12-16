@@ -23,6 +23,7 @@ const NOMBRE_AVISO: Record<Contador, string> = {
   voces: "voces",
   subtitulos: "subtítulos",
   tomas_ia: "tomas con IA",
+  minutos_nova: "minutos de NOVA en vivo",
 };
 export const textoAviso80 = (c: Contador) => `Ya usaste el 80% de tus ${NOMBRE_AVISO[c]} de este mes.`;
 
@@ -33,6 +34,7 @@ const NOMBRE_CORTO: Record<Contador, string> = {
   voces: "voces",
   subtitulos: "subtítulos",
   tomas_ia: "tomas con IA",
+  minutos_nova: "minutos de NOVA en vivo",
 };
 
 // «Creativo · +500 textos y +150 imágenes · $5», armado con lo que hoy trae el paquete.

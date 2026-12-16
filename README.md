@@ -197,6 +197,7 @@ Cada plan trae una cantidad de usos **al mes** (no por día). Se reinicia el **d
 | Voces | 2 | 0 | 250 |
 | Subtítulos | 2 | 0 | 250 |
 | Tomas con IA (video) | 1 | 0 | 20 |
+| Minutos de NOVA en vivo (plática de voz) | 5 | 60 | 300 |
 
 Quien conecta su **propia clave de Cloudflare** no gasta nada de esto: ese uso no se cuenta.
 

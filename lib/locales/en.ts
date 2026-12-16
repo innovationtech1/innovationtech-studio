@@ -2016,6 +2016,8 @@ export const EN: Record<string, string> = {
   "Grabando tu pantalla": "Recording your screen",
   "Quedó guardado en tu Galería.": "It's saved in your Gallery.",
   "Grabando video con la cámara": "Recording video with the camera",
+  "Se acabaron tus minutos de NOVA en vivo. Puedes seguir escribiéndole a NOVA.": "You're out of NOVA live minutes. You can keep writing to NOVA.",
+  "Minutos de NOVA en vivo": "NOVA live minutes",
   "La cámara solo funciona mientras hablas en vivo con NOVA.": "The camera only works while you talk live with NOVA.",
   "NOVA en vivo no está disponible en este momento (se acabó su cupo de hoy o está saturada), y la cámara solo funciona con ella. Inténtalo más tarde.": "NOVA live isn't available right now (today's quota ran out or it's overloaded), and the camera only works with it. Try again later.",
   "Video de la cámara": "Camera video",

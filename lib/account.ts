@@ -2,6 +2,7 @@ import "server-only";
 import { firestoreStore, type AccountStore, type Reserva } from "./account-store";
 import { stripeModoLive } from "./stripe-server";
 import { verifyIdToken } from "./verify-token";
+import { avisoSinMinutos } from "./nova-minutos";
 import { descifrarClave, llaveDeEntorno, type ClaveIA } from "./cifrado";
 import {
   estadoEfectivo,
@@ -65,6 +66,7 @@ const NOMBRE_CONTADOR: Record<Contador, string> = {
   voces: "voces",
   subtitulos: "subtítulos",
   tomas_ia: "tomas con IA",
+  minutos_nova: "minutos de NOVA en vivo",
 };
 
 // «1 de diciembre»: día y mes en español, en la hora de Chicago
@@ -180,7 +182,11 @@ export async function requireAccess(
     const fecha = formatoFecha.format(inicioMesSiguienteChicago(ahora));
     const mensaje =
       plan === "prueba"
-        ? "Llegaste al límite de la prueba. Elige un plan para seguir creando."
+        ? contador === "minutos_nova"
+          ? avisoSinMinutos("prueba", tope, fecha, negocio.duenoUid === uid)
+          : "Llegaste al límite de la prueba. Elige un plan para seguir creando."
+        : contador === "minutos_nova"
+          ? avisoSinMinutos(plan, tope, fecha, negocio.duenoUid === uid)
         : contador === "tomas_ia" && tope === 0
           ? // Básico no trae tomas al mes: «espera al día 1» no aplica
             negocio.duenoUid === uid

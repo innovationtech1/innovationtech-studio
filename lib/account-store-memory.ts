@@ -33,7 +33,7 @@ export type MemoryStore = AccountStore & {
   eventoMarcado(id: string): boolean;
 };
 
-const vacio = (): Uso => ({ textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0 });
+const vacio = (): Uso => ({ textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
 const copia = <T>(v: T): T => structuredClone(v);
 
 export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {

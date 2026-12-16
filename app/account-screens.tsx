@@ -734,6 +734,7 @@ const CONTADORES: [keyof CuentaConNegocio["uso"], string][] = [
   ["voces", "Voces"],
   ["subtitulos", "Subtítulos"],
   ["tomas_ia", "Tomas con IA"],
+  ["minutos_nova", "Minutos de NOVA en vivo"],
 ];
 
 export function MiCuenta({

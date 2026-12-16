@@ -199,7 +199,7 @@ test("esPaquete", () => {
   assert.equal(esPaquete(undefined), false);
 });
 test("DEFAULT_CONFIG: topes mensuales y paquetes", () => {
-  assert.deepEqual(DEFAULT_CONFIG.limitesMes.pro, { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20 });
+  assert.deepEqual(DEFAULT_CONFIG.limitesMes.pro, { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20, minutos_nova: 300 });
   assert.deepEqual(DEFAULT_CONFIG.paquetes.creativo.contenido, { textos: 500, imagenes: 150 });
   assert.equal(DEFAULT_CONFIG.paquetes.creativo.monto, 5);
   assert.deepEqual(DEFAULT_CONFIG.paquetes.creativo.planes, ["basico", "pro"]);

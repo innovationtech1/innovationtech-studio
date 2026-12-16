@@ -119,6 +119,7 @@ const NOMBRES: Record<string, [string, string]> = {
   voces: ["Voces en off", "Voiceovers"],
   subtitulos: ["Subtítulos", "Subtitles"],
   tomas_ia: ["Tomas de video con IA", "AI video shots"],
+  minutos_nova: ["Minutos de NOVA en vivo (plática de voz)", "NOVA live minutes (voice chat)"],
 };
 const PLANES: Record<string, [string, string]> = {
   prueba: ["Prueba gratis", "Free trial"],

@@ -37,7 +37,7 @@ const origenTexto = (f: FilaNegocio) => (f.negocio.origen === "stripe" ? "Tarjet
 const venceTexto = (f: FilaNegocio) =>
   f.negocio.origen === "manual" && f.negocio.pagadoHasta !== undefined ? fechaCorta(f.negocio.pagadoHasta) : "—";
 const usoTexto = (u: FilaNegocio["usoMes"]) =>
-  `${u.textos} textos · ${u.imagenes} imágenes · ${u.voces} voces · ${u.subtitulos} subtítulos · ${u.tomas_ia ?? 0} tomas con IA`;
+  `${u.textos} textos · ${u.imagenes} imágenes · ${u.voces} voces · ${u.subtitulos} subtítulos · ${u.tomas_ia ?? 0} tomas con IA · ${u.minutos_nova ?? 0} min de NOVA en vivo`;
 
 const CONTADORES: [Contador, string][] = [
   ["textos", "textos"],
@@ -45,6 +45,7 @@ const CONTADORES: [Contador, string][] = [
   ["voces", "voces"],
   ["subtitulos", "subtítulos"],
   ["tomas_ia", "tomas con IA"],
+  ["minutos_nova", "minutos de NOVA en vivo"],
 ];
 const PAQUETES: Record<PaqueteId, string> = { creativo: "Creativo", voz: "Voz", video: "Video" };
 // «500 textos · 150 imágenes» (solo lo que tiene); con signo para el historial: «+500 textos, +150 imágenes»
@@ -821,7 +822,7 @@ function FormQuitar({
   onCancelar: () => void;
   onEnviar: (c: Record<string, unknown>) => Promise<void>;
 }) {
-  const [cantidades, setCantidades] = useState<Record<Contador, string>>({ textos: "", imagenes: "", voces: "", subtitulos: "", tomas_ia: "" });
+  const [cantidades, setCantidades] = useState<Record<Contador, string>>({ textos: "", imagenes: "", voces: "", subtitulos: "", tomas_ia: "", minutos_nova: "" });
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
 

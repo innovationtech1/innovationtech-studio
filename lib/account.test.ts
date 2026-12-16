@@ -505,3 +505,21 @@ test("la ruta vieja de Replicate (video_ia sin contador de tomas) sigue siendo s
   const a = await requireAccess(req(), { herramienta: "video_ia", clavePropia: true }, { store: prueba, verify, now: AHORA });
   assert.ok(!a.ok && a.codigo === "PLAN");
 });
+
+test("minutos de NOVA en vivo: básico con sus 60 usados → 429 LIMITE con el aviso propio", async () => {
+  const store = tienda({}, { [`n1_${MES}`]: { minutos_nova: 60 } });
+  const a = await requireAccess(req(), { herramienta: "asistente", contador: "minutos_nova", clavePropia: false }, { store, verify, now: AHORA });
+  assert.ok(!a.ok);
+  if (a.ok) return;
+  assert.equal(a.status, 429);
+  assert.equal(a.codigo, "LIMITE");
+  assert.match(a.mensaje, /60 minutos de NOVA en vivo/);
+  assert.match(a.mensaje, /escribiéndole a NOVA/);
+});
+
+test("minutos de NOVA en vivo: con minutos disponibles se cuenta uno", async () => {
+  const store = tienda({}, { [`n1_${MES}`]: { minutos_nova: 59 } });
+  const a = await requireAccess(req(), { herramienta: "asistente", contador: "minutos_nova", clavePropia: false }, { store, verify, now: AHORA });
+  assert.ok(a.ok);
+  assert.equal((await store.getUso("n1", MES)).minutos_nova, 60);
+});
