@@ -1723,3 +1723,10 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nube-estado.si svg { color: var(--signal); }
 
 .nova-panel-aviso { color: #ffd98a; }
+
+@media (min-width: 1280px) {
+  /* Simetría: «NOVA Voz» y «Tus videos» miden lo mismo (media columna cada una). Si a NOVA no le cabe todo en su
+     mitad (ventana bajita), toma lo que necesita y «Tus videos» se ajusta. Con la cámara encendida manda la cámara. */
+  .nova-lado:has(.nova-videos):not(:has(.nova-panel-voz.con-camara)) .nova-panel-voz { flex: 1 1 0; min-height: min-content; align-content: space-between; }
+  .nova-lado:has(.nova-videos):not(:has(.nova-panel-voz.con-camara)) .nova-videos { flex: 1 1 0; }
+}
