@@ -28,6 +28,7 @@ export type Clip = {
   tipo: "foto" | "toma" | "video"; // toma = foto animada con IA (5 s); video = video propio
   image: string; // data URL o enlace de la foto (en un video, su cuadro de portada)
   imageId?: string; // la foto guardada en el dispositivo
+  deIA?: boolean; // la foto de este clip la creó la IA para un video (no es una foto de la persona): un video NUEVO la cambia
   loading?: boolean;
   caption: string; // texto en pantalla
   prompt: string; // con qué se pide la imagen a la IA
@@ -101,6 +102,7 @@ export function normalizarClips(guardado: unknown, segundosViejos: number = FOTO
       segundos: acotar(v.segundos, acotar(segundosViejos)),
     };
     if (typeof v.imageId === "string" && v.imageId) clip.imageId = v.imageId;
+    if (v.deIA === true && (clip.image || clip.imageId)) clip.deIA = true;
     if (typeof v.movimiento === "string" && v.movimiento) clip.movimiento = v.movimiento;
     if (clip.tipo === "toma") {
       if (typeof v.trabajoId === "string" && v.trabajoId) clip.trabajoId = v.trabajoId;
