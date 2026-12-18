@@ -1763,3 +1763,6 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
   .nova-lado .nova-panel-camara-ajustes .nova-panel-video { flex: 1 1 calc(50% - 4px); white-space: nowrap; }
   .nova-lado .nova-panel-camara-ajustes .nova-panel-video.grabando { flex: 1 1 100%; }
 }
+
+/* Respaldar todo en Drive (Galería) */
+.respaldo-drive { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; font-size: 14px; }

@@ -1,0 +1,48 @@
+// «Respaldar todo en Drive»: un toque en la Galería sube al Google Drive de la persona lo que aún no ha respaldado
+// desde este aparato. Aquí va solo la lógica (qué falta, con qué nombre y qué queda anotado); la pantalla está en
+// app/respaldo-drive.tsx. Lo ya respaldado se anota por id en el aparato, para no subirlo dos veces.
+
+export type ElementoRespaldo = { id?: string; kind: "imagen" | "video" | "voz" | "pantalla"; date: string; mime?: string };
+
+export const CLAVE_RESPALDO = "drive:respaldados";
+export const MAX_ANOTADOS = 3000; // ids que se recuerdan; al pasar de ahí se olvidan los más viejos
+
+// Lo anotado en el aparato, tolerando basura
+export function leerAnotados(crudo: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(crudo ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x).slice(-MAX_ANOTADOS) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Anota uno más (sin repetir) y devuelve lo que se guarda
+export function anotar(anotados: string[], id: string): string[] {
+  return anotados.includes(id) ? anotados : [...anotados, id].slice(-MAX_ANOTADOS);
+}
+
+// Lo que falta por respaldar, de lo más viejo a lo más nuevo (lo que no tiene id no se puede anotar: no entra)
+export function pendientes<T extends ElementoRespaldo>(elementos: T[], anotados: string[]): T[] {
+  const hechos = new Set(anotados);
+  return elementos.filter((e) => !!e.id && !hechos.has(e.id)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const EXT: Record<ElementoRespaldo["kind"], (mime: string) => string> = {
+  imagen: (m) => (m.includes("png") ? "png" : m.includes("webp") ? "webp" : "jpg"),
+  video: (m) => (m.includes("webm") ? "webm" : "mp4"),
+  pantalla: (m) => (m.includes("webm") ? "webm" : "mp4"),
+  voz: (m) => (m.includes("mp4") ? "m4a" : "webm"),
+};
+
+// El nombre en Drive lleva la fecha y la hora, para que no queden veinte archivos llamados igual:
+// «innovationtech-video-2026-12-17-2130.mp4»
+export function nombreDeRespaldo(e: ElementoRespaldo, mime = e.mime ?? ""): string {
+  const d = new Date(e.date);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const marca = Number.isNaN(d.getTime()) ? "" : `-${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}`;
+  return `innovationtech-${e.kind}${marca}.${EXT[e.kind](mime)}`;
+}
+
+// Lo que dice el botón y el aviso mientras sube
+export const textoAvance = (hechos: number, total: number, pct: number): string => `${Math.min(hechos + 1, total)} / ${total} · ${Math.max(0, Math.min(100, Math.round(pct)))}%`;
