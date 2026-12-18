@@ -4,6 +4,7 @@
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
 import { sinCrearImagen, imagenPedida } from "./nova-sugerencias";
+import { sinHerramienta } from "./nova-herramientas";
 
 export type AccionFoto = { tipo: "editar"; pedido: string } | { tipo: "mejorar" } | { tipo: "idea"; prompt: string };
 
@@ -29,7 +30,8 @@ export function accionDeFoto(texto: string): AccionFoto | null {
 // La respuesta sin líneas de acción (ni «CREAR IMAGEN:»). Mientras el texto va llegando también quita la etiqueta
 // a medias («EDITAR FO»), para que nunca se alcance a ver ni a leer en voz alta.
 export function sinAcciones(texto: string): string {
-  const limpio = sinCrearImagen(texto).replace(LINEAS, "");
+  // También la línea «USAR HERRAMIENTA: …» del modelo de respaldo (lib/nova-herramientas.ts)
+  const limpio = sinHerramienta(sinCrearImagen(texto).replace(LINEAS, ""));
   const corte = limpio.lastIndexOf("\n") + 1;
   const ultima = limpio.slice(corte).replace(/^[ \t*_>-]+/, "");
   const aMedias = ultima.length >= 4 && ultima === ultima.toUpperCase() && ETIQUETAS.some((e) => e.startsWith(ultima));
