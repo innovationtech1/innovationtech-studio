@@ -36,6 +36,7 @@ import { extract, phrases } from "@/lib/phrases";
 import { BotonCuenta, BotonPlanes, CUENTAS_ON, MejorarPro, ProTag, useCuenta } from "./account-context";
 import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
+import RespaldoDrive from "./respaldo-drive";
 import PublicarTexto from "./texto-adjunto";
 import VideoVivo from "./video-vivo";
 import MisTomas from "./mis-tomas";
@@ -1627,6 +1628,8 @@ function Gallery({
       )}
       {nube.activa && nube.error && <div className="error">{tr(nube.error)}</div>}
       {storeError && <div className="error">{storeError}</div>}
+      {/* Un toque respalda en el Google Drive de la persona todo lo que falte (app/respaldo-drive.tsx) */}
+      <RespaldoDrive items={items} alSubir={(a) => (subiendoDrive.current = a)} />
 
       <div className="seg" style={{ marginBottom: 12 }}>
         <button className={filter === "todo" ? "active" : ""} onClick={() => setFilter("todo")}>
