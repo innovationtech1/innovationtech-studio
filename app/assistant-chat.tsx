@@ -39,6 +39,8 @@ import { Mic, MoreHorizontal, Camera,
 } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
 import { llevaLogo, ponerLogo } from "@/lib/nova-logo";
+import { limpiarCoordenadas } from "@/lib/clima";
+import { ubicacionDelAparato } from "@/lib/clima-cliente";
 import type { CuentaNova } from "@/lib/nova";
 import { friendlyError } from "@/lib/errors";
 import { toDataUrl } from "@/lib/media-store";
@@ -1055,6 +1057,21 @@ export default function AssistantChat({
       if (tipo === "pantalla" && !puedeGrabarPantalla())
         return { ok: true, nota: "En este teléfono la página no puede grabar la pantalla. Dile que la grabe con la grabadora de su teléfono y que toque el botón «Subir grabación» que apareció para guardarla en Studio." };
       return { ok: true, nota: "En pantalla apareció el botón para empezar. Dile que lo toque; al terminar, llega un mensaje [Studio]." };
+    }
+    if (nombre === "dar_clima") {
+      // La ciudad que nombró (coordenadas que da NOVA) o, si no nombró ninguna, la ubicación del aparato
+      const dadas = limpiarCoordenadas(args.latitud, args.longitud);
+      const c = dadas && !(dadas.lat === 0 && dadas.lon === 0) ? dadas : await ubicacionDelAparato();
+      if (!c) return { error: "No se pudo saber dónde está la persona (no dio permiso de ubicación o su aparato no la tiene). Pregúntale de qué ciudad quiere el clima y llama otra vez a dar_clima con las coordenadas de esa ciudad." };
+      try {
+        const res = await fetch("/api/nova/clima", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) return { error: typeof data?.error === "string" ? data.error : "No se pudo consultar el clima." };
+        const { ok: _ok, ...clima } = data;
+        return { ok: true, clima, nota: "Dilo en una o dos frases y en el idioma de la persona (los textos vienen en inglés): temperatura en °F, cómo está el cielo y si va a llover. Si hay avisos, menciónalos. Da °C solo si lo pide. Si viene al caso, propón una idea de contenido para su negocio según el clima." };
+      } catch {
+        return { error: "No se pudo consultar el clima. Que lo intente de nuevo en un momento." };
+      }
     }
     if (nombre === "detener_grabacion") {
       if (!grabadora.grabando) return { error: "No hay ninguna grabación en curso." };
