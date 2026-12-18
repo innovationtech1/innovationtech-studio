@@ -40,6 +40,7 @@ import { Mic, MoreHorizontal, Camera,
 import { Brand, brandContext } from "@/lib/brand";
 import { llevaLogo, ponerLogo } from "@/lib/nova-logo";
 import { limpiarCoordenadas } from "@/lib/clima";
+import { HERRAMIENTAS_RESPALDO, herramientaPedida, mensajeResultado } from "@/lib/nova-herramientas";
 import { ubicacionDelAparato } from "@/lib/clima-cliente";
 import type { CuentaNova } from "@/lib/nova";
 import { friendlyError } from "@/lib/errors";
@@ -726,6 +727,8 @@ export default function AssistantChat({
     [],
   );
 
+  // Las herramientas de NOVA (se definen más abajo): el modelo de respaldo usa las mismas que el cerebro en vivo
+  const herramientaLiveRef = useRef<(nombre: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>>(async () => ({ error: "Las herramientas aún no están listas." }));
   async function send(text: string, base?: Msg[], atajo?: string, conversar = false) {
     if (streaming || viendoFoto) return;
     if (fraseSonando.current) callar(); // la bienvenida se calla en cuanto empieza la conversación
@@ -910,6 +913,8 @@ export default function AssistantChat({
       const decision = queHacer(accion, !!ref, fotoSola);
       const pedido = decision === "nada" && !fotoSola ? imagenPedida(out) : null;
       // ¿Con su logo? Lo pidió ahora, o la imagen anterior ya lo llevaba y no pidió quitarlo
+      // ¿Pidió una herramienta de Studio (clima, abrir una sección…)? Solo si no pidió ya una imagen, una foto o un video
+      const usar = decision === "nada" && !pedido && !ordenDir && !fotoSola ? herramientaPedida(out) : null;
       const conLogo = !!brand.logo && llevaLogo({ pedido: content, anteriorConLogo: [...history].reverse().find((m) => m.imagen)?.imagen?.conLogo });
       // Al crear o editar una imagen, en el chat queda solo una confirmación corta (ejecución directa)
       const editaFoto = decision === "ejecutar" && accion?.tipo !== "idea";
@@ -934,6 +939,49 @@ export default function AssistantChat({
         const imagen: ImagenChat = { estado: "creando", prompt: pedido, id: newId(), ...(conLogo ? { conLogo } : {}) };
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void crearImagen(id, history.length, imagen);
+      }
+      if (usar) {
+        // Una sola caja de herramientas (lib/nova-herramientas.ts): el respaldo usa la MISMA que el cerebro en vivo
+        out = sinAcciones(out) || tr("Va.");
+        limpio = out;
+        const conVa: Msg[] = [...history, { role: "assistant", content: out }];
+        saveMessages(id, conVa);
+        charla.current = { id, messages: conVa };
+        const resultado = await herramientaLiveRef.current(usar.nombre, usar.args);
+        if (HERRAMIENTAS_RESPALDO[usar.nombre].resultado) {
+          // El resultado vuelve a NOVA (no se ve en el chat) y su respuesta toma el lugar del «Va.»
+          const res2 = await fetch("/api/chat", {
+            method: "POST",
+            signal: ctrl.signal,
+            headers:
+              settings.textProvider === "cloudflare"
+                ? { "content-type": "application/json", ...cfHeaders }
+                : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
+            body: JSON.stringify({
+              messages: [...history.map((m) => ({ role: m.role, content: m.content })), { role: "assistant", content: out }, { role: "user", content: mensajeResultado(usar.nombre, resultado) }],
+              brand: brandContext(brand),
+              provider: settings.textProvider,
+              model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
+              nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}) },
+            }),
+          });
+          if (!res2.ok || !res2.body) {
+            const data = await res2.json().catch(() => ({}));
+            throw new Error(data.error || `Error ${res2.status}`);
+          }
+          const lector = res2.body.getReader();
+          let dicho = "";
+          for (;;) {
+            const { done, value } = await lector.read();
+            if (done) break;
+            dicho += dec.decode(value, { stream: true });
+            saveMessages(id, [...history, { role: "assistant", content: dicho }]);
+          }
+          out = sinAcciones(dicho) || (typeof resultado.error === "string" ? tr(resultado.error) : tr("No pude consultar eso. Intenta de nuevo."));
+          limpio = out;
+          saveMessages(id, [...history, { role: "assistant", content: out }]);
+          if (dichoHasta >= 0) dichoHasta = 0; // ya dijo «Va.»: lo nuevo se agrega completo a la voz
+        } else if (typeof resultado.error === "string") agregarDeNova(tr(resultado.error));
       }
       if (ordenDir) {
         videoEnCurso.current = 2;
@@ -1164,6 +1212,7 @@ export default function AssistantChat({
     }
     return { error: `No existe la herramienta ${nombre}.` };
   };
+  herramientaLiveRef.current = herramientaLive;
   const live = useNovaLive({
     pedir: async () => {
       const res = await fetch("/api/nova-live", {
