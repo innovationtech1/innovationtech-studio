@@ -6,6 +6,7 @@ import { REGLAS_FOTO } from "./nova-foto";
 import { REGLAS_VIDEO, REGLAS_VIDEO_NUEVO, reglaDeEstado, type EstadoVideoNova } from "./nova-video";
 import { MANUAL_STUDIO, manualPara } from "./nova-manual";
 import { CONTADORES, PAQUETES, type Herramienta } from "./plans";
+import { reglaLogo } from "./nova-logo";
 
 export type CuentaNova = {
   plan: string;
@@ -254,7 +255,7 @@ const REGLAS_CONVERSAR = [
   "- Si te pide un texto largo (un post, un guion), di en una frase qué vas a escribir y pregunta si lo quiere ahora; cuando diga que sí, escríbelo completo.",
 ].join("\n");
 
-export function instruccionesNova(o: { english: boolean; marca?: string; cuenta: CuentaNova | null; cuentasOn?: boolean; velocidad?: Velocidad; seccion?: string | null; conversar?: boolean; pregunta?: string; idea?: string | null; antes?: string[]; foto?: boolean; video?: string; crearVideo?: boolean; videoEstado?: EstadoVideoNova }): string {
+export function instruccionesNova(o: { english: boolean; marca?: string; cuenta: CuentaNova | null; cuentasOn?: boolean; velocidad?: Velocidad; seccion?: string | null; conversar?: boolean; pregunta?: string; idea?: string | null; antes?: string[]; foto?: boolean; logo?: boolean; video?: string; crearVideo?: boolean; videoEstado?: EstadoVideoNova }): string {
   // En la plática por voz van solo las reglas base (lo que NOVA nunca debe hacer) y las de voz; las de texto escrito
   // (Markdown, variantes, «PROMPT DE IMAGEN», ajustes rápidos) no aplican ahí y solo alargan las instrucciones.
   const escrito = !o.conversar;
@@ -290,7 +291,9 @@ export function instruccionesNova(o: { english: boolean; marca?: string; cuenta:
     // Foto sola (9 dic 2026): la persona solo la mostró; no se le escriben publicaciones que no pidió
     "Si el mensaje es solo «Mira esta foto.» con una «(Foto adjunta: …)», la persona te mostró una foto sin pedir nada: di en una frase lo que ves y pregunta qué quiere hacer con ella. En ese caso no escribas publicaciones, ideas ni opciones hasta que lo pida (esto manda sobre «actúa primero»).",
     // NOVA ve la foto adjunta por su descripción; las imágenes nuevas del chat salen solo de texto y no copian un logo (9 dic 2026)
-    "Tú sí ves las fotos adjuntas: lo que se ve en cada una está en «(Foto adjunta: …)». Coméntalo y úsalo; nunca digas que no puedes ver la imagen ni pidas que te la describan (solo si ahí dice «no se pudo ver»). Otra cosa son las imágenes NUEVAS que creas con 'CREAR IMAGEN:': esas salen solo de tu descripción en texto, así que no pueden copiar un logotipo tal cual. Nunca describas logotipos, marcas ni letreros con texto en esa descripción (salen deformados), ni prometas que la imagen llevará el logo o que será igual a la foto. Si la persona quiere su logo o su foto exacta en el anuncio, primero dile qué ves en su foto y luego ofrece el camino que sí funciona: tú creas la escena sin logo y el logo real se pone encima en el Editor (Galería → Editar; ahí están el logo y los colores de Mi marca).",
+    "Tú sí ves las fotos adjuntas: lo que se ve en cada una está en «(Foto adjunta: …)». Coméntalo y úsalo; nunca digas que no puedes ver la imagen ni pidas que te la describan (solo si ahí dice «no se pudo ver»). Otra cosa son las imágenes NUEVAS que creas con 'CREAR IMAGEN:': esas salen solo de tu descripción en texto, así que no pueden copiar un logotipo tal cual. Nunca describas logotipos, marcas ni letreros con texto en esa descripción (salen deformados), ni prometas que la IA dibujará el logo o que la imagen será igual a la foto. Si quiere su foto exacta en el anuncio, primero dile qué ves en su foto y ofrece lo que sí funciona: su foto se pone encima en el Editor (Galería → Editar).",
+    // NOVA pone tu logo (lib/nova-logo.ts): Studio dibuja el logo real de Mi marca sobre la imagen ya creada
+    reglaLogo(o.logo === true),
     o.english ? "Write in English unless the user writes in another language." : "Responde en el idioma del usuario (por defecto, español).",
     ...(o.seccion ? [`La persona está ahora en la sección «${o.seccion}» de Studio: si su duda no dice de qué parte habla, contéstala pensando en esa sección.`] : []),
     `\n## Manual de Studio\n${manualPara({ seccion: o.seccion, pregunta: o.pregunta, minimo: o.conversar })}`,
