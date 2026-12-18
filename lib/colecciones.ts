@@ -46,5 +46,6 @@ export function colecciones() {
     secretos: `${p}secretos`,
     galeria: `${p}galeria`,
     galeriaUso: `${p}galeria_uso`,
+    marcas: `${p}marcas`,
   };
 }

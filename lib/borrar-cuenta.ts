@@ -25,6 +25,7 @@ export type DepsBorrar = {
   store?: AccountStore;
   videos?: VideoStore;
   galeria?: Pick<GaleriaStore, "borrarDeNegocio">; // la lista de la Galería en la nube
+  borrarMarca?: (negocioId: string) => Promise<void>; // Mi marca en la nube (lib/marca-nube-store.ts)
   // La Galería en la nube de UNA persona (un miembro que se va): sus archivos y su espacio
   borrarGaleriaPersona?: (negocioId: string, uid: string) => Promise<unknown>;
   now?: number;
@@ -87,6 +88,11 @@ export async function borrarCuenta(
     console.error(`Borrar cuenta: no se pudo borrar la lista de la Galería en la nube (${motivo(e)}).`);
     pendientes.push("galería en la nube");
   });
+  // Mi marca en la nube: el logo y los datos del negocio
+  await d.borrarMarca(negocio.id).catch((e) => {
+    console.error(`Borrar cuenta: no se pudo borrar la marca en la nube (${motivo(e)}).`);
+    pendientes.push("marca en la nube");
+  });
   // Solo las carpetas de ESTA versión: una versión de prueba nunca borra archivos de producción
   const carpetas = (await import("./r2")).carpetasNegocio(negocio.id);
   const sinBorrar = await d.borrarArchivos(carpetas).catch(() => carpetas);
@@ -126,6 +132,7 @@ async function reales(deps: DepsBorrar) {
   return {
     videos: deps.videos ?? (await import("./video-store")).firestoreVideoStore(),
     galeria: deps.galeria ?? (await import("./galeria-nube-store")).firestoreGaleriaStore(),
+    borrarMarca: deps.borrarMarca ?? (async (negocioId: string) => (await import("./marca-nube-store")).firestoreMarcaStore().borrar(negocioId)),
     borrarGaleriaPersona:
       deps.borrarGaleriaPersona ?? (async (negocioId: string, uid: string) => (await import("./galeria-nube")).borrarGaleriaDePersona(negocioId, uid)),
     cancelarStripe:

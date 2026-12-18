@@ -7,7 +7,7 @@ import { clearItems } from "./media-store";
 export const ULTIMO_UID = "studio:ultimoUid";
 const AJUSTES = "its-settings";
 const CLAVES = ["anthropicKey", "replicateKey", "cfAccountId", "cfToken"] as const;
-const MARCA = ["its-brand", "its-logo", "its-accent"];
+const MARCA = ["its-brand", "its-logo", "its-accent", "its-brand-ts", "its-brand-de"];
 
 // Quita solo los campos de claves de los ajustes guardados (lo demás, como el modelo elegido, se queda).
 export function quitarClaves(raw: string | null): string | null {
