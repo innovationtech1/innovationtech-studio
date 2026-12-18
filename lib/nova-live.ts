@@ -17,7 +17,7 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
   {
     name: "crear_imagen",
     description: "Crea una imagen nueva y la muestra en el chat. Úsala cuando la persona pida una imagen, foto, diseño o anuncio.",
-    parameters: { type: "OBJECT", properties: { descripcion: { type: "STRING", description: "Lo que debe verse en la imagen, con detalle, en inglés." } }, required: ["descripcion"] },
+    parameters: { type: "OBJECT", properties: { descripcion: { type: "STRING", description: "Lo que debe verse en la imagen, con detalle, en inglés. Sin logotipos ni letras." }, con_logo: { type: "BOOLEAN", description: "true solo si la persona pidió que la imagen lleve su logo: Studio pone encima su logo real de Mi marca." } }, required: ["descripcion"] },
   },
   {
     name: "crear_video",

@@ -38,6 +38,7 @@ import { Mic, MoreHorizontal, Camera,
   Video,
 } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
+import { llevaLogo, ponerLogo } from "@/lib/nova-logo";
 import type { CuentaNova } from "@/lib/nova";
 import { friendlyError } from "@/lib/errors";
 import { toDataUrl } from "@/lib/media-store";
@@ -130,7 +131,8 @@ async function guardarAudio(llave: string, audio: Blob) {
 // foto: miniatura de la foto que la persona adjuntó. imagen: la que NOVA creó dentro del chat
 // (mini = miniatura que se guarda con la conversación; la imagen completa queda en la Galería).
 // accion: la imagen salió de trabajar con la foto de la persona (lib/nova-foto.ts), no de una descripción. sinReintento: el aviso no es un error que reintentar
-type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean };
+// conLogo: la persona la pidió con su logo; al salir se le dibuja encima el logo real de Mi marca (lib/nova-logo.ts)
+type ImagenChat = { estado: "creando" | "lista" | "error"; prompt: string; id: string; mini?: string; error?: string; accion?: AccionFoto; sinReintento?: boolean; conLogo?: boolean };
 // fotoId: con qué nombre quedó la foto completa en la memoria de esta visita (para que NOVA trabaje con ella)
 // hazlo: mejoras de la revisión del video que van como botones bajo esta respuesta (lib/nova-video.ts)
 type Msg = { role: "user" | "assistant"; content: string; foto?: string; fotoId?: string; imagen?: ImagenChat; hazlo?: Hallazgo[]; video?: { id: string; nombre: string }; grabacion?: { id: string; tipo: TipoGrabacion; nombre: string } };
@@ -593,7 +595,9 @@ export default function AssistantChat({
   }
   // La imagen ya hecha: se guarda completa para esta visita y en la Galería, y se muestra en ese mensaje
   async function terminarImagen(chatId: string, lugar: number, base: ImagenChat, url: string) {
-    const completa = await toDataUrl(url);
+    const sola = await toDataUrl(url);
+    // Con su logo: se dibuja el logo real de Mi marca (gratis, en el navegador). Si no se puede, queda la imagen sola
+    const completa = base.conLogo && brand.logo ? await ponerLogo(sola, brand.logo).catch(() => sola) : sola;
     completas.current.set(base.id, completa);
     onGuardarImagen?.(completa, base.prompt);
     const mini = await dataUrlReducida(completa, LADO_MINI, 0.8).catch(() => completa);
@@ -864,7 +868,7 @@ export default function AssistantChat({
           brand: brandContext(brand),
           provider: settings.textProvider,
           model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}), ...(vid.video || vid.crearVideo ? { videoEstado: estadoVideo.current } : {}) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(atajo ? { atajo } : {}), ...(seccion ? { seccion } : {}), ...(conversar ? { conversar: true } : {}), ...(ref ? { foto: true } : {}), ...(brand.logo ? { logo: true } : {}), ...(vid.video ? { video: vid.video } : {}), ...(vid.crearVideo ? { crearVideo: true } : {}), ...(vid.video || vid.crearVideo ? { videoEstado: estadoVideo.current } : {}) },
         }),
       });
       if (!res.ok || !res.body) {
@@ -903,6 +907,8 @@ export default function AssistantChat({
       const fotoSola = esFotoSola(content);
       const decision = queHacer(accion, !!ref, fotoSola);
       const pedido = decision === "nada" && !fotoSola ? imagenPedida(out) : null;
+      // ¿Con su logo? Lo pidió ahora, o la imagen anterior ya lo llevaba y no pidió quitarlo
+      const conLogo = !!brand.logo && llevaLogo({ pedido: content, anteriorConLogo: [...history].reverse().find((m) => m.imagen)?.imagen?.conLogo });
       // Al crear o editar una imagen, en el chat queda solo una confirmación corta (ejecución directa)
       const editaFoto = decision === "ejecutar" && accion?.tipo !== "idea";
       let limpio = pedido || decision === "ejecutar" ? tr(textoAlActuar(out, editaFoto ? "editar" : "crear")) : sinAcciones(out) || out;
@@ -918,12 +924,12 @@ export default function AssistantChat({
         saveMessages(id, [...history, { role: "assistant", content: out }]);
       } else if (decision === "ejecutar" && accion && ref) {
         out = limpio;
-        const imagen: ImagenChat = { estado: "creando", prompt: accion.tipo === "editar" ? accion.pedido : accion.tipo === "idea" ? accion.prompt : tr("Mejorar calidad"), id: newId(), accion };
+        const imagen: ImagenChat = { estado: "creando", prompt: accion.tipo === "editar" ? accion.pedido : accion.tipo === "idea" ? accion.prompt : tr("Mejorar calidad"), id: newId(), accion, ...(conLogo && accion.tipo === "idea" ? { conLogo } : {}) };
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void hacerConFoto(id, history.length, imagen, ref);
       } else if (pedido) {
         out = limpio;
-        const imagen: ImagenChat = { estado: "creando", prompt: pedido, id: newId() };
+        const imagen: ImagenChat = { estado: "creando", prompt: pedido, id: newId(), ...(conLogo ? { conLogo } : {}) };
         saveMessages(id, [...history, { role: "assistant", content: out, imagen }]);
         void crearImagen(id, history.length, imagen);
       }
@@ -1058,11 +1064,12 @@ export default function AssistantChat({
     if (nombre === "crear_imagen") {
       const prompt = typeof args.descripcion === "string" ? args.descripcion.trim() : "";
       if (!prompt) return { error: "Falta la descripción de la imagen." };
-      const imagen: ImagenChat = { estado: "creando", prompt, id: newId() };
+      const conLogo = args.con_logo === true && !!brand.logo;
+      const imagen: ImagenChat = { estado: "creando", prompt, id: newId(), ...(conLogo ? { conLogo } : {}) };
       const { id, lugar } = anotarLive({ role: "assistant", content: tr("Va, la estoy creando."), imagen });
       try {
         await terminarImagen(id, lugar, imagen, await pedirImagenNueva(prompt, []));
-        return { ok: true, nota: "La imagen ya está en el chat y en la Galería." };
+        return { ok: true, nota: conLogo ? "La imagen ya está en el chat y en la Galería, con su logo real abajo a la derecha." : args.con_logo === true ? "La imagen ya está en el chat y en la Galería, sin logo: todavía no ha subido su logo en Mi marca. Dile que lo suba ahí y Studio lo pondrá solo." : "La imagen ya está en el chat y en la Galería." };
       } catch (e) {
         const error = friendlyError((e as Error).message);
         ponerImagen(id, lugar, { ...imagen, estado: "error", error });
@@ -1148,7 +1155,7 @@ export default function AssistantChat({
         body: JSON.stringify({
           brand: brandContext(brand),
           // lo último de la conversación, para que al abrir (o reabrir) la conexión NOVA siga el hilo
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}), antes: charla.current.messages.slice(-12, -1).map((m) => ({ role: m.role, content: m.content })) },
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}), ...(brand.logo ? { logo: true } : {}), antes: charla.current.messages.slice(-12, -1).map((m) => ({ role: m.role, content: m.content })) },
         }),
       });
       const data = await res.json().catch(() => ({}));

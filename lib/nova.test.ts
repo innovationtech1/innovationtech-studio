@@ -313,8 +313,9 @@ test("imágenes: NOVA no promete copiar el logo ni la foto, y manda a ponerlo en
     const t = instruccionesNova({ english: false, cuenta: CUENTA, conversar });
     assert.match(t, /salen solo de tu descripción/);
     assert.match(t, /Nunca describas logotipos/);
-    assert.match(t, /ni prometas que la imagen llevará el logo/);
-    assert.match(t, /el logo real se pone encima en el Editor/);
+    assert.match(t, /ni prometas que la IA dibujará el logo/);
+    assert.match(t, /lo suba en Mi marca/);
+    assert.match(instruccionesNova({ english: false, cuenta: CUENTA, conversar, logo: true }), /Studio pone encima su logo real de Mi marca/);
     assert.match(t, /cut in half to show the fillings/);
     assert.match(t, /ni 'burger'/);
   }

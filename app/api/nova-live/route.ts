@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
   const english = req.headers.get("x-lang") === "en";
   const cuentasOn = cuentasActivas();
-  const instrucciones = `${instruccionesNova({ english, marca: limpiarMarca(brand), cuenta: cuentasOn ? limpiarCuenta(nova?.cuenta) : null, cuentasOn, velocidad: "rapida", seccion: limpiarSeccion(nova?.seccion), conversar: true })}\n\n${REGLAS_LIVE}
+  const instrucciones = `${instruccionesNova({ english, marca: limpiarMarca(brand), cuenta: cuentasOn ? limpiarCuenta(nova?.cuenta) : null, cuentasOn, velocidad: "rapida", seccion: limpiarSeccion(nova?.seccion), conversar: true, logo: nova?.logo === true })}\n\n${REGLAS_LIVE}
 
 ${PARTES_MANUAL.planes}${nova?.antes ? `\n\n${contextoDeConversacion(nova.antes)}` : ""}`;
   return Response.json({ token: data.name, modelo: MODELO_LIVE, instrucciones }, { headers: { "cache-control": "no-store" } });
