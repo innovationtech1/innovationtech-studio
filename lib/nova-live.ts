@@ -22,7 +22,7 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
   {
     name: "crear_video",
     description: "Le pide al Director de Studio que arme y grabe un video con fotos, textos, voz y música. Úsala cuando la persona pida un video o un reel, o un cambio al video que ya se armó.",
-    parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere." } }, required: ["pedido"] },
+    parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere. Si pide OTRO video, uno diferente o cambiar las imágenes, dilo tal cual: «video nuevo con imágenes nuevas»." } }, required: ["pedido"] },
   },
   {
     name: "mostrar_texto",

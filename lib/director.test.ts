@@ -373,6 +373,39 @@ test("armar: nunca borra un clip con foto aunque pida menos clips", () => {
   assert.equal(costoDe(r.pendientes).imagenes, 0);
 });
 
+// 17 dic 2026: Hector pedía otro video y cambiaban el guion y la voz, pero salían las mismas imágenes.
+test("armar: un video de otro tema cambia las imágenes que la IA creó para el anterior y respeta las fotos de la persona", () => {
+  const deIa = (n: number) => nuevoClip({ image: `data:ia${n}`, prompt: `vieja ${n}`, caption: `viejo ${n}`, deIA: true });
+  const propia = nuevoClip({ image: "data:mia" });
+  const r = aplicar(estado([deIa(1), propia, deIa(2), deIa(3)], { tema: "promo de tortas" }), [armar({ tema: "inauguración de la sucursal" })]);
+  assert.deepEqual(r.estado.clips.map((c) => c.image), ["", "data:mia", "", ""]);
+  assert.deepEqual(r.estado.clips.map((c) => c.caption), ["t1", "t2", "t3", "t4"]);
+  assert.ok(r.estado.clips.every((c) => !c.deIA));
+  // Solo se piden las imágenes de los clips que quedaron vacíos, con las descripciones nuevas
+  assert.deepEqual(r.pendientes.filter((p) => p.tipo === "imagen").map((p) => p.tipo === "imagen" && p.descripcion), ["i1", "i3", "i4"]);
+  assert.ok(r.hecho.includes("Cambiaré las 3 imágenes del video anterior por nuevas"));
+});
+
+test("armar: con el mismo tema las imágenes de la IA se quedan (no se gasta de más); con fotos_nuevas cambian todas las fotos, nunca un video propio", () => {
+  const deIa = nuevoClip({ image: "data:ia", deIA: true });
+  const propia = nuevoClip({ image: "data:mia" });
+  const video = nuevoClip({ tipo: "video", image: "data:portada", archivoId: "v1", duracionOriginal: 12 });
+  const mismo = aplicar(estado([deIa, propia], { tema: "Promo" }), [armar({ tema: "promo", clips: 2, textos: ["a", "b"], imagenes: ["i1", "i2"] })]);
+  assert.deepEqual(mismo.estado.clips.map((c) => c.image), ["data:ia", "data:mia"]);
+  assert.deepEqual(mismo.pendientes.filter((p) => p.tipo === "imagen"), []);
+  const nuevas = aplicar(estado([deIa, propia, video], { tema: "promo" }), [armar({ tema: "promo", clips: 3, textos: ["a", "b", "c"], imagenes: ["i1", "i2", "i3"], fotosNuevas: true })]);
+  assert.deepEqual(nuevas.estado.clips.map((c) => c.image), ["", "", "data:portada"]);
+  assert.equal(nuevas.estado.clips[2].tipo, "video");
+  assert.equal(nuevas.pendientes.filter((p) => p.tipo === "imagen").length, 2);
+});
+
+test("validar: armar acepta fotos_nuevas solo si es verdadero", () => {
+  const si = una({ tipo: "armar", tema: "t", fotos_nuevas: true });
+  assert.ok(si && si.tipo === "armar" && si.fotosNuevas === true);
+  const no = una({ tipo: "armar", tema: "t", fotos_nuevas: false });
+  assert.ok(no && no.tipo === "armar" && no.fotosNuevas === undefined);
+});
+
 test("armar: agrega los clips que falten", () => {
   const r = aplicar(estado([nuevoClip()]), [armar()]);
   assert.equal(r.estado.clips.length, 4);

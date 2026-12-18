@@ -654,7 +654,7 @@ export default function ReelStudio({
   // Escena que vuelve del editor
   useEffect(() => {
     if (!sceneUpdate) return;
-    setClips((s) => s.map((sc, j) => (j === sceneUpdate.scene ? { ...sc, image: sceneUpdate.url, loading: false } : sc)));
+    setClips((s) => s.map((sc, j) => (j === sceneUpdate.scene ? { ...sc, image: sceneUpdate.url, deIA: undefined, loading: false } : sc)));
   }, [sceneUpdate, setClips]);
 
   const canRecord = typeof window === "undefined" ? true : supportedRecording() !== null;
@@ -711,7 +711,8 @@ export default function ReelStudio({
       if (!res.ok) throw new Error(data.error);
       const url = data.urls[0];
       interno(porId(id, { loading: false }));
-      editar(porId(id, { image: url }));
+      // deIA: la creó la IA para este video; un video nuevo la cambia por otra (lib/director.ts, «armar»)
+      editar(porId(id, { image: url, deIA: true }));
       onImages([{ kind: "imagen", url, prompt: promptText, date: new Date().toISOString() }]);
     } catch (e) {
       interno(porId(id, { loading: false }));
@@ -2041,7 +2042,7 @@ export default function ReelStudio({
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
-                if (f && seguroDe(sc, { image: "" })) run("Cargando foto…", async () => editar(porId(sc.id, { image: await fileToResizedDataUrl(f, 1280) })));
+                if (f && seguroDe(sc, { image: "" })) run("Cargando foto…", async () => editar(porId(sc.id, { image: await fileToResizedDataUrl(f, 1280), deIA: undefined })));
               }}
             />
           </label>
@@ -2065,7 +2066,7 @@ export default function ReelStudio({
               className="btn ghost small"
               onClick={() => {
                 if (!seguroDe(sc, { image: "" })) return;
-                editar(porId(sc.id, { image: "", imageId: undefined }));
+                editar(porId(sc.id, { image: "", imageId: undefined, deIA: undefined }));
                 olvidarFoto(sc.imageId);
               }}
             >

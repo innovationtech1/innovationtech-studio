@@ -44,7 +44,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -146,6 +146,7 @@ function validarUna(a: Cruda, cat: Catalogo): Accion | null {
         conIa: bool(a.con_ia ?? a.conIa) === true,
       };
       if (typeof a.musica === "string" && cat.estilos.includes(a.musica)) r.musica = a.musica;
+      if (bool(a.fotos_nuevas ?? a.fotosNuevas) === true) r.fotosNuevas = true;
       return r;
     }
     case "agregar_clip":
@@ -309,6 +310,8 @@ export type Pendiente =
 export type Permisos = { voz: boolean; ia: boolean }; // el plan incluye voz / hay sesión para animar con IA
 export type Resultado = { estado: Estado; pendientes: Pendiente[]; hecho: string[]; avisos: string[] };
 
+// Para comparar temas: sin acentos, mayúsculas ni espacios de más
+const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 const mmss = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
 export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalogo, permisos: Permisos): Resultado {
@@ -557,8 +560,16 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
         break;
       }
       case "armar": {
-        // Nunca se borra una foto: se conservan los clips con foto y, de los vacíos, solo los necesarios
-        let lista = clips.slice();
+        // Video NUEVO (otro tema) o «con imágenes nuevas»: las fotos que la IA creó para el video anterior no se
+        // repiten: esos clips quedan vacíos y reciben su imagen nueva. Las fotos y los videos de la persona se quedan,
+        // salvo que pida fotos nuevas (ahí cambian todas las fotos; un video propio nunca).
+        // (17 dic 2026: Hector pedía otro video y cambiaban el guion y la voz, pero salían las mismas imágenes.)
+        const otroTema = sinAcentos(a.tema) !== sinAcentos(aj.tema);
+        const seCambia = (c: Clip) => c.tipo !== "video" && presente(c) && (a.fotosNuevas === true || (c.deIA === true && otroTema));
+        const cambiadas = clips.filter(seCambia).length;
+        // Nunca se borra una foto de la persona: se conservan los clips con foto y, de los vacíos, solo los necesarios
+        let lista = clips.map((c) => (seCambia(c) ? nuevoClip({ textoPos: c.textoPos, textoTam: c.textoTam, transicion: c.transicion, transicionDur: c.transicionDur }) : c));
+        if (cambiadas) hecho.push(cambiadas === 1 ? "Cambiaré 1 imagen del video anterior por una nueva" : `Cambiaré las ${cambiadas} imágenes del video anterior por nuevas`);
         for (let i = lista.length - 1; i >= 0 && lista.length > a.clips; i--) {
           if (!tendraFoto(lista[i])) lista.splice(i, 1);
         }
@@ -701,7 +712,7 @@ export function instruccionesDirector(o: {
     'Responde SOLO con un objeto JSON válido, sin texto adicional ni explicaciones, con esta forma exacta: {"acciones": [ ... ], "mensaje": "una frase corta para la persona"}',
     "",
     "ACCIONES PERMITIDAS (usa solo estas; nunca inventes acciones ni campos). Los clips se numeran desde 1:",
-    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas.',
+    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false, "fotos_nuevas": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "fotos_nuevas": true cuando el video ya tiene fotos y piden OTRO video, uno diferente o nuevo, o que cambie las imágenes; false (o sin ponerlo) si piden hacer el video con SUS fotos o con las que ya están. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas.',
     '- {"tipo": "agregar_clip", "cantidad": N}: agrega clips vacíos al final.',
     '- {"tipo": "borrar_clip", "clip": N}',
     '- {"tipo": "mover_clip", "clip": N, "a": N}: mueve el clip al lugar "a".',
