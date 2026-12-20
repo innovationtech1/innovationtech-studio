@@ -37,6 +37,7 @@ import { BotonCuenta, BotonPlanes, CUENTAS_ON, MejorarPro, ProTag, useCuenta } f
 import Camara from "./camara";
 import CompartirBotones from "./compartir-botones";
 import RespaldoDrive from "./respaldo-drive";
+import { CLAVE_MARCA_DE, CLAVE_MARCA_TS, decidirMarca, leerTs } from "@/lib/marca-sync";
 import PublicarTexto from "./texto-adjunto";
 import VideoVivo from "./video-vivo";
 import MisTomas from "./mis-tomas";
@@ -127,6 +128,14 @@ function rawLoad(key: string): string {
   }
 }
 
+function rawSave(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* almacenamiento no disponible */
+  }
+}
+
 function save(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -144,6 +153,46 @@ export default function Home() {
   // Con cuenta, las imágenes y los videos se copian solos a la nube (lib/galeria-sync.ts)
   const { cuenta: cuentaNube } = useCuenta();
   const galleryStore = useGallery(cuentaNube?.usuario ? cuentaNube.usuario.uid : null);
+  // Mi marca en la nube (lib/marca-sync.ts): con cuenta, la marca se guarda por negocio y llega a todos los aparatos
+  const uidMarca = cuentaNube?.usuario ? cuentaNube.usuario.uid : null;
+  const [marcaEnNube, setMarcaEnNube] = useState<"" | "guardada" | "error" | "logo">("");
+  // true = quedó en la nube; "logo" = el logo pesa de más o no sirve; false = no se pudo (conexión, cuenta)
+  const subirMarca = async (b: Brand): Promise<boolean | "logo"> => {
+    try {
+      const r = await fetch("/api/marca", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ marca: b }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d?.ok) return r.status === 400 ? "logo" : false;
+      rawSave(CLAVE_MARCA_TS, String(d.actualizada));
+      if (typeof d.negocio === "string") rawSave(CLAVE_MARCA_DE, d.negocio);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  useEffect(() => {
+    if (!uidMarca) return;
+    let vivo = true;
+    void (async () => {
+      const r = await fetch("/api/marca").catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
+      if (!vivo || !d || typeof d.negocio !== "string") return;
+      const local = normalizeBrand(load<Partial<Brand>>("its-brand", emptyBrand), { logo: rawLoad("its-logo"), accent: rawLoad("its-accent") });
+      const nube = d.marca ? normalizeBrand(d.marca) : null;
+      const de = rawLoad(CLAVE_MARCA_DE);
+      const que = decidirMarca({ local, tsLocal: leerTs(rawLoad(CLAVE_MARCA_TS)), nube, tsNube: Number(d.actualizada) || 0, deOtroNegocio: !!de && de !== d.negocio });
+      if (que === "bajar" && nube) {
+        setBrand(nube);
+        save("its-brand", nube);
+        rawSave(CLAVE_MARCA_TS, String(Number(d.actualizada) || Date.now()));
+        rawSave(CLAVE_MARCA_DE, d.negocio);
+      } else if (que === "subir") void subirMarca(local);
+      else if (nube) rawSave(CLAVE_MARCA_DE, d.negocio);
+    })();
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uidMarca]);
   const gallery = galleryStore.items;
   const [imagePrompt, setImagePrompt] = usePersistentState("imagen:prompt", "");
   // Imagen enviada con «Animar en video» desde la pestaña Imágenes
@@ -742,7 +791,13 @@ export default function Home() {
           onSave={(b) => {
             setBrand(b);
             save("its-brand", b);
+            rawSave(CLAVE_MARCA_TS, String(Date.now()));
+            if (uidMarca) {
+              setMarcaEnNube("");
+              void subirMarca(b).then((ok) => setMarcaEnNube(ok === true ? "guardada" : ok === "logo" ? "logo" : "error"));
+            }
           }}
+          nube={uidMarca ? marcaEnNube : null}
         />
       </div>
       <div hidden={tab !== "config"}>
@@ -1781,7 +1836,8 @@ function Gallery({
 
 /* ---------------- Kit de marca ---------------- */
 
-function BrandKit({ brand, onSave }: { brand: Brand; onSave: (b: Brand) => void }) {
+// nube: null = sin cuenta (la marca vive solo en este aparato); si no, cómo quedó la copia en la nube al guardar
+function BrandKit({ brand, onSave, nube }: { brand: Brand; onSave: (b: Brand) => void; nube: "" | "guardada" | "error" | "logo" | null }) {
   const [b, setB] = useState(brand);
   const [saved, setSaved] = useState(false);
   const [logoError, setLogoError] = useState("");
@@ -1916,6 +1972,9 @@ function BrandKit({ brand, onSave }: { brand: Brand; onSave: (b: Brand) => void 
           Guardar marca
         </button>
         {saved && <span className="ok" style={{ marginTop: 18 }}>Marca guardada.</span>}
+        {saved && nube === "guardada" && <span className="muted" style={{ marginTop: 18 }}>{tr("También quedó en la nube: la verás en tus otros dispositivos y la comparte tu equipo.")}</span>}
+        {saved && nube === "logo" && <span className="error" style={{ marginTop: 18 }}>{tr("Se guardó en este dispositivo, pero el logo pesa demasiado para la nube. Sube un logo más chico y guarda otra vez.")}</span>}
+        {saved && nube === "error" && <span className="error" style={{ marginTop: 18 }}>{tr("Se guardó en este dispositivo, pero no en la nube. Revisa tu conexión y guarda otra vez.")}</span>}
       </div>
     </section>
   );

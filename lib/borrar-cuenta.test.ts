@@ -61,7 +61,7 @@ async function mundo(o: { stripeFalla?: boolean; archivosFallan?: boolean; acces
   const videos = memoryVideoStore();
   await videos.crearTrabajos([trabajo("t1", "n1"), trabajo("t2", "n1"), trabajo("t9", "n9")]);
   await store.registrarPagoManual({ id: "p1", negocioId: "n1", plan: "pro", monto: 2900, metodo: "efectivo", hasta: AHORA, fecha: AHORA, registradoPor: "admin@ejemplo.com" });
-  const hecho = { stripe: [] as string[], archivos: [] as string[], acceso: [] as string[], galeriaPersona: [] as string[] };
+  const hecho = { stripe: [] as string[], archivos: [] as string[], acceso: [] as string[], galeriaPersona: [] as string[], marca: [] as string[] };
   const galeria = memoryGaleriaStore();
   const enNube = (id: string, negocioId: string, uid: string) =>
     galeria.reservar({ id, negocioId, uid, dueno: `${negocioId}_${uid}`, kind: "imagen", tipo: "image/png", bytes: 10, key: `negocios/${negocioId}/galeria/${uid}/${id}.png`, prompt: "", date: "", creado: AHORA, listo: true }, 1000);
@@ -72,6 +72,7 @@ async function mundo(o: { stripeFalla?: boolean; archivosFallan?: boolean; acces
     videos,
     galeria,
     borrarGaleriaPersona: async (negocioId, uid) => void hecho.galeriaPersona.push(`${negocioId}/${uid}`),
+    borrarMarca: async (negocioId) => void hecho.marca.push(negocioId),
     now: AHORA,
     secreto: SECRETO,
     cancelarStripe: async (n) => {
@@ -101,7 +102,7 @@ test("sin escribir BORRAR no pasa nada", async () => {
     if (!r.ok) assert.equal(r.status, 400);
   }
   assert.ok(await m.store.getNegocio("n1"));
-  assert.deepEqual(m.hecho, { stripe: [], archivos: [], acceso: [], galeriaPersona: [] });
+  assert.deepEqual(m.hecho, { stripe: [], archivos: [], acceso: [], galeriaPersona: [], marca: [] });
 });
 
 test("el dueño borra: se cancela Stripe y desaparece el negocio con todo lo suyo", async () => {
@@ -118,6 +119,7 @@ test("el dueño borra: se cancela Stripe y desaparece el negocio con todo lo suy
   assert.deepEqual(m.galeria.todos().map((g) => g.id), ["g9"]); // la Galería en la nube del negocio también se va
   assert.equal(await m.galeria.usado("n1"), 0);
   assert.deepEqual(m.hecho.archivos.sort(), ["demo/negocios/n1/", "negocios/n1/"]);
+  assert.deepEqual(m.hecho.marca, ["n1"]); // y Mi marca en la nube
 });
 
 test("solo se borra el inicio de sesión de quien lo pidió; al equipo no se le toca el suyo", async () => {
