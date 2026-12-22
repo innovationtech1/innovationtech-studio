@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { MANUAL_STUDIO, PARTES_MANUAL, manualPara, partesPara } from "./nova-manual";
 
-// El manual al 9 dic 2026, con la foto de referencia: no debe cambiar ni una letra sin querer
-const LARGO_HOY = 6161;
-const HUELLA_HOY = "08b229193805752b1f8717e69b805c5eec31b9959aa278c8866992bc70414e76";
+// El manual al 22 dic 2026, con la Galería y Mi marca en la nube: no debe cambiar ni una letra sin querer
+const LARGO_HOY = 6296;
+const HUELLA_HOY = "687f70c6ad8921afdec022e6a3c132b80e78cb4c7d698785348cdd1bcda9ad21";
 
 test("MANUAL_STUDIO no cambió ni una letra", () => {
   assert.equal(MANUAL_STUDIO.length, LARGO_HOY);
@@ -65,4 +65,12 @@ test("partesPara: dudas comunes desde Textos llegan a su parte", () => {
   assert.deepEqual(desdeTextos("¿dónde subo mi logo?"), ["inicio", "textos", "editor", "galeria"]);
   assert.deepEqual(desdeTextos("quiero cambiar la voz"), ["inicio", "textos", "videos"]);
   assert.deepEqual(desdeTextos("ponle subtítulos"), ["inicio", "textos", "videos"]);
+});
+
+test("manual: la Galería y Mi marca se guardan en la nube con la cuenta", () => {
+  const g = PARTES_MANUAL.galeria;
+  assert.doesNotMatch(g, /otro teléfono no lo ve/);
+  assert.match(g, /Galería:.*nube.*otros aparatos/);
+  assert.match(g, /voz y de pantalla.*solo en este aparato/); // eso no sube (lib/galeria-sync.ts)
+  assert.match(g, /Mi marca:.*nube/);
 });

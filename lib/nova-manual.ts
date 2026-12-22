@@ -57,8 +57,8 @@ Si sales mientras se generan, al volver toca «Generar con IA» y se retoman sin
 - Guardar en Drive: sube el archivo a tu Google Drive (Google pide permiso la primera vez).`,
 
   galeria: `GALERÍA, MI MARCA Y CONFIGURACIÓN
-- Galería: todo lo que creas aparece solo; se guarda en este aparato (otro teléfono no lo ve). En cada elemento: Editar, Descargar, Compartir, Guardar en Drive y Eliminar.
-- Mi marca: nombre, logo (ideal PNG sin fondo), colores, contacto y estilo. La IA lo usa en textos, imágenes y videos.
+- Galería: todo lo que creas aparece solo. Con tu cuenta, imágenes y videos se copian a la nube y se ven en tus otros aparatos; las grabaciones de voz y de pantalla quedan solo en este aparato. En cada elemento: Editar, Descargar, Compartir, Guardar en Drive y Eliminar.
+- Mi marca: nombre, logo (ideal PNG sin fondo), colores, contacto y estilo. Con tu cuenta se guarda en la nube. La IA lo usa en textos, imágenes y videos.
 - Configuración: «Configuración avanzada» con los proveedores, claves y modelos de IA (normalmente no hay que tocarla).`,
 
   planes: textoDePlanes(DEFAULT_CONFIG),

@@ -69,7 +69,7 @@ import NovaOnda from "./nova-onda";
 import NovaVideos from "./nova-videos";
 import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
-import { minutosPorCobrar } from "@/lib/nova-minutos";
+import { minutosPorCobrar, sinCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
@@ -1382,7 +1382,8 @@ export default function AssistantChat({
   // La plática de voz cuesta por minuto: se cobra un minuto del plan al empezarlo (en pausa el reloj no corre).
   // Cuando ya no quedan, la plática de voz termina con su aviso y se le puede seguir escribiendo a NOVA.
   const medidor = useRef({ activoMs: 0, cobrados: 0, cobrando: false, esperaHasta: 0 });
-  const enVozLive = live.enVoz;
+  // Se cobra desde que NOVA conecta: una plática que no llegó a abrir no gasta minutos
+  const enVozLive = live.enVoz && live.estado !== "conectando";
   useEffect(() => {
     medidor.current = { activoMs: 0, cobrados: 0, cobrando: false, esperaHasta: 0 };
     if (!enVozLive) return;
@@ -1413,6 +1414,12 @@ export default function AssistantChat({
     void cobrar();
     const t = setInterval(() => {
       if (!liveRef.current.silencio) medidor.current.activoMs += 1000;
+      // Varios minutos sin poder cobrar (sin conexión, o con el cobro bloqueado): la plática de voz se corta
+      if (sinCobrar(medidor.current.activoMs, medidor.current.cobrados)) {
+        liveRef.current.terminar();
+        setAvisoLive(tr("No pude registrar tus minutos de NOVA en vivo, así que cerré la plática. Revisa tu conexión e inténtalo otra vez."));
+        return;
+      }
       void cobrar();
     }, 1000);
     return () => {

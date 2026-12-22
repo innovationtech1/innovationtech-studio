@@ -215,7 +215,7 @@ Quien conecta su **propia clave de Cloudflare** no gasta nada de esto: ese uso n
 | Cámara de NOVA: tomar foto y grabar video | Sí | Sí | Sí |
 | Grabar voz y pantalla | Sí | Sí | Sí |
 
-- Los **minutos de NOVA en vivo** se gastan solo mientras se habla con ella por voz (en pausa no corren); escribirle cuenta como mensaje. Al acabarse, se le puede seguir escribiendo. La clave propia de Cloudflare no los cubre: la plática en vivo corre en la cuenta de Google de InnovationTECH.
+- Los **minutos de NOVA en vivo** se gastan solo mientras se habla con ella por voz (en pausa no corren); escribirle cuenta como mensaje. Al acabarse, se le puede seguir escribiendo. Con los minutos en cero, el servidor ya no abre otra plática en vivo y a lo escrito le contesta el modelo de respaldo; si el navegador pasa 2 minutos sin poder registrar el uso, la plática se corta. La clave propia de Cloudflare no los cubre: la plática en vivo corre en la cuenta de Google de InnovationTECH.
 - El administrador (`STUDIO_ADMIN_EMAILS`) no gasta minutos al probar.
 - Los clientes ven estas tablas en el botón **Planes**, junto a **Mi cuenta**, y NOVA las conoce: contesta qué incluye cada plan por escrito y en vivo.
 - Las tablas salen de la configuración de planes (`lib/planes-tabla.ts`): si cambias un límite o un precio, la pantalla **Planes** cambia sola. El texto que NOVA conoce usa los valores de fábrica de `lib/plans.ts`.

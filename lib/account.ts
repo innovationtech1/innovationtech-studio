@@ -70,7 +70,7 @@ const NOMBRE_CONTADOR: Record<Contador, string> = {
 };
 
 // «1 de diciembre»: día y mes en español, en la hora de Chicago
-const formatoFecha = new Intl.DateTimeFormat("es-MX", {
+export const formatoFecha = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Chicago",
   day: "numeric",
   month: "long",

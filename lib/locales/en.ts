@@ -2044,6 +2044,7 @@ export const EN: Record<string, string> = {
   "Quedó guardado en tu Galería.": "It's saved in your Gallery.",
   "Grabando video con la cámara": "Recording video with the camera",
   "Se acabaron tus minutos de NOVA en vivo. Puedes seguir escribiéndole a NOVA.": "You're out of NOVA live minutes. You can keep writing to NOVA.",
+  "No pude registrar tus minutos de NOVA en vivo, así que cerré la plática. Revisa tu conexión e inténtalo otra vez.": "I couldn't record your NOVA live minutes, so I ended the call. Check your connection and try again.",
   "Minutos de NOVA en vivo": "NOVA live minutes",
   "Planes": "Plans",
   "Planes: qué incluye cada uno": "Plans: what each one includes",

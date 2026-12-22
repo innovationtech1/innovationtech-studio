@@ -1,4 +1,9 @@
 import { jsonError } from "@/lib/replicate";
+import { firestoreStore } from "@/lib/account-store";
+import { esCorreoAdmin } from "@/lib/account-api";
+import { verifyIdToken } from "@/lib/verify-token";
+import { vidaDelPermisoMs } from "@/lib/nova-minutos";
+import { permisoDeMinutos } from "@/lib/nova-permiso";
 import { cuentasActivas, jsonAcceso, requireAccess } from "@/lib/account";
 import { instruccionesNova, limpiarCuenta, limpiarMarca } from "@/lib/nova";
 import { limpiarSeccion } from "@/lib/nova-flotante";
@@ -22,12 +27,24 @@ export async function POST(req: Request) {
   if (!acceso.ok) return jsonAcceso(acceso);
 
   const ahora = Date.now();
+  // Sin minutos no hay permiso (a lo escrito le contesta el modelo de respaldo). El administrador no gasta minutos.
+  let vidaMs = vidaDelPermisoMs(null);
+  const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const quien = await verifyIdToken(sesion).catch(() => null);
+  if (acceso.negocio && acceso.plan && !(quien && esCorreoAdmin(quien.email, quien.emailVerified))) {
+    const permiso = await permisoDeMinutos(firestoreStore(), acceso.negocio, acceso.plan, acceso.uid, ahora).catch(() => null);
+    if (!permiso?.ok) {
+      await acceso.devolver();
+      return permiso ? jsonError(permiso.mensaje, 403) : jsonError("No pude abrir NOVA en vivo (nuevo).", 502);
+    }
+    vidaMs = permiso.vidaMs;
+  }
   const res = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
     method: "POST",
     headers: { "x-goog-api-key": clave, "Content-Type": "application/json" },
     body: JSON.stringify({
       uses: 1,
-      expireTime: new Date(ahora + 30 * 60_000).toISOString(), // la conversación dura como mucho media hora
+      expireTime: new Date(ahora + vidaMs).toISOString(), // media hora como mucho; menos si le quedan pocos minutos
       newSessionExpireTime: new Date(ahora + 60_000).toISOString(), // y hay un minuto para empezarla
     }),
   }).catch(() => null);

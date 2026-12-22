@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoSinMinutos, minutosPorCobrar } from "./nova-minutos";
+import { avisoSinMinutos, minutosPorCobrar, sinCobrar, vidaDelPermisoMs } from "./nova-minutos";
 import { DEFAULT_CONFIG, limiteMes } from "./plans";
 
 test("minutos de NOVA en vivo: el minuto se cobra al empezarlo", () => {
@@ -24,4 +24,21 @@ test("minutos de NOVA en vivo: el aviso al acabarse dice qué sigue", () => {
   assert.match(avisoSinMinutos("basico", 60, "1 de enero", true), /plan Pro/);
   assert.match(avisoSinMinutos("basico", 60, "1 de enero", false), /dueño/);
   assert.match(avisoSinMinutos("pro", 300, "1 de enero", true), /300 minutos.*1 de enero/);
+});
+
+test("minutos de NOVA en vivo: si los minutos no se pueden cobrar, la plática se corta", () => {
+  assert.equal(sinCobrar(0, 0), false); // recién abierta: el primer cobro va en camino
+  assert.equal(sinCobrar(119_000, 0), false); // una falla corta del servidor no corta la plática
+  assert.equal(sinCobrar(120_000, 0), true); // dos minutos completos sin poder cobrar
+  assert.equal(sinCobrar(120_000, 2), false); // se atrasó solo un cobro
+  assert.equal(sinCobrar(600_000, 11), false); // al corriente
+  assert.equal(sinCobrar(600_000, 8), true); // dejó de cobrarse a media plática
+});
+
+test("minutos de NOVA en vivo: el permiso dura según lo que queda, sin pasar de media hora", () => {
+  const MIN = 60_000;
+  assert.equal(vidaDelPermisoMs(300), 30 * MIN);
+  assert.equal(vidaDelPermisoMs(5), 15 * MIN); // con margen para pausas y para lo escrito
+  assert.equal(vidaDelPermisoMs(1), 11 * MIN);
+  assert.equal(vidaDelPermisoMs(null), 30 * MIN); // sin límite (administrador)
 });
