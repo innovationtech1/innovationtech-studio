@@ -17,6 +17,13 @@ export function diasDePrueba(minutos: number): DiasPrueba | null {
   return DIAS_PRUEBA.find((d) => minutosDePrueba(d) === minutos) ?? null;
 }
 
+// Al terminar la prueba la cuenta pasa sola al plan Gratis (lib/plans.ts): se avisa una vez, sin bloquear nada.
+export const AVISO_PASO_A_GRATIS = "Tu prueba terminó y tu cuenta pasó al plan Gratis. Los editores siguen abiertos; para crear con IA conecta tu cuenta de Cloudflare o elige un plan.";
+// En la app de Google Play no se invita a contratar (lib/app-play.ts): el mismo aviso, sin «elige un plan»
+export const AVISO_PASO_A_GRATIS_PLAY = "Tu prueba terminó y tu cuenta pasó al plan Gratis. Los editores siguen abiertos; para crear con IA conecta tu cuenta de Cloudflare.";
+// Para mostrar ese aviso una sola vez por negocio en cada aparato
+export const claveAvisoGratis = (negocioId: string) => `its-aviso-gratis-${negocioId}`;
+
 // En la app de Google Play no se venden planes: a quien se le acabó la prueba no se le invita a elegir
 // ni a comprar, solo se le dice qué pasó (lib/app-play.ts).
 export const TITULO_SIN_PLAN_PLAY = "Tu prueba terminó";

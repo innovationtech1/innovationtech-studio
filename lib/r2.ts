@@ -218,7 +218,8 @@ export function llaveClip(negocioId: string, plan: Plan, trabajoId: string, cons
 
 export type DepsR2 = { store?: AccountStore; now?: number; cfg?: ConfigR2 | null; stripeLive?: boolean };
 
-// El negocio de quien tiene la sesión, si puede usar Studio ahora (plan activo o prueba vigente).
+// El negocio de quien tiene la sesión, si puede usar Studio ahora (plan activo, prueba vigente o plan Gratis).
+// Lo que el plan Gratis no trae (galería en la nube, tomas con IA) lo corta cada función, no este permiso.
 export async function negocioActivo(
   uid: string,
   deps: DepsR2 = {},
@@ -229,7 +230,7 @@ export async function negocioActivo(
   const negocio = usuario ? await store.getNegocio(usuario.negocioId) : null;
   if (!negocio) return falla(403, "Crea tu cuenta para empezar.");
   const ef = estadoEfectivo(negocio, deps.now ?? Date.now(), { stripeLive: deps.stripeLive ?? stripeModoLive() });
-  if ((ef.estado !== "activo" && ef.estado !== "prueba") || !ef.plan) {
+  if ((ef.estado !== "activo" && ef.estado !== "prueba" && ef.estado !== "gratis") || !ef.plan) {
     return falla(403, "Tu cuenta no está activa. Elige un plan para seguir creando.");
   }
   if (negocio.duenoUid !== uid && ef.plan !== "pro") return falla(403, "Tu plan actual es para 1 persona. Pide al dueño que pase a Pro.");
@@ -244,6 +245,7 @@ export async function pedirSubida(
 ): Promise<{ ok: true; url: string; imagenKey: string } | Falla> {
   const quien = await negocioActivo(uid, deps);
   if (!quien.ok) return quien;
+  if (quien.plan === "gratis") return falla(403, "Las tomas de video con IA no vienen en el plan Gratis. Elige un plan para usarlas.");
   const ext = typeof datos.tipo === "string" ? EXTENSION[datos.tipo] : undefined;
   if (!ext) return falla(400, "La foto debe ser JPG, PNG o WebP.");
   const bytes = datos.bytes;

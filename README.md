@@ -201,19 +201,29 @@ Cada plan trae una cantidad de usos **al mes** (no por día). Se reinicia el **d
 
 Quien conecta su **propia clave de Cloudflare** no gasta nada de esto: ese uso no se cuenta.
 
+### Plan Gratis
+
+Cuando termina la prueba, la cuenta **pasa sola al plan Gratis**: no se bloquea y no se cobra nada (antes aparecía la pantalla «Elige tu plan» y no se podía seguir).
+
+- Siguen abiertos los editores de imágenes y de video, la galería del dispositivo, la cámara y «Mi marca en la nube».
+- La IA (textos, imágenes, voz en off y subtítulos) trabaja **con la cuenta de Cloudflare del propio cliente**, que el dueño conecta en **Mi cuenta**. Sin ella, Studio responde «En el plan Gratis la IA usa tu propia cuenta de Cloudflare» y ofrece conectarla o ver los planes.
+- **NOVA en vivo** trae 5 minutos al mes por cuenta de Studio (`limitesMes.gratis.minutos_nova` en `lib/plans.ts`).
+- No trae tomas de video con IA, paquetes, galería en la nube ni equipo (1 persona).
+- Las cuentas **en pausa** (pausadas a mano o por falta de pago) siguen en pausa: este cambio solo toca lo que pasa al terminar la prueba.
+
 ### Lo que incluye NOVA en cada plan
 
-| NOVA | Prueba gratis | Básico ($19/mes) | Pro ($39/mes) |
-| --- | --- | --- | --- |
-| NOVA por escrito: mensajes y textos al mes | 100 | 1,000 | 3,000 |
-| NOVA en vivo (voz y cámara): minutos al mes | 5 | 60 | 300 |
-| Imágenes que NOVA crea al mes | 30 | 300 | 1,000 |
-| Videos que NOVA arma por voz | Sí | — | Sí |
-| Voz en off para los videos, al mes | 15 | — | 250 |
-| Tomas de video con IA al mes | 2 | Con paquete | 20 |
-| «Crear con mi foto» | Sí | Sí | Sí |
-| Cámara de NOVA: tomar foto y grabar video | Sí | Sí | Sí |
-| Grabar voz y pantalla | Sí | Sí | Sí |
+| NOVA | Prueba gratis | Gratis ($0) | Básico ($19/mes) | Pro ($39/mes) |
+| --- | --- | --- | --- | --- |
+| NOVA por escrito: mensajes y textos al mes | 100 | Con tu cuenta | 1,000 | 3,000 |
+| NOVA en vivo (voz y cámara): minutos al mes | 5 | 5 | 60 | 300 |
+| Imágenes que NOVA crea al mes | 30 | Con tu cuenta | 300 | 1,000 |
+| Videos que NOVA arma por voz | Sí | Sí | — | Sí |
+| Voz en off para los videos, al mes | 15 | Con tu cuenta | — | 250 |
+| Tomas de video con IA al mes | 2 | — | Con paquete | 20 |
+| «Crear con mi foto» | Sí | Sí | Sí | Sí |
+| Cámara de NOVA: tomar foto y grabar video | Sí | Sí | Sí | Sí |
+| Grabar voz y pantalla | Sí | Sí | Sí | Sí |
 
 - Los **minutos de NOVA en vivo** se gastan solo mientras se habla con ella por voz (en pausa no corren); escribirle cuenta como mensaje. Al acabarse, se le puede seguir escribiendo. La clave propia de Cloudflare no los cubre: la plática en vivo corre en la cuenta de Google de InnovationTECH.
 - El administrador (`STUDIO_ADMIN_EMAILS`) no gasta minutos al probar.

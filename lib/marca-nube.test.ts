@@ -95,3 +95,10 @@ test("marcaVacia, mismaMarca y leerTs", () => {
   assert.equal(mismaMarca(marca(), marca({ palette: ["#e5243b"] })), false);
   assert.deepEqual([leerTs("123"), leerTs(null), leerTs("abc"), leerTs("-4")], [123, 0, 0, 0]);
 });
+
+test("plan Gratis (prueba vencida): «Mi marca en la nube» sigue funcionando", async () => {
+  const m = mundo({ plan: null, estado: "prueba", origen: null, pagadoHasta: undefined, pruebaHasta: AHORA - 1 });
+  assert.deepEqual(await guardarMarca("u1", { marca: marca() }, m.deps), { ok: true, actualizada: AHORA, negocioId: "n1" });
+  const leida = await leerMarca("u1", m.deps);
+  assert.ok(leida.ok && leida.marca?.name === "Tortas Tortuga");
+});

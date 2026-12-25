@@ -13,8 +13,8 @@ import { DIAS_PRUEBA } from "@/lib/prueba-gratis";
 // Panel mínimo del administrador: activar planes pagados a mano, pausar y reactivar negocios.
 // El permiso se vuelve a revisar en el servidor en cada /api/admin/*; aquí solo se oculta la pantalla.
 
-const ESTADOS: Record<string, string> = { prueba: "Prueba", activo: "Activo", pausado: "En pausa", sin_plan: "Sin plan" };
-const PLANES: Record<string, string> = { basico: "Básico", pro: "Pro", prueba: "Prueba" };
+const ESTADOS: Record<string, string> = { prueba: "Prueba", activo: "Activo", pausado: "En pausa", gratis: "Gratis", sin_plan: "Sin plan" };
+const PLANES: Record<string, string> = { basico: "Básico", pro: "Pro", prueba: "Prueba", gratis: "Gratis" };
 const METODOS: Record<PagoManual["metodo"], string> = { efectivo: "Efectivo", zelle: "Zelle", cashapp: "Cash App", otro: "Otro" };
 const PRECIOS = { basico: 19, pro: 39 };
 
@@ -236,6 +236,7 @@ function Resumen({ filas }: { filas: FilaNegocio[] }) {
     ["Negocios", String(r.total)],
     ["Activos", String(r.activos)],
     ["En prueba", String(r.prueba)],
+    ["En Gratis", String(r.gratis)],
     ["En pausa o sin plan", String(r.pausados)],
     ["Ingreso al mes", `$${r.ingresoMensual}`],
   ];

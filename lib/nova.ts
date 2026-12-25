@@ -125,6 +125,7 @@ const NOMBRES: Record<string, [string, string]> = {
 };
 const PLANES: Record<string, [string, string]> = {
   prueba: ["Prueba gratis", "Free trial"],
+  gratis: ["Gratis", "Free"],
   basico: ["Básico", "Basic"],
   pro: ["Pro", "Pro"],
   sin_plan: ["Sin plan", "No plan"],
@@ -133,6 +134,7 @@ const ESTADOS: Record<string, [string, string]> = {
   activo: ["activo", "active"],
   prueba: ["en prueba", "on trial"],
   pausado: ["pausado", "paused"],
+  gratis: ["en el plan Gratis (sin costo)", "on the Free plan (no cost)"],
   sin_plan: ["sin plan (la prueba terminó o no ha elegido plan)", "no plan (trial ended or no plan chosen)"],
 };
 const PAQUETES_NOMBRE: Record<string, [string, string]> = {
@@ -161,6 +163,10 @@ export function contextoCuenta(c: CuentaNova | null, english: boolean, cuentasOn
     lineas.push(english
       ? "Their account is paused: they can't create with AI until it is reactivated (the owner can check it in My account)."
       : "Su cuenta está pausada: no puede crear con IA hasta que se reactive (el dueño lo revisa en Mi cuenta).");
+  } else if (c.estado === "gratis" || c.plan === "gratis") {
+    lineas.push(english
+      ? "They are on the Free plan: nothing is blocked. The editors, the device gallery and the camera work. AI (texts, images, voice-over, subtitles) runs on their own Cloudflare account, which the owner connects in My account; without it, that feature asks them to connect it or choose a plan. NOVA live includes a few minutes per month (see the monthly usage). AI video shots, packages and the cloud gallery are not included."
+      : "Está en el plan Gratis: nada está bloqueado. Los editores, la galería del dispositivo y la cámara funcionan. La IA (textos, imágenes, voz en off y subtítulos) trabaja con su propia cuenta de Cloudflare, que el dueño conecta en Mi cuenta; sin ella, esa función le pide conectarla o elegir un plan. NOVA en vivo trae unos minutos al mes (ver el uso del mes). Las tomas de video con IA, los paquetes y la galería en la nube no vienen incluidos.");
   } else if (c.estado === "sin_plan" || c.plan === "sin_plan") {
     lineas.push(english
       ? "They do not have an active plan: to keep creating they need to choose a plan in My account."
@@ -180,6 +186,13 @@ export function contextoCuenta(c: CuentaNova | null, english: boolean, cuentasOn
     const queda = Math.max(0, lim - usado);
     const extra = saldo > 0 ? (english ? ` (+ balance ${saldo})` : ` (+ saldo ${saldo})`) : "";
     const total = queda + saldo;
+    // Plan Gratis: lo que no tiene cupo de Studio va con la cuenta de Cloudflare del cliente (no es «0 disponibles»)
+    if (c.plan === "gratis" && lim === 0 && !saldo && k !== "tomas_ia" && k !== "minutos_nova") {
+      lineas.push(english
+        ? `- ${nombre(NOMBRES, k)}: runs on their own Cloudflare account (Studio does not count it)`
+        : `- ${nombre(NOMBRES, k)}: va con su propia cuenta de Cloudflare (Studio no lo cuenta)`);
+      continue;
+    }
     lineas.push(
       english
         ? `- ${nombre(NOMBRES, k)}: used ${usado} of ${lim} this month, ${queda} left${extra}, ${total} available in total`

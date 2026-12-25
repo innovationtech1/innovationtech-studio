@@ -108,14 +108,78 @@ test("negocio pausado → 403 PAUSADO", async () => {
   assert.equal(a.mensaje, "Tu cuenta está en pausa. Paga para reactivarla.");
 });
 
-test("prueba vencida → 403 SIN_PLAN", async () => {
-  const store = tienda({ estado: "prueba", plan: null, origen: null, pagadoHasta: undefined, pruebaHasta: AHORA - MIN });
-  const a = await requireAccess(req(), { herramienta: "textos", contador: "textos", clavePropia: false }, { store, verify, now: AHORA });
+// ── Plan Gratis: a donde pasa la cuenta al terminar la prueba ──
+const VENCIDA = { estado: "prueba", plan: null, origen: null, pagadoHasta: undefined, pruebaHasta: AHORA - MIN } as const;
+
+test("prueba vencida → plan Gratis: sin cuenta propia, la IA responde 403 GRATIS (ya no SIN_PLAN) y no cuenta nada", async () => {
+  const store = tienda(VENCIDA);
+  const a = await requireAccess(req(), { herramienta: "textos", contador: "textos", clavePropia: false, cloudflare: true }, { store, verify, now: AHORA });
   assert.ok(!a.ok);
   if (a.ok) return;
   assert.equal(a.status, 403);
-  assert.equal(a.codigo, "SIN_PLAN");
-  assert.equal(a.mensaje, "Tu prueba terminó. Elige un plan para seguir creando.");
+  assert.equal(a.codigo, "GRATIS");
+  assert.match(a.mensaje, /plan Gratis.*cuenta de Cloudflare.*elige un plan/);
+  assert.equal((await store.getUso("n1", MES)).textos, 0);
+  // Una ruta de IA que no lleva contador (la voz de NOVA) tampoco corre por cuenta de Studio
+  const voz = await requireAccess(req(), { herramienta: "asistente", clavePropia: false, cloudflare: true }, { store, verify, now: AHORA });
+  assert.ok(!voz.ok && voz.codigo === "GRATIS");
+});
+
+test("plan Gratis con la clave del cliente en el navegador: textos, imágenes, voz y subtítulos funcionan y no se cuentan", async () => {
+  const store = tienda(VENCIDA);
+  for (const [herramienta, contador] of [["textos", "textos"], ["imagenes", "imagenes"], ["voz", "voces"], ["subtitulos", "subtitulos"]] as const) {
+    const a = await requireAccess(req(), { herramienta, contador, clavePropia: true, cloudflare: true }, { store, verify, now: AHORA });
+    assert.ok(a.ok && a.plan === "gratis" && a.contado === false, herramienta);
+  }
+  assert.deepEqual(await store.getUso("n1", MES), { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
+});
+
+test("plan Gratis: 5 minutos de NOVA en vivo al mes por cuenta de Studio; el sexto → 429 con su aviso", async () => {
+  const store = tienda(VENCIDA);
+  const minuto = { herramienta: "asistente", contador: "minutos_nova", clavePropia: false } as const;
+  for (let i = 0; i < 5; i++) {
+    const a = await requireAccess(req(), minuto, { store, verify, now: AHORA });
+    assert.ok(a.ok && a.contado, `minuto ${i + 1}`);
+  }
+  const sexto = await requireAccess(req(), minuto, { store, verify, now: AHORA });
+  assert.ok(!sexto.ok);
+  if (sexto.ok) return;
+  assert.equal(sexto.status, 429);
+  assert.equal(sexto.codigo, "LIMITE");
+  assert.match(sexto.mensaje, /Se acabaron tus 5 minutos de NOVA en vivo de este mes.*plan de pago/);
+  assert.equal((await store.getUso("n1", MES)).minutos_nova, 5);
+});
+
+test("plan Gratis: abrir NOVA en vivo no pide cuenta propia ni gasta textos", async () => {
+  const store = tienda(VENCIDA);
+  const abrir = { herramienta: "asistente", contador: "textos", clavePropia: false, cloudflare: true, incluidoEnGratis: true } as const;
+  const a = await requireAccess(req(), abrir, { store, verify, now: AHORA });
+  assert.ok(a.ok && a.plan === "gratis" && a.contado === false);
+  assert.equal((await store.getUso("n1", MES)).textos, 0);
+  // En un plan de pago esa misma ruta sigue contando un texto, como antes
+  const pago = tienda({ plan: "pro" });
+  const b = await requireAccess(req(), abrir, { store: pago, verify, now: AHORA });
+  assert.ok(b.ok && b.contado);
+  assert.equal((await pago.getUso("n1", MES)).textos, 1);
+});
+
+test("plan Gratis: lo que Studio paga en otro servicio (no Cloudflare) no viene → 403 PLAN, sin mandar a conectar la cuenta", async () => {
+  const store = tienda(VENCIDA);
+  // Así llama la edición de imágenes con fal: sin clave propia posible y sin Cloudflare
+  const a = await requireAccess(req(), { herramienta: "imagenes", contador: "imagenes", unidades: 2, clavePropia: false }, { store, verify, now: AHORA });
+  assert.ok(!a.ok);
+  if (a.ok) return;
+  assert.equal(a.codigo, "PLAN");
+  assert.equal(a.mensaje, "Esta función no viene en el plan Gratis. Elige un plan para usarla.");
+  assert.equal((await store.getUso("n1", MES)).imagenes, 0);
+});
+
+test("plan Gratis: las tomas de video con IA no vienen → 403 PLAN, aunque traiga clave propia", async () => {
+  const store = tienda(VENCIDA);
+  for (const clavePropia of [false, true]) {
+    const a = await requireAccess(req(), { herramienta: "video_ia", contador: "tomas_ia", clavePropia }, { store, verify, now: AHORA });
+    assert.ok(!a.ok && a.codigo === "PLAN" && /no viene en el plan Gratis/.test(a.mensaje), String(clavePropia));
+  }
 });
 
 test("básico pide voz → 403 PLAN", async () => {
@@ -339,11 +403,11 @@ test("jsonAcceso arma la respuesta de error con su status", async () => {
 
 /* ---------- Modo de Stripe (C1) ---------- */
 
-test("guardián: suscripción de prueba con claves reales → 403 SIN_PLAN; en su modo → ok", async () => {
+test("guardián: suscripción de prueba con claves reales → plan Gratis (403 GRATIS sin cuenta propia); en su modo → ok", async () => {
   const n = { plan: "pro" as const, origen: "stripe" as const, pagadoHasta: undefined, stripe: { status: "active", livemode: false } };
-  const real = await requireAccess(req(), { herramienta: "textos", clavePropia: false }, { store: tienda(n), verify, now: AHORA, stripeLive: true });
+  const real = await requireAccess(req(), { herramienta: "textos", clavePropia: false, cloudflare: true }, { store: tienda(n), verify, now: AHORA, stripeLive: true });
   assert.equal(real.ok, false);
-  if (!real.ok) assert.equal(real.codigo, "SIN_PLAN");
+  if (!real.ok) assert.equal(real.codigo, "GRATIS");
   const prueba = await requireAccess(req(), { herramienta: "textos", clavePropia: false }, { store: tienda(n), verify, now: AHORA, stripeLive: false });
   assert.equal(prueba.ok, true);
 });
@@ -462,13 +526,17 @@ test("clave guardada: la ruta de Replicate (cloudflare: false) no la usa como cl
   assert.ok(!video.ok && video.codigo === "CLAVE_PROPIA");
 });
 
-test("clave guardada no salta el plan: pausado y sin plan siguen bloqueados", async () => {
+test("clave guardada: no salta la pausa ni el plan; con la prueba vencida (plan Gratis) sí da acceso y no se cuenta", async () => {
   const pausado = await tiendaConClave({ estado: "pausado" });
   const a = await requireAccess(req(), CF, { store: pausado, verify, now: AHORA, llave: LLAVE });
   assert.ok(!a.ok && a.codigo === "PAUSADO");
   const vencido = await tiendaConClave({ estado: "prueba", plan: null, origen: null, pagadoHasta: undefined, pruebaHasta: AHORA - MIN });
   const b = await requireAccess(req(), CF, { store: vencido, verify, now: AHORA, llave: LLAVE });
-  assert.ok(!b.ok && b.codigo === "SIN_PLAN");
+  assert.ok(b.ok && b.plan === "gratis" && b.contado === false);
+  if (b.ok) assert.deepEqual(b.cfGuardada, CLAVE);
+  // Si la clave guardada no se puede leer (sin llave), en Gratis no hay cuenta de Studio de respaldo
+  const sinLlave = await requireAccess(req(), CF, { store: vencido, verify, now: AHORA, llave: null });
+  assert.ok(!sinLlave.ok && sinLlave.codigo === "GRATIS");
   const voz = await tiendaConClave(); // básico no tiene voz
   const c = await requireAccess(req(), { herramienta: "voz", contador: "voces", clavePropia: false, cloudflare: true }, { store: voz, verify, now: AHORA, llave: LLAVE });
   assert.ok(!c.ok && c.codigo === "PLAN");

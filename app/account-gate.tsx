@@ -22,6 +22,8 @@ import {
 } from "./account-screens";
 import TrialBanner, { AvisoUsoBanner, PausaBanner } from "./trial-banner";
 import { claveAviso80, contadoresEnAviso, textoAviso80 } from "@/lib/aviso-uso";
+import { AVISO_PASO_A_GRATIS, AVISO_PASO_A_GRATIS_PLAY, claveAvisoGratis } from "@/lib/prueba-gratis";
+import { marcadaAppPlay } from "@/lib/app-play";
 import { mesChicago, type Contador } from "@/lib/plans";
 
 // Puerta de las cuentas: solo se usa con NEXT_PUBLIC_STUDIO_CUENTAS=on (ver app/layout.tsx).
@@ -29,7 +31,8 @@ import { mesChicago, type Contador } from "@/lib/plans";
 
 type Sesion = "cargando" | "fuera" | "dentro";
 // pro: botón «Mejorar a Pro» · paquetes: botón «Ver paquetes» (abre Mi cuenta)
-type Aviso = { texto: string; pro?: boolean; paquetes?: boolean };
+// planes: botón «Ver planes»; conectar: botón «Conectar mi cuenta» (plan Gratis sin cuenta propia de Cloudflare)
+type Aviso = { texto: string; pro?: boolean; paquetes?: boolean; planes?: boolean; conectar?: boolean };
 
 // Se vuelve a leer la cuenta cada 5 minutos, solo con la pestaña a la vista (cuida las lecturas
 // gratis de Firestore, compartidas con NOVA). También al volver a la pestaña y después de cada acción.
@@ -85,15 +88,20 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   // Errores de las rutas de IA: algunos cambian lo que se debe mostrar
   const alCodigo = useRef((codigo: string, mensaje: string) => {});
   alCodigo.current = (codigo: string, mensaje: string) => {
-    if (codigo === "PAUSADO" || codigo === "SIN_PLAN" || codigo === "LIMITE") void refrescar();
+    if (codigo === "PAUSADO" || codigo === "SIN_PLAN" || codigo === "LIMITE" || codigo === "GRATIS") void refrescar();
     // Se acabó lo del mes: el mensaje del servidor con «Ver paquetes». En la prueba no hay paquetes
     // (se revisa el plan y también el mensaje, por si la cuenta guardada aquí todavía no se actualizó).
     const c = cuenta && cuenta.usuario ? cuenta : null;
     const dePrueba = mensaje.startsWith("Llegaste al límite de la prueba");
-    if (codigo === "LIMITE" && mensaje && c && c.efectivo.plan !== "prueba" && !dePrueba) {
+    // En el plan Gratis no hay paquetes ni «Mejorar a Pro»: lo que sigue es ver los planes
+    const enGratis = c?.efectivo.plan === "gratis";
+    if (codigo === "LIMITE" && mensaje && c && enGratis) setAviso({ texto: mensaje, planes: true });
+    else if (codigo === "LIMITE" && mensaje && c && c.efectivo.plan !== "prueba" && !dePrueba) {
       setAviso({ texto: mensaje, paquetes: true });
     }
-    if (codigo === "PLAN") setAviso({ texto: mensaje || "Esta herramienta es del plan Pro.", pro: true });
+    // Gratis sin cuenta propia: se ofrece conectar su cuenta de Cloudflare o ver los planes
+    if (codigo === "GRATIS") setAviso({ texto: mensaje || "En el plan Gratis la IA usa tu propia cuenta de Cloudflare.", planes: true, conectar: true });
+    if (codigo === "PLAN") setAviso(enGratis ? { texto: mensaje || "Esta herramienta no viene en el plan Gratis.", planes: true } : { texto: mensaje || "Esta herramienta es del plan Pro.", pro: true });
   };
 
   // 1) Carga Firebase (solo aquí, nunca con las cuentas apagadas) y pone el token en cada llamada a /api
@@ -232,9 +240,22 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   // Los avisos se quitan solos
   useEffect(() => {
     if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), aviso.pro || aviso.paquetes ? 10_000 : 6_000);
+    const t = setTimeout(() => setAviso(null), aviso.pro || aviso.paquetes || aviso.planes ? 10_000 : 6_000);
     return () => clearTimeout(t);
   }, [aviso]);
+
+  // Al pasar de la prueba al plan Gratis se avisa una sola vez en este aparato: la cuenta no se bloquea
+  const negocioEnGratis = cuenta && cuenta.usuario && cuenta.efectivo.estado === "gratis" ? cuenta.negocio.id : "";
+  useEffect(() => {
+    if (!negocioEnGratis) return;
+    try {
+      if (localStorage.getItem(claveAvisoGratis(negocioEnGratis))) return;
+      localStorage.setItem(claveAvisoGratis(negocioEnGratis), "1");
+    } catch {
+      return; // sin almacenamiento no se puede recordar: mejor no repetirlo en cada visita
+    }
+    setAviso({ texto: marcadaAppPlay() ? AVISO_PASO_A_GRATIS_PLAY : AVISO_PASO_A_GRATIS, planes: true });
+  }, [negocioEnGratis]);
 
   const valor: ValorCuenta = useMemo(
     () => ({
@@ -383,6 +404,16 @@ export default function AccountGate({ children }: { children: React.ReactNode })
           {aviso.pro && conNegocio?.esDueno && (
             <button className="btn small solo-web" onClick={() => (setAviso(null), setModal("planes"))}>
               Mejorar a Pro
+            </button>
+          )}
+          {aviso.conectar && conNegocio?.esDueno && (
+            <button className="btn small" onClick={() => (setAviso(null), setModal("cuenta"))}>
+              Conectar mi cuenta
+            </button>
+          )}
+          {aviso.planes && conNegocio?.esDueno && (
+            <button className="btn small solo-web" onClick={() => (setAviso(null), setModal("planes"))}>
+              Ver planes
             </button>
           )}
           {aviso.paquetes && conNegocio?.esDueno && (

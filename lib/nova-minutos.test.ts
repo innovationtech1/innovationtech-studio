@@ -25,3 +25,9 @@ test("minutos de NOVA en vivo: el aviso al acabarse dice qué sigue", () => {
   assert.match(avisoSinMinutos("basico", 60, "1 de enero", false), /dueño/);
   assert.match(avisoSinMinutos("pro", 300, "1 de enero", true), /300 minutos.*1 de enero/);
 });
+
+test("avisoSinMinutos en el plan Gratis: dice cuándo vuelven y que con un plan de pago hay más, sin prometer que puede escribirle", () => {
+  const t = avisoSinMinutos("gratis", 5, "1 de enero", true);
+  assert.match(t, /Se acabaron tus 5 minutos de NOVA en vivo de este mes\. Vuelven el 1 de enero\. Con un plan de pago tienes más\./);
+  assert.doesNotMatch(t, /escribi/);
+});
