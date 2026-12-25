@@ -11,8 +11,10 @@ export function minutosPorCobrar(activoMs: number, cobrados: number): number {
 }
 
 // «Se acabaron tus minutos…»: lo que se le dice a la persona cuando ya no le quedan, según su plan
-export function avisoSinMinutos(plan: "prueba" | "basico" | "pro", tope: number, fecha: string, esDueno: boolean): string {
+export function avisoSinMinutos(plan: "prueba" | "gratis" | "basico" | "pro", tope: number, fecha: string, esDueno: boolean): string {
   if (plan === "prueba") return `Se acabaron los ${tope} minutos de NOVA en vivo de tu prueba. Elige un plan para seguir hablando con ella; mientras, puedes escribirle.`;
+  // En Gratis escribirle a NOVA pide la cuenta de Cloudflare del cliente: no se promete que «puede seguir escribiendo»
+  if (plan === "gratis") return `Se acabaron tus ${tope} minutos de NOVA en vivo de este mes. Vuelven el ${fecha}. ${esDueno ? "Con un plan de pago tienes más." : "Con un plan de pago hay más."}`;
   const sigue = `Vuelven el ${fecha}. Mientras, puedes seguir escribiéndole a NOVA.`;
   if (plan === "basico") return `Se acabaron tus ${tope} minutos de NOVA en vivo de este mes. ${esDueno ? "Con el plan Pro tienes más." : "Pídele al dueño de la cuenta que pase a Pro para tener más."} ${sigue}`;
   return `Se acabaron tus ${tope} minutos de NOVA en vivo de este mes. ${sigue}`;

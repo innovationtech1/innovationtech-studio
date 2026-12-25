@@ -45,9 +45,32 @@ test("estadoEfectivo: prueba vigente", () => {
   assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "prueba", plan: "prueba" });
 });
 
-test("estadoEfectivo: prueba vencida queda sin plan", () => {
+test("estadoEfectivo: prueba vencida pasa sola al plan Gratis (no se bloquea)", () => {
   const n = negocio({ estado: "prueba", pruebaHasta: AHORA - 1 });
-  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "sin_plan", plan: null });
+  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "gratis", plan: "gratis" });
+  // Justo en el último instante de la prueba todavía es prueba
+  assert.deepEqual(estadoEfectivo(negocio({ estado: "prueba", pruebaHasta: AHORA }), AHORA), { estado: "prueba", plan: "prueba" });
+});
+
+test("plan Gratis: trae los editores y 5 minutos de NOVA en vivo; sin cupo de IA de Studio ni tomas con IA", () => {
+  const cfg = mezclarConfig(null);
+  for (const h of ["editor_imagenes", "editor_video", "reels", "asistente", "textos", "imagenes", "voz", "subtitulos"] as const) {
+    assert.equal(puedeUsar(cfg, "gratis", h), true, h);
+  }
+  assert.equal(puedeUsar(cfg, "gratis", "video_ia"), false);
+  assert.deepEqual(cfg.limitesMes.gratis, { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 });
+  assert.equal(limiteMes(cfg, "gratis", "minutos_nova"), 5);
+});
+
+test("mezclarConfig: una configuración guardada antes del plan Gratis conserva lo suyo y toma Gratis de fábrica", () => {
+  const cfg = mezclarConfig({
+    herramientas: { prueba: ["textos"], basico: ["textos"], pro: ["textos", "voz"] },
+    limitesMes: { pro: { textos: 9, imagenes: 9, voces: 9, subtitulos: 9, tomas_ia: 9, minutos_nova: 9 } },
+  } as unknown as Parameters<typeof mezclarConfig>[0]);
+  assert.deepEqual(cfg.herramientas.pro, ["textos", "voz"]);
+  assert.deepEqual(cfg.herramientas.gratis, DEFAULT_CONFIG.herramientas.gratis);
+  assert.deepEqual(cfg.limitesMes.gratis, DEFAULT_CONFIG.limitesMes.gratis);
+  assert.equal(cfg.limitesMes.pro.minutos_nova, 9);
 });
 
 test("estadoEfectivo: pausado manda aunque Stripe diga active", () => {
@@ -136,13 +159,13 @@ test("estadoEfectivo sin opciones: no mira el modo de Stripe (como antes)", () =
   assert.deepEqual(estadoEfectivo(conTarjeta(true), AHORA), { estado: "activo", plan: "pro" });
 });
 
-test("estadoEfectivo: con claves reales, una suscripción de prueba no da plan", () => {
-  assert.deepEqual(estadoEfectivo(conTarjeta(false), AHORA, { stripeLive: true }), { estado: "sin_plan", plan: null });
+test("estadoEfectivo: con claves reales, una suscripción de prueba no da plan de pago (queda en Gratis)", () => {
+  assert.deepEqual(estadoEfectivo(conTarjeta(false), AHORA, { stripeLive: true }), { estado: "gratis", plan: "gratis" });
   assert.deepEqual(estadoEfectivo(conTarjeta(true), AHORA, { stripeLive: true }), { estado: "activo", plan: "pro" });
 });
 
-test("estadoEfectivo: con claves de prueba, una suscripción real no da plan", () => {
-  assert.deepEqual(estadoEfectivo(conTarjeta(true), AHORA, { stripeLive: false }), { estado: "sin_plan", plan: null });
+test("estadoEfectivo: con claves de prueba, una suscripción real no da plan de pago (queda en Gratis)", () => {
+  assert.deepEqual(estadoEfectivo(conTarjeta(true), AHORA, { stripeLive: false }), { estado: "gratis", plan: "gratis" });
   assert.deepEqual(estadoEfectivo(conTarjeta(false), AHORA, { stripeLive: false }), { estado: "activo", plan: "pro" });
 });
 
@@ -254,9 +277,9 @@ test("estadoEfectivo: pausado por el administrador manda aunque el pago a mano s
   assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "pausado", plan: "basico" });
 });
 
-test("estadoEfectivo: suscripción del otro modo sigue sin plan aunque haya pago a mano vigente", () => {
+test("estadoEfectivo: suscripción del otro modo sigue sin plan de pago (Gratis) aunque haya pago a mano vigente", () => {
   const n = yaConTarjeta({ status: "active", livemode: false });
-  assert.deepEqual(estadoEfectivo(n, AHORA, { stripeLive: true }), { estado: "sin_plan", plan: null });
+  assert.deepEqual(estadoEfectivo(n, AHORA, { stripeLive: true }), { estado: "gratis", plan: "gratis" });
 });
 
 test("pasarATarjetaDisponible: ya paga con tarjeta (suscripción viva) → no", () => {

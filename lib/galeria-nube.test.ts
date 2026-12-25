@@ -196,3 +196,12 @@ test("un miembro que se va: se borra lo suyo (archivos y espacio) y lo de los de
   assert.deepEqual(m.galeria.todos().map((e) => e.id), ["a1"]);
   assert.equal(await m.galeria.usado("n1"), 100_000);
 });
+
+test("plan Gratis (prueba vencida): la galería en la nube no viene; se dice por qué y no se guarda nada", async () => {
+  const m = mundo({ plan: null, estado: "prueba", origen: null, pagadoHasta: undefined, pruebaHasta: AHORA - 1 });
+  const lista = await listarGaleria("u1", m.deps);
+  assert.ok(!lista.ok && lista.status === 403 && /plan Gratis/.test(lista.error));
+  const subida = await pedirSubidaGaleria("u1", foto("a1"), m.deps);
+  assert.ok(!subida.ok && subida.status === 403);
+  assert.equal(await m.galeria.usado("n1"), 0);
+});

@@ -106,6 +106,12 @@ test("contextoCuenta: nunca un número negativo si ya pasó del límite", () => 
 test("contextoCuenta: pausada, sin plan y Básico", () => {
   assert.match(contextoCuenta({ ...CUENTA, estado: "pausado" }, false), /Estado: pausado[\s\S]*pausada/);
   assert.match(contextoCuenta({ ...CUENTA, plan: "sin_plan", estado: "sin_plan" }, false), /no tiene un plan activo/i);
+  // Plan Gratis: nada bloqueado; lo que no tiene cupo de Studio va con la cuenta del cliente (no «0 disponibles»)
+  const gratis = contextoCuenta({ ...CUENTA, plan: "gratis", estado: "gratis", limites: { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 }, uso: {}, saldo: {} }, false);
+  assert.match(gratis, /Plan: Gratis[\s\S]*nada está bloqueado[\s\S]*cuenta de Cloudflare/);
+  assert.match(gratis, /- Textos: va con su propia cuenta de Cloudflare/);
+  assert.match(gratis, /Minutos de NOVA en vivo[^\n]*usó 0 de 5 este mes/);
+  assert.doesNotMatch(gratis, /Textos: usó 0 de 0/);
   assert.match(contextoCuenta({ ...CUENTA, plan: "basico" }, false), /mejorar a Pro/);
   assert.match(contextoCuenta({ ...CUENTA, plan: "prueba", estado: "prueba" }, false), /mejorar a Pro/);
 });

@@ -23,7 +23,8 @@ export function cuentasActivas(): boolean {
   return process.env.STUDIO_CUENTAS === "on";
 }
 
-export type CodigoAcceso = "SESION" | "PAUSADO" | "SIN_PLAN" | "PLAN" | "CLAVE_PROPIA" | "LIMITE";
+// GRATIS: el plan Gratis no trae IA por cuenta de Studio; hay que conectar la cuenta propia o elegir un plan.
+export type CodigoAcceso = "SESION" | "PAUSADO" | "SIN_PLAN" | "PLAN" | "CLAVE_PROPIA" | "LIMITE" | "GRATIS";
 
 // `negocio` y `plan` son null SOLO cuando las cuentas están apagadas (modo demo).
 export type Acceso =
@@ -50,6 +51,9 @@ export type OpcionesAcceso = {
   clavePropia: boolean;
   // La ruta va a usar Cloudflare (no Replicate ni Anthropic): solo así cuenta la clave guardada del negocio.
   cloudflare?: boolean;
+  // En el plan Gratis esto funciona aunque el cliente no tenga su propia cuenta conectada, y no gasta
+  // del contador (abrir la plática de NOVA en vivo: sus minutos se cobran aparte, en /api/nova-live/minuto).
+  incluidoEnGratis?: boolean;
 };
 
 export type DepsAcceso = {
@@ -157,7 +161,7 @@ export async function requireAccess(
   }
   const cfg = await store.getConfig();
   if (!puedeUsar(cfg, plan, o.herramienta) || (replicate && plan !== "pro")) {
-    return falla(403, "PLAN", "Esta herramienta es del plan Pro. Mejora a Pro para usarla.");
+    return falla(403, "PLAN", plan === "gratis" ? "Esta herramienta no viene en el plan Gratis. Elige un plan para usarla." : "Esta herramienta es del plan Pro. Mejora a Pro para usarla.");
   }
 
   // 5) Clave de Cloudflare guardada del negocio (después del plan: la clave propia no salta el plan).
@@ -167,6 +171,19 @@ export async function requireAccess(
     cfGuardada = (await leerGuardada(store, negocio.id, deps.llave !== undefined ? deps.llave : llaveDeEntorno())) ?? undefined;
   }
   const clavePropia = o.clavePropia || !!cfGuardada;
+
+  // Plan Gratis: la IA corre con la cuenta del propio cliente (su clave en el navegador o la guardada del
+  // negocio). Por cuenta de Studio solo van los minutos de NOVA en vivo y abrir esa plática.
+  if (plan === "gratis" && !clavePropia) {
+    if (o.incluidoEnGratis) return { ok: true, uid, negocio, plan, contado: false, devolver: nada };
+    if (o.contador !== "minutos_nova") {
+      // Lo que corre en Cloudflare se arregla conectando su cuenta; lo que paga Studio en otro servicio
+      // (p. ej. las ediciones con fal) no viene en Gratis y conectar la cuenta no lo cambiaría.
+      return o.cloudflare
+        ? falla(403, "GRATIS", "En el plan Gratis la IA usa tu propia cuenta de Cloudflare. Conéctala en Mi cuenta o elige un plan para usar la de Studio.")
+        : falla(403, "PLAN", "Esta función no viene en el plan Gratis. Elige un plan para usarla.");
+    }
+  }
 
   // 6) Límite del mes y saldo (con clave propia no se cuenta)
   if (!o.contador || clavePropia) {

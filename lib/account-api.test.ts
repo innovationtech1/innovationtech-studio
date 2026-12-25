@@ -218,15 +218,17 @@ test("obtenerCuenta del dueño: plan, herramientas, límites, uso y equipo", asy
   assert.equal(m.equipo, undefined);
 });
 
-test("obtenerCuenta con prueba vencida: sin herramientas y límites en cero", async () => {
+test("obtenerCuenta con prueba vencida: plan Gratis, con sus herramientas y 5 minutos de NOVA en vivo", async () => {
   const store = memoryStore({
     usuarios: [dueno],
     negocios: [negocio({ estado: "prueba", origen: null, pruebaHasta: AHORA - 1 })],
   });
   const r = await cuenta("u1", "d@x.com", true, { store, now: AHORA });
-  assert.equal(r.efectivo?.estado, "sin_plan");
-  assert.deepEqual(r.herramientas, []);
-  assert.deepEqual(r.limites, { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
+  assert.deepEqual(r.efectivo, { estado: "gratis", plan: "gratis" });
+  assert.ok(r.herramientas?.includes("editor_video") && r.herramientas.includes("asistente"));
+  assert.ok(!r.herramientas?.includes("video_ia"));
+  assert.deepEqual(r.limites, { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 });
+  assert.deepEqual(r.paquetes, []); // en Gratis no se venden paquetes
 });
 
 test("invitado sin correo confirmado: rechazado con VERIFICAR_CORREO y no se crea nada", async () => {
@@ -411,14 +413,14 @@ test("si pierde la carrera al unirse, deshace el lugar tomado sin tocar su usuar
 
 /* ---------- Modo de Stripe (C1) ---------- */
 
-test("obtenerCuenta: suscripción del otro modo de Stripe queda sin plan", async () => {
+test("obtenerCuenta: suscripción del otro modo de Stripe queda en el plan Gratis", async () => {
   const store = memoryStore({
     usuarios: [dueno],
     negocios: [negocio({ origen: "stripe", pagadoHasta: undefined, stripe: { status: "active", livemode: false } })],
   });
   const real = await cuenta("u1", "dueno@ejemplo.com", true, { store, now: AHORA, stripeLive: true });
-  assert.deepEqual(real.efectivo, { estado: "sin_plan", plan: null });
-  assert.deepEqual(real.herramientas, []);
+  assert.deepEqual(real.efectivo, { estado: "gratis", plan: "gratis" });
+  assert.ok(!real.herramientas?.includes("video_ia"));
   const prueba = await cuenta("u1", "dueno@ejemplo.com", true, { store, now: AHORA, stripeLive: false });
   assert.deepEqual(prueba.efectivo, { estado: "activo", plan: "pro" });
 });

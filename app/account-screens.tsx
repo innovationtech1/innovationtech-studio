@@ -433,6 +433,14 @@ export function CrearNegocio({ fb, onListo }: { fb: FB; onListo: () => Promise<v
 
 /* ---------------- Elegir plan ---------------- */
 
+// El plan Gratis es donde queda la cuenta al terminar la prueba (lib/plans.ts): no se contrata, por eso no lleva botón
+const INCLUYE_GRATIS = [
+  "Editor de imágenes y editor de video",
+  "Tu galería en este dispositivo y la cámara",
+  "IA con tu propia cuenta de Cloudflare: textos, imágenes, voz y subtítulos",
+  "5 minutos de NOVA en vivo al mes",
+  "1 persona",
+];
 const INCLUYE_BASICO = [
   "Textos y asistente",
   "Imágenes con IA",
@@ -513,6 +521,18 @@ export function ElegirPlan({
             <SoloPlay />
           )}
           <div className="acct-planes solo-web">
+            {/* Quien ya paga un plan no ve Gratis aquí: hoy, al dejar de pagar la cuenta queda en pausa, no en Gratis */}
+            {cuenta?.efectivo.plan !== "basico" && cuenta?.efectivo.plan !== "pro" && (
+              <PlanCard nombre="Gratis" precio={0} incluye={INCLUYE_GRATIS}>
+                <p className="muted small">
+                  {cuenta?.efectivo.plan === "gratis"
+                    ? "Es tu plan actual."
+                    : cuenta?.efectivo.plan === "prueba"
+                      ? "Cuando termine tu prueba, tu cuenta pasa sola a este plan."
+                      : "Sin costo y sin tarjeta."}
+                </p>
+              </PlanCard>
+            )}
             <PlanCard nombre="Básico" precio={precios.basico} incluye={INCLUYE_BASICO}>
               <button className="btn ghost acct-ancho" disabled={!!ocupado} onClick={() => elegir("basico")}>
                 {ocupado === "basico" ? "Abriendo…" : "Elegir Básico"}
@@ -586,7 +606,7 @@ function PlanCard({
 
 // La tabla sale de la configuración de planes (lib/planes-tabla.ts): es la misma que conoce NOVA
 function TablaDePlan({ titulo, filas, plan }: { titulo: string; filas: FilaPlan[]; plan: string | null }) {
-  const columnas: ["prueba" | "basico" | "pro", string][] = [["prueba", "Prueba gratis"], ["basico", "Básico"], ["pro", "Pro"]];
+  const columnas: ["prueba" | "gratis" | "basico" | "pro", string][] = [["prueba", "Prueba gratis"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"]];
   return (
     <div className="planes-tabla-caja">
       <table className="planes-tabla">
@@ -634,6 +654,9 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
             <span>Prueba gratis</span> <b data-no-translate>$0</b>
           </p>
           <p>
+            <span>Gratis</span> <b data-no-translate>$0</b>
+          </p>
+          <p>
             <span>Básico</span> <b data-no-translate>${tablas.precios.basico}</b> <span>al mes</span>
           </p>
           <p>
@@ -644,6 +667,9 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
         <TablaDePlan titulo="Lo demás de Studio" filas={tablas.studio} plan={plan} />
         <p className="muted small">
           Los minutos de NOVA en vivo se gastan solo mientras hablas con ella por voz; en pausa no corren y escribirle cuenta como mensaje. Todo se reinicia el día 1 de cada mes.
+        </p>
+        <p className="muted small">
+          Al terminar la prueba, tu cuenta pasa sola al plan Gratis: no se bloquea y no se cobra nada. «Con tu cuenta» quiere decir que esa función trabaja con tu propia cuenta de Cloudflare, que conectas en Mi cuenta.
         </p>
         {onElegir && (
           <button className="btn solo-web" onClick={onElegir}>
@@ -793,11 +819,12 @@ function BorrarCuenta({
 
 /* ---------------- Mi cuenta ---------------- */
 
-const NOMBRE_PLAN: Record<string, string> = { prueba: "Prueba Pro", basico: "Básico", pro: "Pro" };
+const NOMBRE_PLAN: Record<string, string> = { prueba: "Prueba Pro", gratis: "Gratis", basico: "Básico", pro: "Pro" };
 const NOMBRE_ESTADO: Record<string, string> = {
   prueba: "En prueba",
   activo: "Activa",
   pausado: "En pausa",
+  gratis: "Activa",
   sin_plan: "Sin plan",
 };
 // «Se reinicia el 1 de diciembre»: el día 1 del mes siguiente, en la hora de Chicago
@@ -943,8 +970,14 @@ export function MiCuenta({
             <span>
               Plan: <strong>{efectivo.plan ? NOMBRE_PLAN[efectivo.plan] : "Sin plan"}</strong>
             </span>
-            <span className={`acct-estado ${efectivo.estado}`}>{NOMBRE_ESTADO[efectivo.estado]}</span>
+            <span className={`acct-estado ${efectivo.estado === "gratis" ? "activo" : efectivo.estado}`}>{NOMBRE_ESTADO[efectivo.estado]}</span>
           </div>
+          {efectivo.plan === "gratis" && (
+            <p className="muted">
+              En el plan Gratis los editores y tu galería siguen abiertos, y la IA trabaja con tu propia cuenta de Cloudflare.{" "}
+              <span className="solo-web">Con un plan de pago usas la de Studio, sin configurar nada.</span>
+            </p>
+          )}
 
           <h3 className="acct-sub">Uso del mes</h3>
           <ul className="acct-uso">
@@ -963,6 +996,9 @@ export function MiCuenta({
                         <div style={{ width: `${Math.min(100, (usado / tope) * 100)}%` }} />
                       </div>
                     </>
+                  ) : efectivo.plan === "gratis" && c !== "tomas_ia" && c !== "minutos_nova" ? (
+                    // Gratis: sin cupo de Studio; estas funciones van con la cuenta de Cloudflare del cliente
+                    <span className="muted">{cuenta.iaPropia?.legible ? "Con tu cuenta de Cloudflare, sin límite" : "Con tu cuenta de Cloudflare"}</span>
                   ) : (
                     <span className="muted">No incluido</span>
                   )}

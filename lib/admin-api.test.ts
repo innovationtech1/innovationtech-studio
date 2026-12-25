@@ -205,7 +205,7 @@ test("listar incluye correo del dueño, estado efectivo y uso del mes", async ()
   assert.deepEqual(r.negocios.map((x) => x.negocio.id), ["n2", "n1"]); // más nuevo primero
   const n1 = r.negocios.find((x) => x.negocio.id === "n1")!;
   assert.equal(n1.dueno, "dueno@ejemplo.com");
-  assert.equal(n1.efectivo.estado, "sin_plan");
+  assert.equal(n1.efectivo.estado, "gratis");
   assert.deepEqual(n1.usoMes, { textos: 12, imagenes: 3, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
   assert.deepEqual(n1.saldo, { voces: 4 });
   assert.equal(r.negocios.find((x) => x.negocio.id === "n2")!.dueno, "");
@@ -248,7 +248,7 @@ test("admin: listar y obtenerNegocio usan el modo de Stripe actual", async () =>
   const store = nuevo({ estado: "activo", plan: "pro", origen: "stripe", stripe: { status: "active", livemode: false } });
   const l = await listar(ADMIN, true, { store, now: AHORA, stripeLive: true });
   assert.ok(l.ok);
-  if (l.ok) assert.deepEqual(l.negocios[0].efectivo, { estado: "sin_plan", plan: null });
+  if (l.ok) assert.deepEqual(l.negocios[0].efectivo, { estado: "gratis", plan: "gratis" });
   const o = await obtenerNegocio(ADMIN, true, "n1", { store, now: AHORA, stripeLive: false });
   assert.ok(o.ok);
   if (o.ok) assert.deepEqual(o.efectivo, { estado: "activo", plan: "pro" });

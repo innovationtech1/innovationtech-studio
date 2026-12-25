@@ -17,8 +17,9 @@ export async function POST(req: Request) {
 
   // Sin cuentas no hay a quién contarle el uso: el permiso solo se entrega a una persona con sesión y plan
   if (!cuentasActivas()) return jsonError("NOVA en vivo (nuevo) todavía no está configurada en este sitio.", 503);
-  // Guardián: sesión y plan, como cualquier mensaje a NOVA (cada conversación en vivo cuenta como un texto)
-  const acceso = await requireAccess(req, { herramienta: "asistente", contador: "textos", clavePropia: false, cloudflare: true });
+  // Guardián: sesión y plan, como cualquier mensaje a NOVA (cada conversación en vivo cuenta como un texto).
+  // En el plan Gratis abrirla no gasta textos: lo que trae ese plan son los minutos, que cobra /api/nova-live/minuto.
+  const acceso = await requireAccess(req, { herramienta: "asistente", contador: "textos", clavePropia: false, cloudflare: true, incluidoEnGratis: true });
   if (!acceso.ok) return jsonAcceso(acceso);
 
   const ahora = Date.now();

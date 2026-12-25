@@ -3,7 +3,8 @@
 // Son funciones "puras": no leen ni guardan nada, solo calculan. Por eso
 // son fáciles de probar.
 
-export type Plan = "prueba" | "basico" | "pro";
+// «gratis»: el plan sin costo en el que queda una cuenta cuando termina su prueba y no ha contratado.
+export type Plan = "prueba" | "gratis" | "basico" | "pro";
 
 export type Herramienta =
   | "textos"
@@ -79,12 +80,18 @@ export const DEFAULT_CONFIG: PlanesConfig = {
   precios: { basico: { monto: 19 }, pro: { monto: 39 } }, // USD al mes
   herramientas: {
     prueba: [...BASE, ...AVANZADAS, "video_ia"],
+    // Gratis: todo lo que corre en el aparato. La IA va con la cuenta de Cloudflare del propio cliente
+    // (lo revisa el guardián, lib/account.ts); las tomas de video con IA no entran.
+    gratis: [...BASE, ...AVANZADAS],
     basico: [...BASE, "video_ia"],
     pro: [...BASE, ...AVANZADAS, "video_ia"],
   },
   limitesMes: {
     // La prueba dura días (7, 15 o 30): alcanza para probar todo; las tomas con IA quedan bajas porque cuestan
     prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2, minutos_nova: 5 },
+    // Gratis: lo único que corre por cuenta de InnovationTECH son unos minutos de NOVA en vivo. Lo demás va en 0:
+    // no hay cupo de Studio, se usa con la cuenta de Cloudflare del cliente (y con cuenta propia no se cuenta).
+    gratis: { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 },
     basico: { textos: 1000, imagenes: 300, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 60 },
     pro: { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20, minutos_nova: 300 },
   },
@@ -163,7 +170,9 @@ export function aplicarCambios(n: Negocio, c: CambiosNegocio): Negocio {
 }
 
 export type Efectivo = {
-  estado: "prueba" | "activo" | "pausado" | "sin_plan";
+  // «gratis»: sin prueba vigente ni plan pagado. La cuenta no se bloquea: sigue en el plan Gratis.
+  // «sin_plan» ya solo queda para datos incompletos (un negocio activo sin plan guardado).
+  estado: "prueba" | "activo" | "pausado" | "sin_plan" | "gratis";
   plan: Plan | null;
 };
 
@@ -180,8 +189,9 @@ export function estadoEfectivo(n: Negocio, ahora: number, opts: OpcionesEfectivo
 
   // 2) Prueba: vigente o vencida.
   if (n.estado === "prueba") {
+    // Prueba vencida: pasa sola al plan Gratis, sin bloquear la cuenta.
     if (n.pruebaHasta !== undefined && ahora > n.pruebaHasta) {
-      return { estado: "sin_plan", plan: null };
+      return { estado: "gratis", plan: "gratis" };
     }
     return { estado: "prueba", plan: "prueba" };
   }
@@ -193,10 +203,10 @@ export function estadoEfectivo(n: Negocio, ahora: number, opts: OpcionesEfectivo
 
   // 4) Suscripción de Stripe: solo "active" y "trialing" cuentan como al día.
   if (n.origen === "stripe") {
-    // Una suscripción del otro modo (p. ej. pagada con tarjeta de prueba) no da plan
+    // Una suscripción del otro modo (p. ej. pagada con tarjeta de prueba) no da plan de pago: queda en Gratis
     const guardado = n.stripe?.livemode;
     if (opts.stripeLive !== undefined && guardado !== undefined && guardado !== opts.stripeLive) {
-      return { estado: "sin_plan", plan: null };
+      return { estado: "gratis", plan: "gratis" };
     }
     const ok = n.stripe?.status === "active" || n.stripe?.status === "trialing";
     if (ok) return { estado: "activo", plan: n.plan };
@@ -265,7 +275,7 @@ export function modeloDePlan(_plan: Plan): NivelModelo {
 
 // Lugar en la fila: 1 = Pro con lo incluido en el mes, 2 = con saldo de paquete, 3 = prueba.
 export function prioridadToma(plan: Plan, usaSaldo: boolean): 1 | 2 | 3 {
-  if (plan === "prueba") return 3;
+  if (plan === "prueba" || plan === "gratis") return 3;
   return plan === "pro" && !usaSaldo ? 1 : 2;
 }
 
@@ -393,11 +403,13 @@ export function mezclarConfig(g: Partial<PlanesConfig> | null | undefined): Plan
     },
     herramientas: {
       prueba: [...(guardada.herramientas?.prueba ?? d.herramientas.prueba)],
+      gratis: [...(guardada.herramientas?.gratis ?? d.herramientas.gratis)],
       basico: [...(guardada.herramientas?.basico ?? d.herramientas.basico)],
       pro: [...(guardada.herramientas?.pro ?? d.herramientas.pro)],
     },
     limitesMes: {
       prueba: { ...d.limitesMes.prueba, ...guardada.limitesMes?.prueba },
+      gratis: { ...d.limitesMes.gratis, ...guardada.limitesMes?.gratis },
       basico: { ...d.limitesMes.basico, ...guardada.limitesMes?.basico },
       pro: { ...d.limitesMes.pro, ...guardada.limitesMes?.pro },
     },

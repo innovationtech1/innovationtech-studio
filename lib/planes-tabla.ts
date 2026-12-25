@@ -3,32 +3,38 @@
 
 import type { PlanesConfig } from "./plans";
 
-export type FilaPlan = { nombre: string; prueba: string; basico: string; pro: string };
+export type FilaPlan = { nombre: string; prueba: string; gratis: string; basico: string; pro: string };
+type Columna = "prueba" | "gratis" | "basico" | "pro";
 export type TablasDePlanes = { precios: { basico: number; pro: number }; nova: FilaPlan[]; studio: FilaPlan[] };
 type Cfg = Pick<PlanesConfig, "limitesMes" | "personas" | "herramientas" | "precios" | "paquetes">;
 
 const SI = "Sí";
 const NO = "—";
 const cantidad = (n: number): string => (n > 0 ? n.toLocaleString("en-US") : NO);
+// Plan Gratis: esa función de IA trabaja con la cuenta de Cloudflare del propio cliente (lib/account.ts)
+export const CON_TU_CUENTA = "Con tu cuenta";
 
 export function tablasDePlanes(cfg: Cfg): TablasDePlanes {
   const l = cfg.limitesMes;
-  const fila = (nombre: string, de: (p: "prueba" | "basico" | "pro") => string): FilaPlan => ({ nombre, prueba: de("prueba"), basico: de("basico"), pro: de("pro") });
-  const tiene = (h: PlanesConfig["herramientas"]["pro"][number]) => (p: "prueba" | "basico" | "pro") => (cfg.herramientas[p].includes(h) ? SI : NO);
+  const fila = (nombre: string, de: (p: Columna) => string): FilaPlan => ({ nombre, prueba: de("prueba"), gratis: de("gratis"), basico: de("basico"), pro: de("pro") });
+  const tiene = (h: PlanesConfig["herramientas"]["pro"][number]) => (p: Columna) => (cfg.herramientas[p].includes(h) ? SI : NO);
+  // Lo que se cuenta al mes. En Gratis, sin cupo de Studio (0) y con la herramienta en el plan, va con la cuenta del cliente.
+  const alMes = (c: "textos" | "imagenes" | "voces" | "subtitulos", h: PlanesConfig["herramientas"]["pro"][number]) => (p: Columna) =>
+    p === "gratis" && l.gratis[c] === 0 ? (cfg.herramientas.gratis.includes(h) ? CON_TU_CUENTA : NO) : cantidad(l[p][c]);
   // Las tomas con IA también se consiguen con un paquete, en los planes que pueden comprarlo
-  const tomas = (p: "prueba" | "basico" | "pro"): string => {
+  const tomas = (p: Columna): string => {
     if (l[p].tomas_ia > 0) return cantidad(l[p].tomas_ia);
-    const conPaquete = p !== "prueba" && Object.values(cfg.paquetes).some((q) => (q.contenido.tomas_ia ?? 0) > 0 && q.planes.includes(p));
+    const conPaquete = (p === "basico" || p === "pro") && Object.values(cfg.paquetes).some((q) => (q.contenido.tomas_ia ?? 0) > 0 && q.planes.includes(p));
     return conPaquete ? "Con paquete" : NO;
   };
   return {
     precios: { basico: cfg.precios.basico.monto, pro: cfg.precios.pro.monto },
     nova: [
-      fila("NOVA por escrito: mensajes y textos al mes", (p) => cantidad(l[p].textos)),
+      fila("NOVA por escrito: mensajes y textos al mes", alMes("textos", "asistente")),
       fila("NOVA en vivo (voz y cámara): minutos al mes", (p) => cantidad(l[p].minutos_nova)),
-      fila("Imágenes que NOVA crea al mes", (p) => cantidad(l[p].imagenes)),
+      fila("Imágenes que NOVA crea al mes", alMes("imagenes", "imagenes")),
       fila("Videos que NOVA arma por voz", tiene("reels")),
-      fila("Voz en off para los videos, al mes", (p) => cantidad(l[p].voces)),
+      fila("Voz en off para los videos, al mes", alMes("voces", "voz")),
       fila("Tomas de video con IA al mes", tomas),
       fila("«Crear con mi foto»", () => SI),
       fila("Cámara de NOVA: tomar foto y grabar video", () => SI),
@@ -37,9 +43,9 @@ export function tablasDePlanes(cfg: Cfg): TablasDePlanes {
     studio: [
       fila("Textos, imágenes y editor de imágenes", tiene("textos")),
       fila("Reels y editor de video", tiene("editor_video")),
-      fila("Subtítulos al mes", (p) => cantidad(l[p].subtitulos)),
-      fila("Galería en la nube", () => SI),
-      fila("Personas en la cuenta", (p) => (p === "prueba" ? "1" : String(cfg.personas[p]))),
+      fila("Subtítulos al mes", alMes("subtitulos", "subtitulos")),
+      fila("Galería en la nube", (p) => (p === "gratis" ? NO : SI)),
+      fila("Personas en la cuenta", (p) => (p === "prueba" || p === "gratis" ? "1" : String(cfg.personas[p]))),
     ],
   };
 }
@@ -47,9 +53,10 @@ export function tablasDePlanes(cfg: Cfg): TablasDePlanes {
 // Las mismas tablas en texto, para el manual de NOVA y para leerlas en voz
 export function textoDePlanes(cfg: Cfg): string {
   const t = tablasDePlanes(cfg);
-  const linea = (f: FilaPlan) => `- ${f.nombre}: Prueba gratis ${f.prueba} · Básico ${f.basico} · Pro ${f.pro}`;
+  const linea = (f: FilaPlan) => `- ${f.nombre}: Prueba gratis ${f.prueba} · Gratis ${f.gratis} · Básico ${f.basico} · Pro ${f.pro}`;
   return [
-    `PLANES DE STUDIO (Prueba gratis, Básico $${t.precios.basico} al mes y Pro $${t.precios.pro} al mes). «—» quiere decir que el plan no lo incluye.`,
+    `PLANES DE STUDIO (Prueba gratis, Gratis $0, Básico $${t.precios.basico} al mes y Pro $${t.precios.pro} al mes). «—» quiere decir que el plan no lo incluye.`,
+    `Al terminar la prueba la cuenta pasa sola al plan Gratis: no se bloquea y no se cobra nada. En Gratis siguen abiertos los editores, la galería del dispositivo y la cámara. «${CON_TU_CUENTA}» quiere decir que esa función de IA trabaja con la cuenta de Cloudflare del propio cliente, que se conecta en «Mi cuenta»; sin ella, Studio pide conectarla o elegir un plan.`,
     "Lo que incluye NOVA en cada plan:",
     ...t.nova.map(linea),
     "Lo demás de Studio:",

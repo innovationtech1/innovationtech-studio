@@ -38,6 +38,14 @@ const ID_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
 
 const falla = (status: number, error: string): Falla => ({ ok: false, status, error });
 
+// La galería en la nube viene en la prueba y en los planes de pago. En el plan Gratis todo se queda en el
+// aparato: la app lo toma como «sin nube» y no muestra nada de la nube (lib/use-gallery.ts).
+export const SIN_NUBE_EN_GRATIS = "La galería en la nube viene en los planes de pago. En el plan Gratis tus imágenes y videos se guardan en este dispositivo.";
+async function quienConNube(uid: string, deps: DepsGaleria) {
+  const quien = await negocioActivo(uid, deps);
+  return quien.ok && quien.plan === "gratis" ? falla(403, SIN_NUBE_EN_GRATIS) : quien;
+}
+
 // Los de la prueba gratis van bajo demo/ (R2 los borra a los 30 días), igual que las tomas con IA.
 export function llaveGaleria(negocioId: string, uid: string, plan: Plan, id: string, ext: string): string {
   return `${plan === "prueba" ? "demo/" : ""}${carpetaEntorno()}negocios/${negocioId}/galeria/${uid}/${id}.${ext}`;
@@ -69,7 +77,7 @@ export type RespuestaSubida =
 
 // Pide el enlace para subir un elemento. `forzar`: la persona tocó «Subir a la nube» (vale aunque lo hubiera quitado).
 export async function pedirSubidaGaleria(uid: string, datos: Record<string, unknown>, deps: DepsGaleria = {}): Promise<RespuestaSubida | Falla> {
-  const quien = await negocioActivo(uid, deps);
+  const quien = await quienConNube(uid, deps);
   if (!quien.ok) return quien;
   const { galeria, cfg, ahora, tope } = piezas(deps);
   const id = datos.id;
@@ -117,7 +125,7 @@ export async function pedirSubidaGaleria(uid: string, datos: Record<string, unkn
 
 // El archivo ya terminó de subir.
 export async function confirmarSubidaGaleria(uid: string, id: unknown, deps: DepsGaleria = {}): Promise<{ ok: true; uso: Uso } | Falla> {
-  const quien = await negocioActivo(uid, deps);
+  const quien = await quienConNube(uid, deps);
   if (!quien.ok) return quien;
   const { galeria, tope } = piezas(deps);
   if (typeof id !== "string" || !ID_VALIDO.test(id)) return falla(400, "No se pudo confirmar la subida.");
@@ -132,7 +140,7 @@ export async function listarGaleria(
   uid: string,
   deps: DepsGaleria = {},
 ): Promise<{ ok: true; elementos: ElementoListo[]; quitados: string[]; uso: Uso; planPago: boolean } | Falla> {
-  const quien = await negocioActivo(uid, deps);
+  const quien = await quienConNube(uid, deps);
   if (!quien.ok) return quien;
   const { galeria, cfg, ahora, tope } = piezas(deps);
   if (!cfg) return falla(503, SIN_ALMACEN);
