@@ -107,6 +107,7 @@ export const REGLAS_VIDEO = [
 export const REGLAS_VIDEO_NUEVO = [
   "## Crear un video desde aquí",
   "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, hazlo sin describir el video, sin explicar pasos y sin preguntar de más: contesta solo «Va.» y termina con 'ORDEN AL DIRECTOR:' en su propia línea, con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 con 4 imágenes, voz en off y música alegre, y graba el video).",
+  "Si pide usar sus tomas con IA guardadas, ponlo en la orden: «con mis tomas con IA guardadas».",
   "Usa solo lo que la persona dijo: si no dijo de qué trata el video, pregúntaselo y no mandes la orden; nunca inventes el tema.",
   "El video terminado aparece solo en el panel «Tus videos».",
 ].join("\n");
@@ -259,6 +260,17 @@ export function guionDeNova(acciones: Accion[], orden: string): Accion[] {
     const respaldo = [...a.textos, a.cta].map((t) => t.trim().replace(/[.!?…]+$/, "")).filter(Boolean).map((t) => `${t}.`).join(" ");
     return { ...a, guion: recortarGuion(a.guion.trim() || respaldo, a.clips * a.segundosPorFoto) };
   });
+}
+
+// ---------- «Usa mis tomas guardadas» ----------
+// (31 dic 2026: Hector le pidió a NOVA un video «solo con las tomas de IA guardadas, no generes ninguna nueva» y salieron puras imágenes.)
+const GUARDADAS = /\btomas?\b[^.]{0,60}\b(guardad\w+|almacenad\w+|galeria|que ya (tengo|tienes|existen|estan|hay|hice|cree)|ya (generad|cread|hech)\w+|existentes)\b|\b(no|sin)\s+(generes|generar|crees|crear|gastes|gastar|uses|usar)\s+(ninguna\s+|mas\s+|mis\s+)?(tomas?\s+)?(nuevas?|tomas?)\b|\bmis tomas con ia\b|\b(saved|stored|existing)\s+(ai\s+)?(takes|shots|clips)\b/;
+export const pideTomasGuardadas = (orden: string): boolean => GUARDADAS.test(sinAcentos(orden));
+
+// Si la persona lo pidió así, el video se arma con sus tomas guardadas aunque el Director no lo haya marcado, y nunca pide tomas nuevas
+export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
+  if (!pideTomasGuardadas(orden)) return acciones;
+  return acciones.filter((a) => a.tipo !== "generar_ia" && a.tipo !== "animar").map((a) => (a.tipo === "armar" ? { ...a, tomasGuardadas: true, conIa: false } : a));
 }
 
 // Al Director se le recuerda escribir el guion cuando arma un video nuevo para NOVA
