@@ -4,7 +4,7 @@ import { nuevoClip } from "./linea-tiempo";
 import type { Accion, Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, pideTomasGuardadas, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, pideTomasGuardadas, pideDeGaleria, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -381,4 +381,12 @@ test("«usa mis tomas guardadas» se reconoce y marca el video, sin pedir tomas 
   assert.deepEqual(r.map((a) => a.tipo), ["armar", "crear_video"]);
   assert.deepEqual(r[0], { ...armar, tomasGuardadas: true, conIa: false });
   assert.equal(conTomasGuardadas([armar], "arma un video de tacos")[0], armar);
+});
+
+test("«con las imágenes de mi galería» marca el video para usar lo guardado, sin tocar las tomas", () => {
+  for (const o of ["arma un video de tecnología con las imágenes de mi galería", "usa las fotos que ya tengo guardadas", "no generes imágenes nuevas", "puede ser con imágenes o tomas con IA que están en la galería"]) assert.equal(pideDeGaleria(o), true, o);
+  for (const o of ["arma un video de 30 segundos con 4 imágenes y graba el video", "guarda el video en la galería"]) assert.equal(pideDeGaleria(o), false, o);
+  const armar: Accion = { tipo: "armar", tema: "t", clips: 4, segundosPorFoto: 8, textos: [], imagenes: [], cta: "", guion: "", conIa: true };
+  assert.deepEqual(conTomasGuardadas([armar, { tipo: "generar_ia" }], "con las imágenes de mi galería"), [{ ...armar, deGaleria: true }, { tipo: "generar_ia" }]);
+  assert.deepEqual(conTomasGuardadas([armar], "con imágenes o tomas con IA que están en la galería")[0], { ...armar, tomasGuardadas: true, conIa: false, deGaleria: true });
 });

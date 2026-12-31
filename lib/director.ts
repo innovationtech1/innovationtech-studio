@@ -44,7 +44,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -148,6 +148,7 @@ function validarUna(a: Cruda, cat: Catalogo): Accion | null {
       if (typeof a.musica === "string" && cat.estilos.includes(a.musica)) r.musica = a.musica;
       if (bool(a.fotos_nuevas ?? a.fotosNuevas) === true) r.fotosNuevas = true;
       if (bool(a.tomas_guardadas ?? a.tomasGuardadas) === true) r.tomasGuardadas = true;
+      if (bool(a.de_galeria ?? a.deGaleria) === true) r.deGaleria = true;
       return r;
     }
     case "agregar_clip":
@@ -301,8 +302,9 @@ export type Estado = { clips: Clip[]; ajustes: Ajustes };
 // Lo que la orden deja por hacer después de aplicarse: lo que gasta (imágenes, voz) y lo que se ve al final.
 export type Pendiente =
   | { tipo: "imagen"; clipId: string; descripcion: string }
-  // Poner en esos clips las tomas con IA que la cuenta ya tiene guardadas (no gasta tomas); si no alcanzan, el resto va con su imagen
-  | { tipo: "tomas_guardadas"; clipIds: string[] }
+  // Poner en esos clips lo que la persona ya tiene guardado y mejor les va (lib/guardados.ts): sus tomas con IA (no gasta tomas)
+  // y/o las imágenes de su galería (no gasta imágenes). El clip que no reciba nada va con su imagen nueva.
+  | { tipo: "guardados"; clipIds: string[]; tomas: boolean; imagenes: boolean }
   | { tipo: "voz"; ajustarFotos: boolean } // ajustarFotos: al generarla, repartir las fotos para cubrirla (al armar)
   | { tipo: "quitar_voz" }
   | { tipo: "ritmo" } // medir la música y repartir las fotos a su ritmo (gratis)
@@ -328,7 +330,7 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   let final: "vista_previa" | "crear_video" | null = null;
   let alRitmo = false;
   let generarIa = false;
-  let conGuardadas: string[] | null = null; // clips que recibirán las tomas con IA ya guardadas
+  let conGuardados: { clipIds: string[]; tomas: boolean; imagenes: boolean } | null = null; // clips que recibirán lo ya guardado
 
   const aviso = (t: string) => void (avisos.includes(t) || avisos.push(t));
   // Los números de clip son los que la persona veía al dar la orden: «borra el 2 y el 3» son esos dos,
@@ -595,12 +597,13 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
           aj.musica = true;
         }
         hecho.push(`Armé ${a.clips} clips con sus textos`);
-        if (a.tomasGuardadas) {
-          // «Usa mis tomas guardadas»: nada de tomas nuevas. Van en los clips que iban a recibir imagen.
-          if (!permisos.ia) aviso("Inicia sesión para usar tus tomas con IA guardadas");
-          else {
-            conGuardadas = clips.slice(0, a.clips).filter((c) => imagenes.has(c.id)).map((c) => c.id);
-            hecho.push("Usaré tus tomas con IA guardadas, sin gastar tomas nuevas");
+        if (a.tomasGuardadas || a.deGaleria) {
+          // «Usa lo que ya tengo»: nada de tomas nuevas. Lo guardado va en los clips que iban a recibir imagen.
+          const tomas = a.tomasGuardadas === true && permisos.ia;
+          if (a.tomasGuardadas && !permisos.ia) aviso("Inicia sesión para usar tus tomas con IA guardadas");
+          if (tomas || a.deGaleria) {
+            conGuardados = { clipIds: clips.slice(0, a.clips).filter((c) => imagenes.has(c.id)).map((c) => c.id), tomas, imagenes: a.deGaleria === true };
+            hecho.push(tomas && a.deGaleria ? "Usaré tus tomas con IA y tus imágenes guardadas que mejor vayan con el video" : tomas ? "Usaré tus tomas con IA guardadas, sin gastar tomas nuevas" : "Usaré las imágenes de tu galería que mejor vayan con el video");
           }
         } else if (a.conIa) {
           if (!permisos.ia) aviso("Inicia sesión para animar fotos con IA");
@@ -645,8 +648,9 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   const pendientes: Pendiente[] = [];
   // Solo las imágenes de clips que siguen en la lista
   for (const c of clips) if (imagenes.has(c.id)) pendientes.push({ tipo: "imagen", clipId: c.id, descripcion: imagenes.get(c.id)! });
-  const guardadas = (conGuardadas as string[] | null)?.filter((id) => clips.some((c) => c.id === id)) ?? [];
-  if (guardadas.length) pendientes.push({ tipo: "tomas_guardadas", clipIds: guardadas });
+  const g = conGuardados as { clipIds: string[]; tomas: boolean; imagenes: boolean } | null;
+  const idsGuardados = g?.clipIds.filter((id) => clips.some((c) => c.id === id)) ?? [];
+  if (g && idsGuardados.length) pendientes.push({ tipo: "guardados", clipIds: idsGuardados, tomas: g.tomas, imagenes: g.imagenes });
   if (voz) pendientes.push({ tipo: "voz", ajustarFotos: (voz as { ajustarFotos: boolean }).ajustarFotos });
   else if (quitarVoz) pendientes.push({ tipo: "quitar_voz" });
   // El ritmo se decide con la música que quedó puesta al final de la orden
@@ -725,7 +729,7 @@ export function instruccionesDirector(o: {
     'Responde SOLO con un objeto JSON válido, sin texto adicional ni explicaciones, con esta forma exacta: {"acciones": [ ... ], "mensaje": "una frase corta para la persona"}',
     "",
     "ACCIONES PERMITIDAS (usa solo estas; nunca inventes acciones ni campos). Los clips se numeran desde 1:",
-    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false, "fotos_nuevas": true | false, "tomas_guardadas": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "fotos_nuevas": true cuando el video ya tiene fotos y piden OTRO video, uno diferente o nuevo, o que cambie las imágenes; false (o sin ponerlo) si piden hacer el video con SUS fotos o con las que ya están. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas. "tomas_guardadas": true SOLO si piden usar las tomas con IA que YA tienen guardadas (en su galería o en «Mis tomas con IA») o que no se generen tomas nuevas; en ese caso "con_ia" va en false.',
+    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false, "fotos_nuevas": true | false, "tomas_guardadas": true | false, "de_galeria": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "fotos_nuevas": true cuando el video ya tiene fotos y piden OTRO video, uno diferente o nuevo, o que cambie las imágenes; false (o sin ponerlo) si piden hacer el video con SUS fotos o con las que ya están. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas. "tomas_guardadas": true SOLO si piden usar las tomas con IA que YA tienen guardadas (en su galería o en «Mis tomas con IA») o que no se generen tomas nuevas; en ese caso "con_ia" va en false. "de_galeria": true SOLO si piden usar las imágenes o fotos que YA tienen guardadas en su galería en vez de crear nuevas.',
     '- {"tipo": "agregar_clip", "cantidad": N}: agrega clips vacíos al final.',
     '- {"tipo": "borrar_clip", "clip": N}',
     '- {"tipo": "mover_clip", "clip": N, "a": N}: mueve el clip al lugar "a".',
