@@ -1720,6 +1720,10 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 
 /* Panel de NOVA de un vistazo: lo que queda del plan y las imágenes recientes */
 .nova-panel-uso { margin: 0; }
+/* Textos del panel de voz: centrados y uno debajo del otro */
+.nova-panel-voz .nova-panel-estado, .nova-panel-uso-lista { display: grid; gap: 2px; justify-items: center; text-align: center; }
+.nova-panel-renglon { display: block; }
+.nova-panel-renglon.principal { font-weight: 600; color: var(--fog); }
 .nova-recientes { display: grid; gap: 4px; }
 .nova-recientes-fila { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .nova-recientes-fila button { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-soft); border-radius: 8px; overflow: hidden; background: #000; cursor: pointer; }

@@ -424,6 +424,7 @@ export const EN: Record<string, string> = {
   "Giro": "Industry",
   "Gota": "Drop",
   "Grabando tu reel…": "Recording your reel…",
+  "Trabajando": "Working",
   "Gracias": "Thank you",
   "GRAN\nINAUGURACIÓN": "GRAND\nOPENING",
   "Gran inauguración": "Grand opening",

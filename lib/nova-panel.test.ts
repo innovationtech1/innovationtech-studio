@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estadoDelPanel, imagenesRecientes, usoDelPlan } from "./nova-panel";
+import { estadoDelPanel, imagenesRecientes, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "./nova-panel";
 import type { Item } from "./types";
 
 const it = (kind: Item["kind"], date: string, id = date): Item => ({ id, kind, url: `blob:${id}`, prompt: id, date });
@@ -30,4 +30,11 @@ test("el estado del panel dice lo que NOVA está haciendo de verdad", () => {
   assert.equal(estadoDelPanel({ ...base, enVoz: false, avance: "Creando imágenes 1–2 de 2…" }), "Trabajando: Creando imágenes 1–2 de 2…");
   assert.equal(estadoDelPanel({ ...base, hablando: true }), "NOVA está hablando… puedes interrumpirla.");
   assert.equal(estadoDelPanel(base), "Te escucho. Pídeme una imagen o un video.");
+});
+
+test("el panel de voz muestra el uso y el estado en renglones", () => {
+  assert.deepEqual(renglonesDeUso("Te quedan: 701 imágenes · 201 voces · 16 tomas con IA"), ["Te quedan", "701 imágenes", "201 voces", "16 tomas con IA"]);
+  assert.deepEqual(renglonesDeUso(null), []);
+  assert.deepEqual(renglonesDeEstado("Trabajando: Grabando tu reel…"), ["Trabajando", "Grabando tu reel…"]);
+  assert.deepEqual(renglonesDeEstado("En pausa: NOVA no te escucha ni habla."), ["En pausa: NOVA no te escucha ni habla."]);
 });
