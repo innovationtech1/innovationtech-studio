@@ -71,7 +71,7 @@ import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
 import { minutosPorCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
-import { estadoDelPanel, usoDelPlan } from "@/lib/nova-panel";
+import { estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
@@ -2271,11 +2271,15 @@ export default function AssistantChat({
         {/* La voz a la vista: el emblema vibra y la barra sigue el audio real de la plática */}
         <NovaOnda vertical tamano={132} leer={live.activa ? live.leerNivel : undefined} hablando={vozSonando} />
         <p className="nova-panel-estado" role="status" aria-live="polite">
-          {textoVoz}
+          {renglonesDeEstado(textoVoz).map((r, i) => (
+            <span key={i} className={i === 0 ? "nova-panel-renglon principal" : "nova-panel-renglon"}>{r}</span>
+          ))}
         </p>
         {usoPlan && (
-          <p className="nova-panel-uso muted small" data-no-translate>
-            {usoPlan}
+          <p className="nova-panel-uso nova-panel-uso-lista muted small" data-no-translate>
+            {renglonesDeUso(usoPlan).map((r, i) => (
+              <span key={i} className={i === 0 ? "nova-panel-renglon principal" : "nova-panel-renglon"}>{r}</span>
+            ))}
           </p>
         )}
         <video ref={live.video} className={claseDeCamara(vistaCamara)} hidden={!live.camara} muted playsInline />

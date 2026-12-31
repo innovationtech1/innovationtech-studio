@@ -27,6 +27,19 @@ export function usoDelPlan(c: CuentaUso | null | undefined): string | null {
   return partes.length ? `Te quedan: ${partes.join(" · ")}` : null;
 }
 
+// Lo mismo, pero en renglones para el panel de voz: el título arriba y cada cosa en su propio renglón
+export function renglonesDeUso(uso: string | null): string[] {
+  if (!uso) return [];
+  const [titulo, resto] = uso.split(": ");
+  return resto ? [titulo, ...resto.split(" · ")] : [uso];
+}
+
+// «Trabajando: Grabando tu reel…» se muestra en dos renglones; las demás frases se quedan en uno
+export function renglonesDeEstado(estado: string): string[] {
+  const marca = "Trabajando: ";
+  return estado.startsWith(marca) ? ["Trabajando", estado.slice(marca.length)] : [estado];
+}
+
 // El estado de NOVA en una frase, según lo que de verdad está pasando (primero lo que más importa saber)
 export function estadoDelPanel(o: { conectando: boolean; enVoz: boolean; pausa: boolean; hablando: boolean; avance: string | null }): string {
   if (o.conectando) return "Conectando con NOVA…";
