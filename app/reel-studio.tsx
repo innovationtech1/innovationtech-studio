@@ -86,7 +86,8 @@ import {
   type Resultado,
 } from "@/lib/director";
 import { esperarEnFondo, siguienteEspera, terminado, textoEstado, type TrabajoVisto } from "@/lib/estados-video";
-import { consultarTomas, misTomas, pedirTomas, prepararFoto, subirFoto } from "@/lib/video-ia-cliente";
+import { consultarTomas, misTomas, pedirTomas, prepararFoto, subirFoto, type TomaMia } from "@/lib/video-ia-cliente";
+import { elegirGuardados, type Candidato } from "@/lib/guardados";
 import { DURACIONES_SECUENCIA } from "@/lib/secuencia";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import {
@@ -1561,34 +1562,56 @@ export default function ReelStudio({
         const m = friendlyError((e as Error).message);
         if (!fallas.includes(m)) fallas.push(m);
       };
-      // «Usa mis tomas guardadas»: se traen de la nube y entran a sus clips como video; no gastan tomas.
-      // El clip que recibe su toma ya no pide imagen; si no alcanzan, los demás van con su imagen y se avisa.
-      const conToma = new Set<string>();
-      const guardadas = pendientes.find((p) => p.tipo === "tomas_guardadas");
-      if (guardadas && guardadas.tipo === "tomas_guardadas") {
-        setBusy("Trayendo tus tomas con IA guardadas…");
-        try {
-          const { tomas } = await misTomas();
-          for (let k = 0; k < guardadas.clipIds.length && k < tomas.length; k++) {
-            try {
-              const res = await fetch(tomas[k].clipUrl);
+      // «Usa lo que ya tengo»: de las tomas con IA de la cuenta y de las imágenes de la galería se eligen las que
+      // mejor van con cada clip (lib/guardados.ts). No gastan tomas ni imágenes. El clip que recibe algo ya no
+      // pide imagen; los que se quedan sin nada van con su imagen nueva y se avisa.
+      const conGuardado = new Set<string>();
+      const g = pendientes.find((p) => p.tipo === "guardados");
+      if (g && g.tipo === "guardados") {
+        setBusy("Eligiendo de lo que ya tienes guardado…");
+        const candidatos: Candidato[] = [];
+        const tomas = new Map<string, TomaMia>();
+        if (g.tomas) {
+          try {
+            for (const t of (await misTomas()).tomas) {
+              tomas.set(`t:${t.id}`, t);
+              candidatos.push({ id: `t:${t.id}`, tipo: "toma", texto: t.movimiento });
+            }
+          } catch (e) {
+            falla(e);
+          }
+        }
+        const fotos = g.imagenes ? galleryImages.slice(0, 200) : [];
+        fotos.forEach((f, k) => candidatos.push({ id: `i:${k}`, tipo: "imagen", texto: f.prompt }));
+        const deClip = (id: string) => {
+          const c = clipsRef.current.find((x) => x.id === id);
+          return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
+        };
+        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos);
+        for (let k = 0; k < g.clipIds.length; k++) {
+          const e = elegidos[k];
+          if (!e) continue;
+          try {
+            if (e.tipo === "toma") {
+              const res = await fetch(tomas.get(e.id)!.clipUrl);
               if (!res.ok) throw new Error("No se pudo abrir una de tus tomas guardadas.");
               const blob = await res.blob();
-              ponerVideo(guardadas.clipIds[k], await guardarVideo(blob), blob);
-              conToma.add(guardadas.clipIds[k]);
-            } catch (e) {
-              falla(e);
+              ponerVideo(g.clipIds[k], await guardarVideo(blob), blob);
+            } else {
+              // deIA: un video nuevo de otro tema la cambia por otra, igual que una imagen recién creada
+              editar(porId(g.clipIds[k], { image: await toDataUrl(fotos[Number(e.id.slice(2))].url), deIA: true }));
             }
+            conGuardado.add(g.clipIds[k]);
+          } catch (err) {
+            falla(err);
           }
-        } catch (e) {
-          falla(e);
         }
-        const faltan = guardadas.clipIds.length - conToma.size;
-        if (conToma.size === 0) fallas.push(tr("No encontré tomas con IA guardadas en tu cuenta: el video va con imágenes."));
-        else if (faltan > 0) fallas.push(tr("Tus tomas con IA guardadas no alcanzaron para todo el video: el resto va con imágenes."));
+        const faltan = g.clipIds.length - conGuardado.size;
+        if (conGuardado.size === 0) fallas.push(tr("No encontré nada guardado que sirva para este video: va con imágenes nuevas."));
+        else if (faltan > 0) fallas.push(tr("Lo que tienes guardado no alcanzó para todo el video: el resto va con imágenes nuevas."));
       }
       // Imágenes de 3 en 3 para no saturar el límite gratuito de Cloudflare
-      const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" && !conToma.has(p.clipId) ? [p] : []));
+      const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" && !conGuardado.has(p.clipId) ? [p] : []));
       for (let k = 0; k < imagenes.length; k += 3) {
         const lote = imagenes.slice(k, k + 3);
         setBusy(`Creando imágenes ${k + 1}–${k + lote.length} de ${imagenes.length}…`);

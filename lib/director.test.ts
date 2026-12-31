@@ -719,13 +719,18 @@ test("armar con tomas guardadas: no pide tomas nuevas y deja dicho qué clips la
   const a = una({ tipo: "armar", tema: "tecnología", clips: 3, textos: ["a", "b", "c"], imagenes: ["x", "y", "z"], con_ia: true, tomas_guardadas: true })!;
   assert.equal((a as { tomasGuardadas?: boolean }).tomasGuardadas, true);
   const r = aplicar(estado([]), [a, { tipo: "crear_video" }]);
-  const g = r.pendientes.find((p) => p.tipo === "tomas_guardadas") as { clipIds: string[] };
+  const g = r.pendientes.find((p) => p.tipo === "guardados") as { clipIds: string[]; tomas: boolean; imagenes: boolean };
   assert.deepEqual(g.clipIds, r.estado.clips.map((c) => c.id));
+  assert.deepEqual([g.tomas, g.imagenes], [true, false]);
   assert.equal(r.pendientes.some((p) => p.tipo === "generar_ia"), false);
   assert.equal(r.estado.clips.some((c) => c.tipo === "toma"), false);
   assert.equal(r.pendientes.filter((p) => p.tipo === "imagen").length, 3); // de respaldo, por si no alcanzan las tomas
   // Sin sesión no hay tomas que traer
   const sin = aplicar(estado([]), [a], { voz: true, ia: false });
-  assert.equal(sin.pendientes.some((p) => p.tipo === "tomas_guardadas"), false);
+  assert.equal(sin.pendientes.some((p) => p.tipo === "guardados"), false);
   assert.ok(sin.avisos.includes("Inicia sesión para usar tus tomas con IA guardadas"));
+  // «Con las imágenes de mi galería»: no necesita sesión y no pide tomas
+  const gal = aplicar(estado([]), [una({ tipo: "armar", tema: "tecnología", clips: 2, de_galeria: true })!], { voz: true, ia: false });
+  const gg = gal.pendientes.find((p) => p.tipo === "guardados") as { tomas: boolean; imagenes: boolean };
+  assert.deepEqual([gg.tomas, gg.imagenes], [false, true]);
 });
