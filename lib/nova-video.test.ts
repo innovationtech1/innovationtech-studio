@@ -4,7 +4,7 @@ import { nuevoClip } from "./linea-tiempo";
 import type { Accion, Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, pideTomasGuardadas, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -366,4 +366,19 @@ test("al Director se le recuerda la voz en off, salvo que pidan el video sin voz
   assert.match(ordenConVoz("hazme un video de tacos"), /^hazme un video de tacos .*voz en off/);
   assert.equal(ordenConVoz("un video de tacos sin voz"), "un video de tacos sin voz");
   assert.ok(ordenConVoz("x".repeat(MAX_ORDEN)).length <= MAX_ORDEN);
+});
+
+test("«usa mis tomas guardadas» se reconoce y marca el video, sin pedir tomas nuevas", () => {
+  for (const o of [
+    "utiliza solamente tomas de IA para este video, pero solamente las que estén guardadas, no generes ninguna nueva",
+    "arma un video de tecnología con mis tomas con IA guardadas, sin generar tomas nuevas, y graba el video",
+    "usa las tomas que ya tengo en la galería",
+    "no generes tomas nuevas",
+  ]) assert.equal(pideTomasGuardadas(o), true, o);
+  for (const o of ["arma un video de 30 segundos de la promo 2x1 con 4 imágenes y graba el video", "hazlo con IA, con tomas animadas", "guarda el video en la galería"]) assert.equal(pideTomasGuardadas(o), false, o);
+  const armar: Accion = { tipo: "armar", tema: "t", clips: 4, segundosPorFoto: 8, textos: [], imagenes: [], cta: "", guion: "", conIa: true };
+  const r = conTomasGuardadas([armar, { tipo: "generar_ia" }, { tipo: "crear_video" }], "usa mis tomas con IA guardadas");
+  assert.deepEqual(r.map((a) => a.tipo), ["armar", "crear_video"]);
+  assert.deepEqual(r[0], { ...armar, tomasGuardadas: true, conIa: false });
+  assert.equal(conTomasGuardadas([armar], "arma un video de tacos")[0], armar);
 });

@@ -86,7 +86,7 @@ import {
   type Resultado,
 } from "@/lib/director";
 import { esperarEnFondo, siguienteEspera, terminado, textoEstado, type TrabajoVisto } from "@/lib/estados-video";
-import { consultarTomas, pedirTomas, prepararFoto, subirFoto } from "@/lib/video-ia-cliente";
+import { consultarTomas, misTomas, pedirTomas, prepararFoto, subirFoto } from "@/lib/video-ia-cliente";
 import { DURACIONES_SECUENCIA } from "@/lib/secuencia";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import {
@@ -103,7 +103,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1427,7 +1427,7 @@ export default function ReelStudio({
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
-      const acciones = deNova.current ? guionDeNova(validas, orden) : validas;
+      const acciones = conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden);
       if (acciones.length === 0) {
         // La IA explicó por qué no puede: se muestra su mensaje y el video no cambia
         if (!mensaje) throw new Error("No entendí la orden. Dila de otra forma.");
@@ -1561,8 +1561,34 @@ export default function ReelStudio({
         const m = friendlyError((e as Error).message);
         if (!fallas.includes(m)) fallas.push(m);
       };
+      // «Usa mis tomas guardadas»: se traen de la nube y entran a sus clips como video; no gastan tomas.
+      // El clip que recibe su toma ya no pide imagen; si no alcanzan, los demás van con su imagen y se avisa.
+      const conToma = new Set<string>();
+      const guardadas = pendientes.find((p) => p.tipo === "tomas_guardadas");
+      if (guardadas && guardadas.tipo === "tomas_guardadas") {
+        setBusy("Trayendo tus tomas con IA guardadas…");
+        try {
+          const { tomas } = await misTomas();
+          for (let k = 0; k < guardadas.clipIds.length && k < tomas.length; k++) {
+            try {
+              const res = await fetch(tomas[k].clipUrl);
+              if (!res.ok) throw new Error("No se pudo abrir una de tus tomas guardadas.");
+              const blob = await res.blob();
+              ponerVideo(guardadas.clipIds[k], await guardarVideo(blob), blob);
+              conToma.add(guardadas.clipIds[k]);
+            } catch (e) {
+              falla(e);
+            }
+          }
+        } catch (e) {
+          falla(e);
+        }
+        const faltan = guardadas.clipIds.length - conToma.size;
+        if (conToma.size === 0) fallas.push(tr("No encontré tomas con IA guardadas en tu cuenta: el video va con imágenes."));
+        else if (faltan > 0) fallas.push(tr("Tus tomas con IA guardadas no alcanzaron para todo el video: el resto va con imágenes."));
+      }
       // Imágenes de 3 en 3 para no saturar el límite gratuito de Cloudflare
-      const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" ? [p] : []));
+      const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" && !conToma.has(p.clipId) ? [p] : []));
       for (let k = 0; k < imagenes.length; k += 3) {
         const lote = imagenes.slice(k, k + 3);
         setBusy(`Creando imágenes ${k + 1}–${k + lote.length} de ${imagenes.length}…`);
