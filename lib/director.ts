@@ -38,6 +38,7 @@ const MAX_CLIPS = 12;
 export const TOPE_CLIPS = 40; // lo más que una orden puede dejar en el video (más que eso vuelve lento al teléfono)
 const MAX_TEXTO = 120;
 const MAX_GUION = 1500;
+const MAX_PLANO = 140; // una escena del guion gráfico, en una frase
 const MAX_MOVIMIENTO = 200; // el movimiento de cámara de una toma con IA
 const MAX_TOMAS_AL_ARMAR = 4; // al armar un video «con IA» se animan hasta 4 fotos (decisión de Hector)
 
@@ -45,7 +46,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[] }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[]; planos?: string[] }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -148,6 +149,11 @@ function validarUna(a: Cruda, cat: Catalogo): Accion | null {
       };
       if (typeof a.musica === "string" && cat.estilos.includes(a.musica)) r.musica = a.musica;
       if (bool(a.fotos_nuevas ?? a.fotosNuevas) === true) r.fotosNuevas = true;
+      // Para el guion gráfico: qué se ve en cada escena, en español y en una frase
+      if (Array.isArray(a.planos)) {
+        const pl = a.planos.slice(0, clips).map((x) => txt(x, MAX_PLANO));
+        if (pl.some(Boolean)) r.planos = pl;
+      }
       // El movimiento de cámara de cada toma con IA (solo cuenta con "con_ia"): lo elige el Director según el plano
       if (r.conIa && Array.isArray(a.movimientos)) {
         const m = a.movimientos.slice(0, clips).map((x) => txt(x, MAX_MOVIMIENTO));
@@ -741,7 +747,7 @@ export function instruccionesDirector(o: {
     'Responde SOLO con un objeto JSON válido, sin texto adicional ni explicaciones, con esta forma exacta: {"acciones": [ ... ], "mensaje": "una frase corta para la persona"}',
     "",
     "ACCIONES PERMITIDAS (usa solo estas; nunca inventes acciones ni campos). Los clips se numeran desde 1:",
-    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false, "movimientos": [N movimientos de cámara], "fotos_nuevas": true | false, "tomas_guardadas": true | false, "de_galeria": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "fotos_nuevas": true cuando el video ya tiene fotos y piden OTRO video, uno diferente o nuevo, o que cambie las imágenes; false (o sin ponerlo) si piden hacer el video con SUS fotos o con las que ya están. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas. "tomas_guardadas": true SOLO si piden usar las tomas con IA que YA tienen guardadas (en su galería o en «Mis tomas con IA») o que no se generen tomas nuevas; en ese caso "con_ia" va en false. "de_galeria": true SOLO si piden usar las imágenes o fotos que YA tienen guardadas en su galería en vez de crear nuevas.',
+    '- {"tipo": "armar", "tema": "...", "clips": N, "segundos_por_foto": S, "textos": [N frases], "imagenes": [N descripciones], "cta": "...", "guion": "...", "musica": "estilo", "con_ia": true | false, "planos": [N escenas en español], "movimientos": [N movimientos de cámara], "fotos_nuevas": true | false, "tomas_guardadas": true | false, "de_galeria": true | false}: arma el video completo. Úsala cuando pidan crear, hacer o armar un video. "fotos_nuevas": true cuando el video ya tiene fotos y piden OTRO video, uno diferente o nuevo, o que cambie las imágenes; false (o sin ponerlo) si piden hacer el video con SUS fotos o con las que ya están. "con_ia": true SOLO si piden el video con IA, con movimiento real o con fotos animadas. "tomas_guardadas": true SOLO si piden usar las tomas con IA que YA tienen guardadas (en su galería o en «Mis tomas con IA») o que no se generen tomas nuevas; en ese caso "con_ia" va en false. "de_galeria": true SOLO si piden usar las imágenes o fotos que YA tienen guardadas en su galería en vez de crear nuevas.',
     '- {"tipo": "agregar_clip", "cantidad": N}: agrega clips vacíos al final.',
     '- {"tipo": "borrar_clip", "clip": N}',
     '- {"tipo": "mover_clip", "clip": N, "a": N}: mueve el clip al lugar "a".',
@@ -778,6 +784,7 @@ export function instruccionesDirector(o: {
     "  · En cada descripción di: el sujeto y qué hace, el tamaño del plano, el ángulo de cámara (eye level, low angle, high angle, top-down, over the shoulder), la luz con su dirección y calidad (golden hour side light, soft window light, rim light, moody low-key, bright high-key), la profundidad de campo (shallow depth of field o deep focus) y la composición (rule of thirds, leading lines, symmetry).",
     "  · Un mismo look en todo el video: la misma paleta de color, la misma hora del día y el mismo estilo (por ejemplo: warm cinematic color grade, 35mm film look), para que los clips parezcan del mismo rodaje.",
     "  · Deja aire limpio (negative space) donde va el texto en pantalla, y termina cada descripción con: cinematic still, photorealistic, professional commercial cinematography.",
+    '- "planos": una frase corta EN ESPAÑOL por clip para el guion gráfico que la persona va a leer antes de aprobar: qué se ve, el tipo de plano y, si lleva movimiento, cuál. Máximo 14 palabras, sin palabras en inglés. Ejemplo: «Plano general del puesto al atardecer; la cámara se acerca».',
     '- "movimientos" (solo con "con_ia": true): un movimiento de cámara EN INGLÉS por clip, el que le va a ese plano: empuje lento hacia el sujeto en un plano medio (smooth dolly-in), revelar alejándose en un plano general (dolly-out reveal), girar alrededor del producto (orbit with parallax), grúa que sube o baja (crane up, crane down), paneo que sigue la acción (pan following the action), acercamiento a la textura en un detalle (macro push-in). Uno solo por clip, decidido y fluido, sin «slowly»; varía de un clip al siguiente.',
     '- "guion": natural y entusiasta, a unas 2.3 palabras por segundo de video, para que la voz quepa sin alargarlo.',
     "- Las tomas con IA cuestan: usa \"con_ia\", \"animar\" y \"generar_ia\" solo si la persona lo pide (\"con IA\", \"con movimiento real\", \"anima las fotos\", \"anima el clip 2\"). Si no lo pide, el video va con zoom, que es gratis.",
@@ -788,7 +795,7 @@ export function instruccionesDirector(o: {
     "",
     "EJEMPLOS:",
     'Orden: "hazme un video de 30 segundos de la promo 2x1 en tortas los martes, con música alegre"',
-    '{"acciones": [{"tipo": "armar", "tema": "promo 2x1 en tortas los martes", "clips": 4, "segundos_por_foto": 7, "textos": ["¿Antojo de torta?", "Martes de 2x1", "Recién hechas, bien servidas", "Solo este martes"], "imagenes": ["wide establishing shot of a lively Mexican torta stand at golden hour, eye level, warm side light, deep focus, leading lines toward the counter, negative space at the top, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "medium shot of the hands of a cook assembling a torta on the griddle, steam rising, low angle, warm rim light, shallow depth of field, rule of thirds, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "macro close-up of a freshly cut torta showing its fillings, top-down angle, soft warm light, shallow depth of field, rich texture, negative space on the left, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "hero shot of two tortas side by side on a rustic wooden table, eye level, golden hour backlight with rim light, shallow depth of field, symmetry, negative space at the bottom, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography"], "cta": "Te esperamos este martes", "guion": "¿Se te antoja una torta? Este martes llévate dos al precio de una. Recién hechas, bien servidas y con todo el sabor de casa. No te lo pierdas, te esperamos este martes.", "musica": "pop"}], "mensaje": "Listo, armé tu video de la promo de los martes."}',
+    '{"acciones": [{"tipo": "armar", "tema": "promo 2x1 en tortas los martes", "clips": 4, "segundos_por_foto": 7, "textos": ["¿Antojo de torta?", "Martes de 2x1", "Recién hechas, bien servidas", "Solo este martes"], "imagenes": ["wide establishing shot of a lively Mexican torta stand at golden hour, eye level, warm side light, deep focus, leading lines toward the counter, negative space at the top, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "medium shot of the hands of a cook assembling a torta on the griddle, steam rising, low angle, warm rim light, shallow depth of field, rule of thirds, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "macro close-up of a freshly cut torta showing its fillings, top-down angle, soft warm light, shallow depth of field, rich texture, negative space on the left, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography", "hero shot of two tortas side by side on a rustic wooden table, eye level, golden hour backlight with rim light, shallow depth of field, symmetry, negative space at the bottom, warm cinematic color grade, cinematic still, photorealistic, professional commercial cinematography"], "planos": ["Plano general del puesto de tortas al atardecer", "Manos del cocinero armando una torta en la plancha", "Detalle de la torta recién cortada, vista desde arriba", "Dos tortas servidas en la mesa, a contraluz"], "cta": "Te esperamos este martes", "guion": "¿Se te antoja una torta? Este martes llévate dos al precio de una. Recién hechas, bien servidas y con todo el sabor de casa. No te lo pierdas, te esperamos este martes.", "musica": "pop"}], "mensaje": "Listo, armé tu video de la promo de los martes."}',
     'Orden (el video ya tiene fotos): "que dure 30 segundos con música alegre"',
     '{"acciones": [{"tipo": "duracion_total", "segundos": 30}, {"tipo": "musica", "activar": true, "estilo": "pop"}], "mensaje": "Listo: tu video dura 30 segundos y lleva música alegre."}',
     'Orden: "quita el clip 2, pon todos los textos arriba y grandes y baja la música"',

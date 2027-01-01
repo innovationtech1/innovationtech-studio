@@ -721,7 +721,7 @@ export default function AssistantChat({
           const idVideo = newId();
           videosListos.current.set(idVideo, e.url);
           agregarDeNova(frase, [], { video: { id: idVideo, nombre: e.nombre } });
-        } else agregarDeNova(frase);
+        } else agregarDeNova(e.tipo === "costo" && e.guion ? `${e.guion}\n\n${frase}` : frase); // el guion gráfico queda escrito; en voz solo va la frase
         if (puedeHablar(conv.current)) decir.current(frase);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

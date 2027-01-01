@@ -402,3 +402,11 @@ test("lo que la persona dijo manda: tomas guardadas, solo tomas, imágenes o amb
   const armar: Accion = { tipo: "armar", tema: "t", clips: 4, segundosPorFoto: 8, textos: [], imagenes: [], cta: "", guion: "", conIa: false };
   assert.deepEqual(conTomasGuardadas([armar], "video de IA con las imágenes de mi galería, solo con mis tomas con IA guardadas, sin generar tomas nuevas y sin imágenes")[0], { ...armar, tomasGuardadas: true, soloTomas: true });
 });
+
+test("con guion gráfico, la pregunta de costo pide aprobar el plan o cambiar una escena", () => {
+  assert.equal(
+    fraseDelDirector({ tipo: "costo", texto: "Esto gasta 2 tomas con IA. Te quedan 16 tomas.", resumen: "Te dejé el guion gráfico en pantalla: 4 escenas, 2 con toma con IA." }),
+    "Te dejé el guion gráfico en pantalla: 4 escenas, 2 con toma con IA. Esto gasta 2 tomas con IA. Te quedan 16 tomas. ¿Lo apruebas? Di «sí», «no» o qué escena cambiar.",
+  );
+  assert.equal(fraseDelDirector({ tipo: "costo", texto: "Esto gasta 2 tomas con IA." }), "Esto gasta 2 tomas con IA. ¿Lo hago? Di «sí» o «no».");
+});
