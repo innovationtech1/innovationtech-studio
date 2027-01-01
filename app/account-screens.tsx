@@ -1,5 +1,6 @@
 "use client";
 
+import { barraDeVida } from "@/lib/barra-vida";
 import { useState, type FormEvent } from "react";
 import type { FilaPlan, TablasDePlanes } from "@/lib/planes-tabla";
 import { Check, LogOut, Mail, Shield, X } from "lucide-react";
@@ -985,15 +986,17 @@ export function MiCuenta({
               const tope = limites[c];
               const usado = uso[c] ?? 0;
               const extra = saldo[c] ?? 0;
+              // Barra de vida: llena al empezar el mes, baja con lo gastado; cuenta también lo comprado en paquetes
+              const vida = barraDeVida(tope, usado, extra);
               return (
                 <li key={c}>
                   <span>{nombre}</span>
                   {tope > 0 ? (
                     <>
                       {/* Un solo texto, para que el traductor lo reconozca completo (lib/locales/en.ts) */}
-                      <span>{`Te quedan ${Math.max(0, tope - usado)} de ${tope} este mes`}</span>
-                      <div className="bar">
-                        <div style={{ width: `${Math.min(100, (usado / tope) * 100)}%` }} />
+                      <span>{extra > 0 ? `Te quedan ${vida.quedan}` : `Te quedan ${vida.quedan} de ${vida.total} este mes`}</span>
+                      <div className={`bar vida vida-${vida.nivel}`} role="img" aria-label={`${Math.round(vida.pct)} %`}>
+                        <div style={{ width: `${vida.pct}%` }} />
                       </div>
                     </>
                   ) : efectivo.plan === "gratis" && c !== "tomas_ia" && c !== "minutos_nova" ? (
@@ -1003,7 +1006,7 @@ export function MiCuenta({
                     <span className="muted">No incluido</span>
                   )}
                   {extra > 0 && (
-                    <span className="acct-saldo">{`+${extra} de paquete`}</span>
+                    <span className="acct-saldo">{tope > 0 ? `${vida.delMes} del mes + ${extra} de paquete` : `+${extra} de paquete`}</span>
                   )}
                   {c === "tomas_ia" && (tope > 0 || extra > 0) && <span className="muted">{`Hasta ${cuenta.tomasPorDia} por día`}</span>}
                 </li>

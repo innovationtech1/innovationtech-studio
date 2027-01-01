@@ -2246,6 +2246,8 @@ export const EN_PATTERNS: [RegExp, string][] = [
   [/^Tu plan está pagado a mano hasta (.+)\. Escríbenos si quieres pasarte a tarjeta\.$/, "Your plan is paid by hand until $1. Write to us if you want to switch to card."],
   [/^Te quedan (\d+) de (\d+) este mes$/, "$1 of $2 left this month"],
   [/^\+(\d+) de paquete$/, "+$1 from packs"],
+  [/^Te quedan (\d+)$/, "$1 left"],
+  [/^(\d+) del mes \+ (\d+) de paquete$/, "$1 from this month + $2 from packs"],
   [/^Creativo · \+(\d+) textos y \+(\d+) imágenes · \$(\d+)$/, "Creative · +$1 copies and +$2 images · $$$3"],
   [/^Voz · \+(\d+) voces y \+(\d+) subtítulos · \$(\d+)$/, "Voice · +$1 voices and +$2 subtitles · $$$3"],
   [/^Video · \+(\d+) tomas con IA · \$(\d+)$/, "Video · +$1 AI shots · $$$2"],
