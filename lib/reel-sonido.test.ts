@@ -49,3 +49,11 @@ test("bajadasDeMusica: la voz y el sonido de los clips, juntando lo que queda pe
   // un clip dentro de la voz no cambia nada
   assert.deepEqual(bajadasDeMusica(10, [{ desde: 2, hasta: 4 }]), [{ desde: 0.3, hasta: 10.3 }]);
 });
+
+test("la voz se sube hasta un pico fijo, sin bajarla y sin pasarse de 4 veces", async () => {
+  const { gananciaParaVoz, PICO_VOZ } = await import("./reel-sonido");
+  assert.ok(Math.abs(gananciaParaVoz(new Float32Array([0, 0.3, -0.45, 0.1])) - PICO_VOZ / 0.45) < 1e-6);
+  assert.equal(gananciaParaVoz(new Float32Array([0.95, -1])), 1); // ya viene fuerte: no se baja
+  assert.equal(gananciaParaVoz(new Float32Array([0.01, -0.02])), 4); // casi muda: tope
+  assert.equal(gananciaParaVoz(new Float32Array(10)), 1); // silencio
+});
