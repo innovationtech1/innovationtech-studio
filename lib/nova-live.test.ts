@@ -12,13 +12,15 @@ test("el primer mensaje configura modelo, voz, instrucciones, herramientas y tra
   assert.equal(setup.model, `models/${MODELO_LIVE}`);
   assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
   assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
-  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo", "guardar_marca", "revisar_nova", "nueva_conversacion", "tomar_foto", "foto_a_video", "ajustar_camara", "dar_clima"]);
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "cancelar_video", "responder_costo", "guardar_marca", "revisar_nova", "nueva_conversacion", "tomar_foto", "foto_a_video", "ajustar_camara", "dar_clima"]);
   assert.deepEqual(setup.inputAudioTranscription, {});
   assert.deepEqual(setup.outputAudioTranscription, {});
 });
 
 test("las herramientas piden lo mínimo y lo exigen", () => {
-  const [img, vid, , , , , , costo] = HERRAMIENTAS_LIVE;
+  const [img, vid] = HERRAMIENTAS_LIVE;
+  const costo = HERRAMIENTAS_LIVE.find((h) => h.name === "responder_costo")!;
+  assert.deepEqual(HERRAMIENTAS_LIVE.find((h) => h.name === "cancelar_video")!.parameters.required, []);
   assert.deepEqual(img.parameters.required, ["descripcion"]);
   assert.deepEqual(vid.parameters.required, ["pedido"]);
   assert.deepEqual(costo.parameters.required, ["aceptar"]);

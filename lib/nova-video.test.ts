@@ -449,3 +449,8 @@ test("si las tomas pedidas no se pudieron generar, el resumen lo dice y aclara q
   const r = resumenDeVideo([foto("a"), foto("b"), foto("c"), foto("d")] as Parameters<typeof resumenDeVideo>[0], { guardadas: new Set(), noGeneradas: 4 });
   assert.match(r, /^Dura \d+ segundos y lleva 4 imágenes\. 4 tomas con IA no se pudieron generar y no se cobraron: esas escenas quedaron como imagen\.$/);
 });
+
+test("cancelado: NOVA dice lo que el editor reporta (qué tomas ya se habían cobrado), o la frase de siempre", () => {
+  assert.equal(fraseDelDirector({ tipo: "cancelado", texto: "" }), "Cancelado: el video quedó como estaba.");
+  assert.equal(fraseDelDirector({ tipo: "cancelado", texto: "Video cancelado: no se gastó ninguna toma con IA." }), "Video cancelado: no se gastó ninguna toma con IA.");
+});

@@ -188,7 +188,7 @@ export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cance
   // Con guion gráfico: se aprueba el plan completo, o se pide cambiar una escena, antes de gastar
   if (e.tipo === "costo" && e.resumen) return `${e.resumen} ${t} ¿Lo apruebas? Di «sí», «no» o qué escena cambiar.`.replace(/\s+/g, " ").trim();
   if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
-  if (e.tipo === "cancelado") return "Cancelado: el video quedó como estaba.";
+  if (e.tipo === "cancelado") return e.texto || "Cancelado: el video quedó como estaba.";
   if (e.tipo === "error") return t || "No pude hacer eso con el video.";
   return t || "Listo.";
 }
