@@ -7,7 +7,7 @@ import { conLimite } from "./limite";
 import fixWebmDuration from "fix-webm-duration";
 import type { EscenaRender, TextoPos, TextoTam } from "./linea-tiempo";
 import { medidasTexto } from "./reel-texto";
-import { bajadasDeMusica, gananciaClip, tramosConSonido } from "./reel-sonido";
+import { bajadasDeMusica, gananciaClip, gananciaParaVoz, tramosConSonido } from "./reel-sonido";
 import { dibujarTransicion } from "./reel-transicion-dibujo";
 import { renderSfx, type SfxItem } from "./sfx";
 import { FPS_RAPIDO, MUESTRAS_AUDIO, codecDeVideo, cuadrosDe, momentoDe, momentoDeClip, sirveParaRapido, trozosDeAudio } from "./reel-rapido";
@@ -575,7 +575,8 @@ function prepararAudio(m: Montaje, o: ReelOptions, salida: AudioNode, en?: BaseA
     source = audioCtx.createBufferSource();
     source.buffer = voiceBuffer;
     const g = audioCtx.createGain();
-    g.gain.value = Math.max(0, Math.min(1, vol.voz));
+    // La voz va siempre al mismo nivel: se sube hasta un pico fijo (la que baja es la música, nunca la voz)
+    g.gain.value = Math.max(0, Math.min(1, vol.voz)) * gananciaParaVoz(voiceBuffer.getChannelData(0));
     source.connect(g).connect(salida);
   }
   if (musicBuffer && o.music) {

@@ -41,3 +41,19 @@ export function bajadasDeMusica(segundosVoz: number | null, clips: Tramo[]): Tra
   }
   return juntos;
 }
+
+// ---------- La voz, siempre al mismo volumen ----------
+// Cada voz generada llega con un volumen distinto (en el video de Hector del 1 ene 2027 la mezcla con voz quedó en −21 dB
+// y la música sola del final en −14 dB: la música terminaba más fuerte que la voz). Se mide el pico de la voz y se sube
+// hasta un nivel fijo, para que en todos los videos suene igual de fuerte y por encima de la música. Nunca se baja ni se
+// sube más de 4 veces (una grabación casi muda no se vuelve ruido).
+export const PICO_VOZ = 0.9;
+export function gananciaParaVoz(muestras: Float32Array): number {
+  let pico = 0;
+  for (let i = 0; i < muestras.length; i++) {
+    const a = Math.abs(muestras[i]);
+    if (a > pico) pico = a;
+  }
+  if (pico < 0.001) return 1;
+  return Math.max(1, Math.min(4, PICO_VOZ / pico));
+}
