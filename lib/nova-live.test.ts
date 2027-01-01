@@ -12,7 +12,7 @@ test("el primer mensaje configura modelo, voz, instrucciones, herramientas y tra
   assert.equal(setup.model, `models/${MODELO_LIVE}`);
   assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
   assert.deepEqual(setup.systemInstruction, { parts: [{ text: "Eres NOVA." }] });
-  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo", "revisar_nova", "nueva_conversacion", "tomar_foto", "foto_a_video", "ajustar_camara", "dar_clima"]);
+  assert.deepEqual(setup.tools[0].functionDeclarations.map((f) => f.name), ["crear_imagen", "crear_video", "mostrar_texto", "usar_foto", "abrir_seccion", "grabar", "detener_grabacion", "responder_costo", "guardar_marca", "revisar_nova", "nueva_conversacion", "tomar_foto", "foto_a_video", "ajustar_camara", "dar_clima"]);
   assert.deepEqual(setup.inputAudioTranscription, {});
   assert.deepEqual(setup.outputAudioTranscription, {});
 });
@@ -146,4 +146,12 @@ test("«solo tomas» se escribe en el pedido como solo tomas, sin imágenes", as
   const p = pedidoConGuardado("arma un video de IA con imágenes de la galería y graba el video.", "solo_tomas");
   assert.deepEqual([pideTomasGuardadas(p), pideSoloTomas(p)], [true, true]);
   assert.equal(pideDeGaleria("arma un video y graba el video, solo con mis tomas con IA guardadas, sin generar tomas nuevas y sin imágenes"), false);
+});
+
+test("la bienvenida guarda solo lo que la persona dijo; un creador queda dicho como tal", async () => {
+  const { marcaDeBienvenida, BIENVENIDA_LIVE } = await import("./nova-live");
+  assert.deepEqual(marcaDeBienvenida({ tipo: "negocio", nombre: "  Tortas   Tortuga ", giro: "tortas ahogadas", publico: "familias de San Antonio", tono: "alegre" }), { name: "Tortas Tortuga", industry: "tortas ahogadas", audience: "familias de San Antonio", tone: "alegre" });
+  assert.deepEqual(marcaDeBienvenida({ tipo: "creador", nombre: "InnovationTECH", giro: "inteligencia artificial" }), { name: "InnovationTECH", industry: "Creador de contenido: inteligencia artificial" });
+  assert.deepEqual(marcaDeBienvenida({ nombre: 7, giro: "" }), {});
+  assert.ok(BIENVENIDA_LIVE.includes("UNA POR UNA") && BIENVENIDA_LIVE.includes("guardar_marca"));
 });
