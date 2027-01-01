@@ -10,7 +10,7 @@ import { medidasTexto } from "./reel-texto";
 import { bajadasDeMusica, gananciaClip, tramosConSonido } from "./reel-sonido";
 import { dibujarTransicion } from "./reel-transicion-dibujo";
 import { renderSfx, type SfxItem } from "./sfx";
-import { FPS_RAPIDO, MUESTRAS_AUDIO, codecDeVideo, cuadrosDe, momentoDe, sirveParaRapido, trozosDeAudio } from "./reel-rapido";
+import { FPS_RAPIDO, MUESTRAS_AUDIO, codecDeVideo, cuadrosDe, momentoDe, momentoDeClip, sirveParaRapido, trozosDeAudio } from "./reel-rapido";
 // Motor de reels: arma un video animado dentro del navegador, gratis y sin límite.
 // Dibuja cada escena en un <canvas> (zoom/movimiento suave + transiciones + textos)
 // y lo graba con MediaRecorder, incluyendo la voz en off si existe.
@@ -323,6 +323,7 @@ type Montaje = {
   // Las tomas sin sonido no se abren todas a la vez (un celular se queda sin memoria con una docena de videos abiertos):
   // al entrar a la escena k se abre la que sigue y se cierran las que ya pasaron.
   ventana: (k: number) => void;
+  abierta: (k: number) => Promise<void>; // termina cuando el video de esa escena ya abrió (o se supo que no abre)
 };
 
 // Lo que montar() va abriendo: si algo falla a medias, se cierra todo (audio y videos) en vez de quedar vivo
@@ -555,7 +556,7 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
     bajados.forEach((u) => URL.revokeObjectURL(u));
     audioCtx?.close().catch(() => {});
   };
-  return { ventana, W, H, total, slidesTime, starts, canvas, clips, escenas, durs, ganancias: escenas.map(() => null), audioCtx, voiceBuffer, musicBuffer, efectosBuffer, avisos, draw, soltar };
+  return { ventana, abierta: (k: number) => abriendo.get(k) ?? Promise.resolve(), W, H, total, slidesTime, starts, canvas, clips, escenas, durs, ganancias: escenas.map(() => null), audioCtx, voiceBuffer, musicBuffer, efectosBuffer, avisos, draw, soltar };
 }
 
 // Conecta la voz, la música y el sonido de los videos propios a `salida` (la grabación o las bocinas)
@@ -750,9 +751,37 @@ async function exportarRapido(o: ReelOptions): Promise<ReelResult | null> {
     o.onStatus?.("");
     const cuadros = cuadrosDe(m.total);
     const parteVideo = conAudio ? 0.92 : 1;
+    let escena = -1;
+    let saltos = 0;
+    let enSaltos = 0;
     for (let i = 0; i < cuadros; i++) {
       if (fallo) throw fallo;
-      m.draw(Math.min(m.total - 0.001, momentoDe(i)));
+      const t = Math.min(m.total - 0.001, momentoDe(i));
+      // Las tomas: se pone cada una en el cuadro exacto de este instante (no se reproducen: así el video sale parejo
+      // aunque el dispositivo sea lento)
+      if (t < m.slidesTime) {
+        let k = m.starts.length - 1;
+        while (k > 0 && t < m.starts[k]) k--;
+        if (k !== escena) {
+          escena = k;
+          m.ventana(k);
+          await Promise.all([m.abierta(k), m.abierta(k + 1)]);
+        }
+        const tramo = m.escenas[k].video;
+        const clip = m.clips[k];
+        if (clip && tramo) {
+          const pos = momentoDeClip(t - m.starts[k], tramo);
+          if (Math.abs(clip.currentTime - pos) > 0.004) {
+            const antes = performance.now();
+            await irA(clip, pos);
+            // Si este dispositivo tarda demasiado en poner cada cuadro, no se sigue así: se graba en vivo, como antes
+            saltos++;
+            enSaltos += performance.now() - antes;
+            if (saltos === 20 && enSaltos / saltos > 450) throw new Error("poner cada cuadro tarda demasiado");
+          }
+        }
+      }
+      m.draw(t);
       const cuadro = new VideoFrame(m.canvas, { timestamp: Math.round(momentoDe(i) * 1e6), duration: Math.round(1e6 / FPS_RAPIDO) });
       codVideo.encode(cuadro, { keyFrame: i % (FPS_RAPIDO * 2) === 0 });
       cuadro.close();
