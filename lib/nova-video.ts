@@ -382,6 +382,20 @@ export function conLimiteDeTomas(acciones: Accion[], orden: string): Accion[] {
   if (!p) return acciones;
   return acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas ? { ...a, conIa: true, ...(p.cuantas ? { tomasMax: p.cuantas } : {}), ...(p.donde ? { tomasDonde: p.donde } : {}) } : a));
 }
+// El video no planea más tomas con IA de las que le quedan a la cuenta. (Una cuenta de prueba trae 2: sin esto su primer
+// video «con IA» planeaba 4, dos fallaban y la primera impresión era un error.) Sin saldo, el video va con imágenes y se dice.
+export const TOMAS_AL_ARMAR = 4;
+export function conSaldoDeTomas(acciones: Accion[], saldo: number | undefined): { acciones: Accion[]; aviso: string } {
+  if (typeof saldo !== "number" || !acciones.some((a) => a.tipo === "armar" && a.conIa)) return { acciones, aviso: "" };
+  if (saldo <= 0) {
+    return {
+      acciones: acciones.filter((a) => a.tipo !== "generar_ia").map((a) => (a.tipo === "armar" && a.conIa ? { ...a, conIa: false } : a)),
+      aviso: "Ya no te quedan tomas con IA este mes: el video va con imágenes en movimiento.",
+    };
+  }
+  return { acciones: acciones.map((a) => (a.tipo === "armar" && a.conIa ? { ...a, tomasMax: Math.min(a.tomasMax ?? TOMAS_AL_ARMAR, saldo) } : a)), aviso: "" };
+}
+
 // Lo que la persona dijo de viva voz manda: si NOVA no lo puso en el pedido, se agrega con palabras que Studio reconoce
 export function pedidoConTomas(pedido: string, dicho: string): string {
   const p = tomasPedidas(dicho);

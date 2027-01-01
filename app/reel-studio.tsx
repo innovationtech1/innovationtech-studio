@@ -106,7 +106,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas, conSaldoDeTomas } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1476,7 +1476,9 @@ export default function ReelStudio({
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
       const conLoPedido = conLimiteDeTomas(conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden), orden);
-      let acciones = deNova.current ? conTomasSiSirven(conLoPedido) : conLoPedido;
+      // En los videos de NOVA no se planean más tomas con IA de las que le quedan a la cuenta
+      const conSaldo = deNova.current ? conSaldoDeTomas(conLoPedido, cuenta?.usuario ? cuenta.saldo?.tomas_ia : undefined) : { acciones: conLoPedido, aviso: "" };
+      let acciones = deNova.current ? conTomasSiSirven(conSaldo.acciones) : conSaldo.acciones;
       // El guion de los videos de NOVA lo escribe un guionista aparte, dedicado solo a la voz en off (lib/guion-video.ts).
       // Si falla o tarda de más, el video sale con el guion que escribió el Director: nunca se queda sin voz por esto.
       const armado = deNova.current ? acciones.find((a) => a.tipo === "armar") : undefined;
@@ -1523,6 +1525,7 @@ export default function ReelStudio({
       }
       entendida();
       const r = aplicarAcciones(estado, acciones, catalogo, { voz: puedeVoz, ia: conCuenta });
+      if (conSaldo.aviso) r.avisos.push(tr(conSaldo.aviso));
       const gasto = costoDe(r.pendientes);
       let costo = textoCosto(gasto);
       // Con tomas de IA se dice cuántas quedan en el saldo, para decidir con el dato a la vista
