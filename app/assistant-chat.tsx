@@ -75,7 +75,7 @@ import { estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
-import { accionFotoLive, avisoParaLive, pedidoConGuardado, seccionLive, type SeccionLive } from "@/lib/nova-live";
+import { accionFotoLive, avisoParaLive, marcaDeBienvenida, pedidoConGuardado, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -220,6 +220,7 @@ export default function AssistantChat({
   onAbrirEditor,
   onIr,
   onGuardarGrabacion,
+  onGuardarMarca,
   galeria,
   onGaleria,
   onBorrarDeGaleria,
@@ -239,6 +240,7 @@ export default function AssistantChat({
   galeria?: Item[]; // lo guardado en la Galería: el panel «Tus videos» muestra los videos
   onGaleria?: () => void;
   onBorrarDeGaleria?: (id: string) => void;
+  onGuardarMarca?: (datos: Partial<Brand>) => void; // lo que la persona le dijo a NOVA en la bienvenida por voz, a «Mi marca»
   onGuardarGrabacion?: (tipo: TipoGrabacion, blob: Blob, titulo: string) => void; // una nota de voz o una grabación de pantalla, a la Galería
   seccion?: string; // dónde está la persona cuando el chat no está en su sitio de Textos (lib/nova-flotante.ts)
   encoger?: { encogida: boolean; alternar: () => void }; // arriba de otra sección: se puede encoger a solo su logo
@@ -1153,6 +1155,13 @@ export default function AssistantChat({
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
     }
+    if (nombre === "guardar_marca") {
+      const datos = marcaDeBienvenida(args);
+      if (!datos.name) return { error: "Falta el nombre del negocio o del canal." };
+      if (!onGuardarMarca) return { error: "Aquí no se puede guardar la marca. Dile que la ponga en «Mi marca»." };
+      onGuardarMarca(datos);
+      return { ok: true, nota: "Ya quedó guardado en «Mi marca». El logo y los colores se ponen ahí mismo." };
+    }
     if (nombre === "mostrar_texto") {
       const texto = typeof args.texto === "string" ? args.texto.trim() : "";
       if (!texto) return { error: "Falta el texto." };
@@ -1225,7 +1234,8 @@ export default function AssistantChat({
         body: JSON.stringify({
           brand: brandContext(brand),
           // lo último de la conversación, para que al abrir (o reabrir) la conexión NOVA siga el hilo
-          nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}), ...(brand.logo ? { logo: true } : {}), antes: charla.current.messages.slice(-12, -1).map((m) => ({ role: m.role, content: m.content })) },
+          // bienvenida: la marca está vacía (primera vez): NOVA ofrece conocer a la persona por voz
+          nova: { cuenta: cuentaParaNova(valorCuenta), ...(seccion ? { seccion } : {}), ...(brand.logo ? { logo: true } : {}), ...(!brand.name.trim() && !brand.industry.trim() ? { bienvenida: true } : {}), antes: charla.current.messages.slice(-12, -1).map((m) => ({ role: m.role, content: m.content })) },
         }),
       });
       const data = await res.json().catch(() => ({}));

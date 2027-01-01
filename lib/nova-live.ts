@@ -60,7 +60,24 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
     name: "responder_costo",
     description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
     parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
-  },  {
+  },
+  {
+    name: "guardar_marca",
+    description: "Guarda en «Mi marca» los datos que la persona te dio en la bienvenida (o cuando te pide guardar o cambiar los datos de su negocio o canal). Solo con lo que ella dijo: nunca inventes ni completes datos.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        tipo: { type: "STRING", enum: ["negocio", "creador"], description: "negocio: vende productos o servicios. creador: crea contenido (un canal, redes) sin vender un producto." },
+        nombre: { type: "STRING", description: "Cómo se llama el negocio o el canal." },
+        giro: { type: "STRING", description: "Negocio: qué vende u ofrece. Creador: de qué trata su contenido." },
+        publico: { type: "STRING", description: "A quién le habla: sus clientes o su audiencia." },
+        tono: { type: "STRING", description: "El estilo con que quiere hablar: alegre, serio, elegante, cercano…" },
+        contacto: { type: "STRING", description: "Teléfono, sitio o redes, si lo dio." },
+      },
+      required: ["nombre"],
+    },
+  },
+  {
     name: "revisar_nova",
     description: "NOVA se revisa a sí misma: sesión, cerebro en vivo, micrófono, cámara, plan y datos de la marca. Deja el reporte escrito en el chat y te devuelve el resumen. Úsala cuando la persona pida que te revises, un diagnóstico, una auditoría o pregunte si todo funciona.",
     parameters: { type: "OBJECT", properties: {}, required: [] },
@@ -260,4 +277,29 @@ export function pedidoConGuardado(pedido: string, guardado: unknown): string {
   const imagenes = g === "imagenes" || g === "ambos";
   const extra = [tomas ? "con mis tomas con IA guardadas, sin generar tomas nuevas" : "", imagenes ? "con las imágenes de mi galería" : ""].filter(Boolean).join(" y ");
   return extra ? `${pedido.trim().replace(/[.\s]+$/, "")}, ${extra}` : pedido;
+}
+
+// ---------- La bienvenida por voz (primera vez: la marca está vacía) ----------
+// Se suma a las instrucciones solo cuando la persona todavía no ha dicho quién es (sin nombre ni giro en «Mi marca»).
+export const BIENVENIDA_LIVE = [
+  "## Bienvenida (primera vez)",
+  "Esta persona todavía no ha configurado su marca: no sabes cómo se llama su negocio ni a qué se dedica.",
+  "Si llega pidiendo algo concreto, hazlo primero; la bienvenida va después, cuando termine. Si solo saluda o no sabe por dónde empezar, dale la bienvenida en una frase y ofrécele conocerla en un minuto para que todo lo que crees salga a su medida.",
+  "Hazle las preguntas UNA POR UNA, cortas, esperando cada respuesta: 1) ¿Tienes un negocio o creas contenido, como un canal? 2) ¿Cómo se llama? 3) Si es negocio: ¿qué vendes u ofreces? Si crea contenido: ¿de qué trata tu canal? 4) ¿A quién le hablas? 5) ¿Qué estilo te gusta: alegre, serio, elegante, cercano?",
+  "Con lo que te haya dicho (aunque falte algo), llama a guardar_marca una sola vez. Después dile en una frase que ya quedó guardado, que su logo y sus colores se ponen en «Mi marca», y pregúntale qué quiere crear primero.",
+  "Si dice que no quiere o que después, no insistas ni lo vuelvas a ofrecer en esta plática.",
+].join("\n");
+
+// Los datos de guardar_marca, limpios y con tope; solo lo que venga con texto. El giro de un creador queda dicho como tal.
+const campo = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+export function marcaDeBienvenida(args: Record<string, unknown>): { name?: string; industry?: string; audience?: string; tone?: string; contact?: string } {
+  const giro = campo(args.giro, 160);
+  const r = {
+    name: campo(args.nombre, 80),
+    industry: args.tipo === "creador" ? `Creador de contenido${giro ? `: ${giro}` : ""}` : giro,
+    audience: campo(args.publico, 160),
+    tone: campo(args.tono, 80),
+    contact: campo(args.contacto, 120),
+  };
+  return Object.fromEntries(Object.entries(r).filter(([, v]) => v));
 }

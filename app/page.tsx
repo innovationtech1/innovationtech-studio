@@ -169,6 +169,16 @@ export default function Home() {
       return false;
     }
   };
+  // Guardar «Mi marca»: en el dispositivo y, con sesión, en la nube. Lo usan la pantalla de la marca y la bienvenida por voz de NOVA.
+  const guardarMarca = (b: Brand) => {
+    setBrand(b);
+    save("its-brand", b);
+    rawSave(CLAVE_MARCA_TS, String(Date.now()));
+    if (uidMarca) {
+      setMarcaEnNube("");
+      void subirMarca(b).then((ok) => setMarcaEnNube(ok === true ? "guardada" : ok === "logo" ? "logo" : "error"));
+    }
+  };
   useEffect(() => {
     if (!uidMarca) return;
     let vivo = true;
@@ -622,6 +632,7 @@ export default function Home() {
         <AssistantChat
           settings={settings}
           brand={brand}
+          onGuardarMarca={(datos) => guardarMarca({ ...brand, ...datos })}
           seccion={nova.chat === "sitio" ? undefined : seccionDeNova({ tab, textMode, imageMode, videoMode })}
           encoger={nova.chat === "arriba" ? { encogida: novaEncogida, alternar: alternarNova } : undefined}
           onImage={(p) => (setNovaPanel(false), setImagePrompt(p), go("imagen"))}
@@ -788,15 +799,7 @@ export default function Home() {
       <div hidden={tab !== "marca"}>
         <BrandKit
           brand={brand}
-          onSave={(b) => {
-            setBrand(b);
-            save("its-brand", b);
-            rawSave(CLAVE_MARCA_TS, String(Date.now()));
-            if (uidMarca) {
-              setMarcaEnNube("");
-              void subirMarca(b).then((ok) => setMarcaEnNube(ok === true ? "guardada" : ok === "logo" ? "logo" : "error"));
-            }
-          }}
+          onSave={guardarMarca}
           nube={uidMarca ? marcaEnNube : null}
         />
       </div>
