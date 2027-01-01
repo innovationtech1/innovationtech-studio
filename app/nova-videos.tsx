@@ -225,22 +225,45 @@ export default function NovaVideos({
   );
 }
 
-// La miniatura de un video solo se carga mientras está a la vista: con decenas de videos guardados, un <video> por cada uno
-// (aunque no se vea) le quita memoria al celular y lo pone lento.
-function Miniatura({ url }: { url: string }) {
+// La miniatura de un video: se abre el video una sola vez (cuando queda a la vista), se le toma una foto pequeña y desde
+// entonces se muestra esa foto. Así no hay decenas de videos abiertos (un celular se queda sin memoria) ni se vuelven a
+// cargar cada vez que la lista se recorre.
+const fotosDeVideo = new Map<string, string>();
+export function Miniatura({ url }: { url: string }) {
   const caja = useRef<HTMLSpanElement>(null);
+  const [foto, setFoto] = useState(() => fotosDeVideo.get(url) ?? "");
   const [aLaVista, setALaVista] = useState(false);
+  const [dejarVideo, setDejarVideo] = useState(false); // no se pudo tomar la foto: el video se queda puesto, sin recargarse
+  useEffect(() => setFoto(fotosDeVideo.get(url) ?? ""), [url]);
   useEffect(() => {
     const el = caja.current;
-    if (!el) return;
+    if (!el || foto) return;
     if (typeof IntersectionObserver === "undefined") return void setALaVista(true);
     const o = new IntersectionObserver((v) => setALaVista(v.some((x) => x.isIntersecting)), { rootMargin: "80px" });
     o.observe(el);
     return () => o.disconnect();
-  }, []);
+  }, [foto]);
+  const tomarFoto = (v: HTMLVideoElement) => {
+    try {
+      if (!v.videoWidth) throw new Error("sin cuadro");
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = Math.max(1, Math.round((160 * v.videoHeight) / v.videoWidth));
+      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      const f = c.toDataURL("image/jpeg", 0.7);
+      fotosDeVideo.set(url, f);
+      setFoto(f);
+    } catch {
+      setDejarVideo(true);
+    }
+  };
   return (
     <span ref={caja} style={{ display: "block", width: "100%", height: "100%" }}>
-      {aLaVista && <video src={url} muted playsInline preload="metadata" tabIndex={-1} />}
+      {foto ? (
+        <img src={foto} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      ) : (
+        (aLaVista || dejarVideo) && <video src={url} muted playsInline preload="auto" tabIndex={-1} onLoadedData={(e) => !dejarVideo && tomarFoto(e.currentTarget)} />
+      )}
     </span>
   );
 }
