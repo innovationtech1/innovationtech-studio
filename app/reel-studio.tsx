@@ -1061,7 +1061,9 @@ export default function ReelStudio({
         // Se espera hasta el límite duro del servidor (45 min) para que resuelva una toma atorada.
         const espera = siguienteEspera(r.vistos, r.topeHoy, Date.now() - inicio);
         if (espera === null) return { vistos: r.vistos, enProceso: true, texto: "" };
-        await new Promise((res) => setTimeout(res, espera));
+        // en tramos cortos, para soltar la espera en cuanto se cancele
+        for (let falta = espera; falta > 0 && !cancelado.current && montado.current; falta -= 500) await new Promise((res) => setTimeout(res, Math.min(500, falta)));
+        if (cancelado.current) return { vistos: r.vistos, enProceso: true, texto: "" };
         if (!montado.current) return { vistos: r.vistos, enProceso: true, texto: "" }; // se cerró el editor
       }
     } finally {
@@ -1246,6 +1248,7 @@ export default function ReelStudio({
     const idsVideo = lista.flatMap((c) => (c.tipo === "video" && c.archivoId ? [c.archivoId] : []));
     for (let k = 0; k < 50 && idsVideo.some((id) => !(id in urlsRef.current)); k++) await new Promise((r) => setTimeout(r, 100));
     const faltan = sinFuente(lista, { tomas, videos: urlsRef.current, vencidas: tomasVencidas.current });
+    if (cancelado.current) return avisarCancelado();
     if (faltan.videos.length) {
       throw new Error(`El video del clip ${faltan.videos.join(", ")} no está en este dispositivo. Vuelve a subirlo o quita ese clip.`);
     }
@@ -1266,6 +1269,10 @@ export default function ReelStudio({
       onProgress: setProgress,
       previewCanvas: preview.current || undefined,
     });
+    if (cancelado.current) {
+      URL.revokeObjectURL(r.url); // cancelado mientras grababa: el video no se guarda ni se muestra
+      return avisarCancelado();
+    }
     setResult({ url: r.url, blob: r.blob, ext: r.ext, seconds: r.seconds });
     setAvisosVideo([...avisos, ...r.avisos]);
     setVozCambio(false);
@@ -1314,6 +1321,7 @@ export default function ReelStudio({
       let n = 0;
       for (const c of marcadas) {
         if (c.trabajoId) continue;
+        if (cancelado.current) break; // cancelado: no se pide (ni se cobra) ninguna toma más
         const llave = `${c.image}\n${(c.movimiento ?? "").trim().toLowerCase()}\n${c.variacion ?? 0}`;
         let id = pedidas.get(llave);
         if (!id) {
@@ -1325,8 +1333,14 @@ export default function ReelStudio({
         interno((l) => ponerToma(l, l.findIndex((x) => x.id === c.id), pedida));
       }
       if (pedidas.size) void refrescarCuenta();
+      tomasYaPedidas.current += pedidas.size;
+      if (cancelado.current) return avisarCancelado();
       const ids = [...new Set(clipsRef.current.flatMap((c) => (c.tipo === "toma" && c.image && c.trabajoId ? [c.trabajoId] : [])))];
       const r = await esperarTomas(ids, setBusy, { soltarAlTope: true });
+      if (cancelado.current) {
+        aFondo(ids); // las ya pedidas terminan solas y quedan guardadas
+        return avisarCancelado();
+      }
       if (r.alTope) {
         // Hoy ya no hay cupo: el editor queda libre con el aviso de «mañana»; se sigue esperando en segundo plano
         setEstadoIa(r.texto);
@@ -1452,6 +1466,10 @@ export default function ReelStudio({
         }),
       });
       const data = await res.json();
+      if (cancelado.current) {
+        entendida(); // cancelado mientras se pensaba la orden: no se aplica nada
+        return avisarCancelado();
+      }
       if (!res.ok) throw new Error(data.error);
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
       const validas = validarAcciones(data, catalogo).acciones;
@@ -1493,6 +1511,39 @@ export default function ReelStudio({
   const tomasGuardadasIds = useRef(new Set<string>()); // tomas con IA que entraron desde lo guardado (no se generaron para este video)
   const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
   const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
+  // «Cancela el video» dicho a NOVA: cada paso del trabajo revisa esta marca y se detiene antes de gastar más
+  const cancelado = useRef(false);
+  const tomasYaPedidas = useRef(0); // tomas nuevas que ya se habían pedido cuando se canceló (esas sí se cobraron)
+  const cancelarDeNova = useRef<() => boolean>(() => false);
+  cancelarDeNova.current = () => {
+    if (!busy && !cola && !alFinal && !propuesta) return false;
+    const sinGasto = !busy; // todavía no empezaba (o solo esperaba el «sí»)
+    cancelado.current = !!busy;
+    setCola(null);
+    setAlFinal(null);
+    setPropuesta(null);
+    faltaGrabar.current = false;
+    grabaParaNova.current = false;
+    if (sinGasto) avisarDirector({ tipo: "cancelado", texto: tr("Cancelado: no se creó nada ni se gastó ninguna toma.") });
+    return true;
+  };
+  // Si el trabajo en curso terminó sin pasar por un punto de corte, la marca no se queda puesta para lo siguiente
+  useEffect(() => {
+    if (!busy && !cola && !alFinal) cancelado.current = false;
+  }, [busy, cola, alFinal]);
+  // Lo dice el paso que se detuvo, ya sabiendo qué alcanzó a pedirse
+  const avisarCancelado = () => {
+    cancelado.current = false;
+    const n = tomasYaPedidas.current;
+    tomasYaPedidas.current = 0;
+    setBusy("");
+    avisarDirector({
+      tipo: "cancelado",
+      texto: n > 0
+        ? `${tr("Video cancelado.")} ${n === 1 ? tr("Una toma con IA ya se había pedido y esa sí se cobró: queda guardada en «Mis tomas con IA» para usarla después.") : `${n} ${tr("tomas con IA ya se habían pedido y esas sí se cobraron: quedan guardadas en «Mis tomas con IA» para usarlas después.")}`}`
+        : tr("Video cancelado: no se gastó ninguna toma con IA."),
+    });
+  };
   ordenDeNova.current = (orden) => {
     // Recién abierto (NOVA lo pidió desde otra pantalla) todavía carga el video guardado: la orden espera a que termine
     if (!recuperado) return false;
@@ -1502,6 +1553,8 @@ export default function ReelStudio({
     const pedida = propuesta?.guion && esCambioAlGuion(orden) ? ordenConCambio(propuesta.guion.orden, orden) : orden;
     if (propuesta) setPropuesta(null); // una orden nueva reemplaza a la que esperaba un «sí»: nada se gastó
     aLaVista(cajaDirector.current);
+    cancelado.current = false;
+    tomasYaPedidas.current = 0;
     deNova.current = true;
     void enviarOrden(pedida).then((entendida) => {
       if (!entendida && deNova.current) avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
@@ -1519,7 +1572,7 @@ export default function ReelStudio({
     }
     return true;
   };
-  useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si)), []);
+  useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si), () => cancelarDeNova.current()), []);
   // De vuelta a NOVA: lo que el Director hizo o lo que pregunta (solo si la orden vino de ella)
   useEffect(() => {
     if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: propuesta.costo, ...(propuesta.guion ? { guion: propuesta.guion.texto, resumen: propuesta.guion.resumen } : {}) }); // solo el costo: el «listo» del Director todavía no es verdad
@@ -1684,6 +1737,7 @@ export default function ReelStudio({
       // Imágenes de 3 en 3 para no saturar el límite gratuito de Cloudflare
       const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" && !conGuardado.has(p.clipId) ? [p] : []));
       for (let k = 0; k < imagenes.length; k += 3) {
+        if (cancelado.current) return avisarCancelado();
         const lote = imagenes.slice(k, k + 3);
         setBusy(`Creando imágenes ${k + 1}–${k + lote.length} de ${imagenes.length}…`);
         const rs = await Promise.allSettled(lote.map((p) => makeImage(p.clipId, p.descripcion)));
@@ -1691,6 +1745,7 @@ export default function ReelStudio({
       }
       // Las tomas guardadas que esperaban imagen: ya con su foto, el clip queda como toma con IA ya generada
       for (const [clipId, t] of tomasSinPortada) editar(porId(clipId, { tipo: "toma", trabajoId: t.id, movimiento: t.movimiento }));
+      if (cancelado.current) return avisarCancelado();
       for (const p of pendientes) {
         if (p.tipo === "quitar_voz") setVoice("");
         if (p.tipo === "voz") {
@@ -1704,6 +1759,7 @@ export default function ReelStudio({
           }
         }
       }
+      if (cancelado.current) return avisarCancelado();
       if (fallas.length) setResultadoDir((r) => (r ? { ...r, avisos: [...r.avisos, ...fallas] } : r));
       if (pendientes.some((p) => p.tipo === "ritmo")) await fotosAlRitmo(); // gratis: mide la música y reparte las fotos
       const fin = pendientes.find((p) => p.tipo === "vista_previa" || p.tipo === "crear_video" || p.tipo === "generar_ia");

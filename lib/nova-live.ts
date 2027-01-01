@@ -57,6 +57,11 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
     parameters: { type: "OBJECT", properties: {}, required: [] },
   },
   {
+    name: "cancelar_video",
+    description: "Detiene el video que se está creando en este momento (imágenes, tomas con IA, voz o grabación). Úsala en cuanto la persona diga que lo cancele, lo pare o lo detenga.",
+    parameters: { type: "OBJECT", properties: {}, required: [] },
+  },
+  {
     name: "responder_costo",
     description: "Contesta la pregunta de costo del Director («¿Lo hago?») con lo que la persona decidió.",
     parameters: { type: "OBJECT", properties: { aceptar: { type: "BOOLEAN", description: "true si la persona dijo que sí; false si dijo que no." } }, required: ["aceptar"] },
@@ -125,6 +130,7 @@ export const REGLAS_LIVE = [
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
   "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla y para grabar video con su cámara, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, tomar_foto para sacar una foto con su cámara y guardarla en la Galería, foto_a_video para llevar esa foto al editor de video, dar_clima para el clima y el pronóstico en tiempo real, revisar_nova para revisarte a ti misma y decir qué falla, nueva_conversacion para empezar de cero, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
   "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
+  "Si la persona pide cancelar, parar o detener el video que se está creando, llama a cancelar_video de inmediato, sin preguntar, y repite lo que [Studio] conteste. Nunca digas que lo cancelaste sin haber llamado a la herramienta.",
   "Si tienes búsqueda en Google, úsala cuando haga falta un dato actual (noticias, fechas, cifras, precios, lo último de una empresa o un producto): busca antes de contestar y no inventes lo reciente. Para un video de noticias o de datos recientes, busca primero y escribe en el pedido de crear_video los 3 o 4 datos ya comprobados, pidiendo que el guion use solo esos. No anuncies que estás buscando; si te preguntan de dónde salió un dato, dilo con verdad.",
   "Una «toma con IA» (o toma de IA, toma animada) NO es una imagen: es un clip de video de 5 segundos con movimiento, ya generado y guardado en su Galería. Si pide el video con sus tomas guardadas, en crear_video pon guardado «tomas» y escribe «tomas con IA guardadas» en el pedido; nunca lo cambies por «imágenes». Si se corrige («no imágenes, tomas»), vale lo último que dijo.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",

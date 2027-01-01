@@ -76,7 +76,7 @@ import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type 
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
 import { accionFotoLive, avisoParaLive, marcaDeBienvenida, pedidoConGuardado, seccionLive, type SeccionLive } from "@/lib/nova-live";
-import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
+import { cancelarAlDirector, ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
 import { SILENCIO_MS, listoParaDecir, puedeEscuchar, puedeHablar, terminaPorSilencio, textoDictado, tocaEnviar, type FaseConversar } from "@/lib/nova-conversar";
@@ -1218,6 +1218,10 @@ export default function AssistantChat({
       if (!seccion || !onIr) return { error: "Esa sección no existe." };
       onIr(seccion);
       return { ok: true };
+    }
+    if (nombre === "cancelar_video") {
+      esperaSiNo.current = false;
+      return cancelarAlDirector() ? { ok: true, nota: "Se está deteniendo. [Studio] dirá qué pasó con las tomas." } : { error: "No hay ningún video creándose en este momento." };
     }
     if (nombre === "responder_costo") {
       esperaSiNo.current = false;

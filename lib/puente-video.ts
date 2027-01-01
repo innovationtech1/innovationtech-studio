@@ -7,13 +7,13 @@ import { revisarVideo, type Hallazgo } from "./revision-video";
 
 // ordenar devuelve false si no pudo tomar la orden (el editor está ocupado con otra cosa)
 // responder: contesta «sí» o «no» a lo que el Director preguntó (un gasto). false = no había nada pendiente
-type Conexion = { leer: () => Estado | null; ordenar: (orden: string) => boolean | void; responder?: (si: boolean) => boolean };
+type Conexion = { leer: () => Estado | null; ordenar: (orden: string) => boolean | void; responder?: (si: boolean) => boolean; cancelar?: () => boolean };
 let conexion: Conexion | null = null;
 
 // El Editor avanzado se conecta: cómo leer su proyecto ahora mismo y cómo mandarle una orden a su Director.
 // Devuelve cómo desconectarse (al cerrarse); cerrar un editor viejo no desconecta a uno más nuevo.
-export function conectarVideo(leer: () => Estado | null, ordenar: (orden: string) => boolean | void, responder?: (si: boolean) => boolean): () => void {
-  const mia: Conexion = { leer, ordenar, responder };
+export function conectarVideo(leer: () => Estado | null, ordenar: (orden: string) => boolean | void, responder?: (si: boolean) => boolean, cancelar?: () => boolean): () => void {
+  const mia: Conexion = { leer, ordenar, responder, cancelar };
   conexion = mia;
   entregarGuardada(mia);
   return () => {
@@ -71,6 +71,14 @@ export function ordenarAlDirector(orden: string): boolean {
 
 // Contesta por la persona (de viva voz) a lo que el Director preguntó antes de gastar
 export const responderAlDirector = (si: boolean): boolean => conexion?.responder?.(si) ?? false;
+
+// «Cancela el video» dicho a NOVA mientras se está creando: el editor deja de trabajar en él. false = no había nada en curso.
+// También suelta la orden que esperaba a que abriera el editor.
+export function cancelarAlDirector(): boolean {
+  const habia = guardada !== null;
+  guardada = null;
+  return (conexion?.cancelar?.() ?? false) || habia;
+}
 
 // ---------- De vuelta: lo que el Director hizo, para que NOVA lo diga ----------
 // hecho: aplicó la orden (o explicó por qué no). costo: pregunta antes de gastar. error: algo falló. cancelado: se dijo que no.
