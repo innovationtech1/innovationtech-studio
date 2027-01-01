@@ -14,7 +14,7 @@ test("minutos de NOVA en vivo: el minuto se cobra al empezarlo", () => {
 });
 
 test("minutos de NOVA en vivo: lo que trae cada plan", () => {
-  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "minutos_nova"), 5);
+  assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "minutos_nova"), 15);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "minutos_nova"), 60);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "minutos_nova"), 300);
 });

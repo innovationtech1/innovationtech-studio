@@ -88,7 +88,8 @@ export const DEFAULT_CONFIG: PlanesConfig = {
   },
   limitesMes: {
     // La prueba dura días (7, 15 o 30): alcanza para probar todo; las tomas con IA quedan bajas porque cuestan
-    prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2, minutos_nova: 5 },
+    // minutos_nova: 15 (antes 5): sacar el primer video platicando con NOVA toma más de 5 minutos (decisión de Hector, 1 ene 2027)
+    prueba: { textos: 100, imagenes: 30, voces: 15, subtitulos: 15, tomas_ia: 2, minutos_nova: 15 },
     // Gratis: lo único que corre por cuenta de InnovationTECH son unos minutos de NOVA en vivo. Lo demás va en 0:
     // no hay cupo de Studio, se usa con la cuenta de Cloudflare del cliente (y con cuenta propia no se cuenta).
     gratis: { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 },
