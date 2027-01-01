@@ -88,6 +88,7 @@ import {
 import { esperarEnFondo, siguienteEspera, terminado, textoEstado, type TrabajoVisto } from "@/lib/estados-video";
 import { consultarTomas, misTomas, pedirTomas, prepararFoto, subirFoto, type TomaMia } from "@/lib/video-ia-cliente";
 import { elegirGuardados, type Candidato } from "@/lib/guardados";
+import { esCambioAlGuion, guionGrafico, ordenConCambio, resumenGuionGrafico, textoGuionGrafico } from "@/lib/guion-grafico";
 import { DURACIONES_SECUENCIA } from "@/lib/secuencia";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import {
@@ -1365,7 +1366,8 @@ export default function ReelStudio({
     []
   );
   // Orden ya entendida que espera el «Hacerlo» porque gasta imágenes o voz
-  const [propuesta, setPropuesta] = useState<{ r: Resultado; mensaje: string; costo: string; sobre: Clip[] } | null>(null);
+  // guion: el guion gráfico de la propuesta (cuando gasta tomas con IA) y la orden que lo pidió, por si piden cambiar una escena
+  const [propuesta, setPropuesta] = useState<{ r: Resultado; mensaje: string; costo: string; sobre: Clip[]; guion?: { texto: string; resumen: string; orden: string } } | null>(null);
   const [resultadoDir, setResultadoDir] = useState<{ mensaje: string; hecho: string[]; avisos: string[] } | null>(null);
   // Cómo estaba el video antes de la última orden, para «Deshacer orden»
   const antesDeOrden = useRef<{ clips: Clip[]; ajustes: Ajustes; voice: string } | null>(null);
@@ -1468,7 +1470,11 @@ export default function ReelStudio({
       const saldoTomas = cuenta?.usuario ? cuenta.saldo?.tomas_ia : undefined;
       if (costo && gasto.tomas > 0 && typeof saldoTomas === "number") costo += saldoTomas === 1 ? " Te queda 1 toma." : ` Te quedan ${saldoTomas} tomas.`;
       // Ejecución directa: lo pedido a NOVA con imágenes y voz del plan se hace de una vez (las tomas con IA se preguntan)
-      if (costo && hayQueConfirmar(gasto, { deNova: deNova.current, directa: esDirecta() })) setPropuesta({ r, mensaje, costo, sobre });
+      if (costo && hayQueConfirmar(gasto, { deNova: deNova.current, directa: esDirecta() })) {
+        // Antes de gastar tomas con IA, NOVA enseña el guion gráfico: el video escena por escena, para aprobarlo o cambiarlo
+        const escenas = deNova.current && gasto.tomas > 0 ? guionGrafico(acciones, r.estado.clips) : null;
+        setPropuesta({ r, mensaje, costo, sobre, ...(escenas ? { guion: { texto: textoGuionGrafico(escenas), resumen: resumenGuionGrafico(escenas), orden } } : {}) });
+      }
       else confirmarOrden({ r, mensaje, sobre });
     });
 
@@ -1485,10 +1491,13 @@ export default function ReelStudio({
     // Recién abierto (NOVA lo pidió desde otra pantalla) todavía carga el video guardado: la orden espera a que termine
     if (!recuperado) return false;
     if (busy) return false; // ocupado: la orden no se pierde, se pide otra vez
+    // Con un guion gráfico esperando el «sí», lo que se pida es un cambio a ese guion (que todavía no es el video):
+    // se vuelve a pedir el video completo con el cambio encima. Un video nuevo sí lo reemplaza.
+    const pedida = propuesta?.guion && esCambioAlGuion(orden) ? ordenConCambio(propuesta.guion.orden, orden) : orden;
     if (propuesta) setPropuesta(null); // una orden nueva reemplaza a la que esperaba un «sí»: nada se gastó
     aLaVista(cajaDirector.current);
     deNova.current = true;
-    void enviarOrden(orden).then((entendida) => {
+    void enviarOrden(pedida).then((entendida) => {
       if (!entendida && deNova.current) avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
     });
     return true;
@@ -1507,7 +1516,7 @@ export default function ReelStudio({
   useEffect(() => conectarVideo(() => leerProyecto.current(), (o) => ordenDeNova.current(o), (si) => respuestaDeNova.current(si)), []);
   // De vuelta a NOVA: lo que el Director hizo o lo que pregunta (solo si la orden vino de ella)
   useEffect(() => {
-    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: propuesta.costo }); // solo el costo: el «listo» del Director todavía no es verdad
+    if (deNova.current && propuesta) avisarDirector({ tipo: "costo", texto: propuesta.costo, ...(propuesta.guion ? { guion: propuesta.guion.texto, resumen: propuesta.guion.resumen } : {}) }); // solo el costo: el «listo» del Director todavía no es verdad
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propuesta]);
   useEffect(() => {

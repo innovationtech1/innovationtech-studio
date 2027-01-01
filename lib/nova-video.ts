@@ -151,9 +151,11 @@ export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
 }
 
 // Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla
-export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; url?: string }): string {
+export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; url?: string; resumen?: string }): string {
   const t = e.texto.trim();
   if (e.tipo === "video") return "Listo: tu video está en «Tus videos» y en tu Galería.";
+  // Con guion gráfico: se aprueba el plan completo, o se pide cambiar una escena, antes de gastar
+  if (e.tipo === "costo" && e.resumen) return `${e.resumen} ${t} ¿Lo apruebas? Di «sí», «no» o qué escena cambiar.`.replace(/\s+/g, " ").trim();
   if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
   if (e.tipo === "cancelado") return "Cancelado: el video quedó como estaba.";
   if (e.tipo === "error") return t || "No pude hacer eso con el video.";

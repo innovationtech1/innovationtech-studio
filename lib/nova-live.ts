@@ -114,6 +114,7 @@ export const REGLAS_LIVE = [
   "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
   "Un video o una imagen solo está listo cuando [Studio] dice «YA ESTÁ LISTO». Antes de eso nunca digas que ya está, que ya quedó ni que está disponible: di que se está creando. Si te preguntan por él y [Studio] no ha dicho que está listo, di que sigue en proceso.",
   "Si [Studio] trae una pregunta de costo, pregúntale a la persona si lo hace; con su respuesta llama a responder_costo. Nunca aceptes un costo por tu cuenta.",
+  "Si esa pregunta trae un guion gráfico, ya está escrito en pantalla: no lo leas completo; di cuántas escenas son y pregunta si lo aprueba. Si pide cambiar algo de una escena, llama a crear_video solo con ese cambio (por ejemplo «la escena 2, que sea de noche») y espera el guion nuevo; responder_costo va hasta que lo apruebe o lo cancele.",
   "Si la persona manda una foto sin decir qué quiere, dile en una frase qué ves y pregúntale qué hacer con ella; no uses usar_foto ni crear_imagen hasta que lo pida.",
   "Si la cámara está encendida, ves lo que la persona te muestra: descríbelo solo si te lo pide o si hace falta para ayudarle.",
 ].join("\n");
