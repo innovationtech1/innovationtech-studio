@@ -762,3 +762,11 @@ test("las instrucciones piden planear las imágenes como director de fotografía
   const { system } = instruccionesDirector({ resumen: {}, estilos: [], voces: [] });
   for (const t of ["director de fotografía", "wide establishing shot", "hero shot", "negative space", '"movimientos"']) assert.ok(system.includes(t), t);
 });
+
+test("armar con IA respeta cuántas tomas se pidieron y que vayan al final", () => {
+  const seis = { clips: 6, textos: ["1", "2", "3", "4", "5", "6"], imagenes: ["a", "b", "c", "d", "e", "f"], conIa: true };
+  const tipos = (r: ReturnType<typeof aplicar>) => r.estado.clips.slice(0, 6).map((c) => c.tipo).join(",");
+  assert.equal(tipos(aplicar(estado([nuevoClip()]), [armar({ ...seis, tomasMax: 1, tomasAlFinal: true })])), "foto,foto,foto,foto,foto,toma");
+  assert.equal(tipos(aplicar(estado([nuevoClip()]), [armar({ ...seis, tomasMax: 2 })])), "toma,toma,foto,foto,foto,foto");
+  assert.equal(tipos(aplicar(estado([nuevoClip()]), [armar(seis)])), "toma,toma,toma,toma,foto,foto"); // sin pedirlo: como siempre, hasta 4
+});

@@ -62,7 +62,7 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, guardadoSegunLoDicho, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
+import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, guardadoSegunLoDicho, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova, pedidoConTomas } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
 import NovaOnda from "./nova-onda";
@@ -1150,7 +1150,7 @@ export default function AssistantChat({
       videoEnCurso.current = 2;
       // Manda lo que la persona dijo: si pidió sus tomas o imágenes guardadas, así va aunque NOVA lo haya resumido distinto
       const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000).map((d) => d.texto).join(" ");
-      const tomada = ordenarAlDirector(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado));
+      const tomada = ordenarAlDirector(pedidoConTomas(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado), dicho));
       if (tomada) dichoPorPersona.current = [];
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
@@ -1221,7 +1221,7 @@ export default function AssistantChat({
     }
     if (nombre === "cancelar_video") {
       esperaSiNo.current = false;
-      return cancelarAlDirector() ? { ok: true, nota: "Se está deteniendo. [Studio] dirá qué pasó con las tomas." } : { error: "No hay ningún video creándose en este momento." };
+      return cancelarAlDirector() ? { ok: true, nota: "Se está deteniendo. [Studio] dirá qué pasó con las tomas." } : { ok: true, nota: "No había ningún video creándose en este momento: no hay nada que detener y no se está gastando nada. Díselo así." };
     }
     if (nombre === "responder_costo") {
       esperaSiNo.current = false;

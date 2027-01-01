@@ -46,7 +46,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[]; planos?: string[] }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; tomasMax?: number; tomasAlFinal?: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[]; planos?: string[] }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -625,10 +625,14 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
         } else if (a.conIa) {
           if (!permisos.ia) aviso("Inicia sesión para animar fotos con IA");
           else {
-            // Anima las fotos del video, en orden, hasta el máximo por video
+            // Anima las fotos del video, en orden, hasta el máximo por video. Si la persona dijo cuántas («solo una toma»)
+            // y dónde («la última»), se respeta: cada toma cuesta.
+            const tope = Math.max(1, Math.min(MAX_TOMAS_AL_ARMAR, a.tomasMax ?? MAX_TOMAS_AL_ARMAR));
             let marcadas = clips.filter((c) => c.tipo === "toma" && tendraFoto(c)).length;
+            const fotos = clips.map((c, i) => (i < a.clips && c.tipo === "foto" ? i : -1)).filter((i) => i >= 0);
+            const elegidas = new Set(a.tomasAlFinal ? fotos.slice(-Math.max(0, tope - marcadas)) : fotos);
             clips = clips.map((c, i) => {
-              if (i >= a.clips || c.tipo !== "foto" || marcadas >= MAX_TOMAS_AL_ARMAR) return c;
+              if (!elegidas.has(i) || marcadas >= tope) return c;
               marcadas++;
               const movimiento = a.movimientos?.[i];
               return { ...c, tipo: "toma" as const, ...(movimiento ? { movimiento } : {}) };
