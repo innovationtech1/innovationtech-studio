@@ -765,14 +765,16 @@ export default function ReelStudio({
     }
   }
 
-  // Genera la voz (o la recupera al instante si esa voz ya se generó con ese mismo guion) y le aplica el estilo
-  async function generarVoz(id: string, texto: string, estilo: EstiloVoz = estiloActual) {
-    if (!texto.trim()) throw new Error("Escribe el guion de la voz en off.");
-    const voz = findVoice(id)?.lang === getLang() ? id : DEFAULT_VOICE[getLang()];
+  // El audio de una voz con un guion: del guardado si ya se generó; si se está pidiendo en este momento, se espera ese mismo
+  // pedido (nunca dos a la vez por lo mismo: la voz se cobra una sola vez). No cambia nada en pantalla.
+  const vocesEnCamino = useRef(new Map<string, Promise<string>>());
+  function audioDeVoz(voz: string, texto: string): Promise<string> {
     const llave = `${voz}|${texto}`;
-    const llaveEstilo = `${voz}|${estilo}|${texto}`;
-    let audio = vocesHechas.current.get(llave);
-    if (!audio) {
+    const hecha = vocesHechas.current.get(llave);
+    if (hecha) return Promise.resolve(hecha);
+    const enCamino = vocesEnCamino.current.get(llave);
+    if (enCamino) return enCamino;
+    const pedido = (async () => {
       // Con tope también en el navegador: el servidor corta a los 25 s, pero si su respuesta nunca llega no se espera para siempre
       const res = await fetch("/api/voice", {
         method: "POST",
@@ -785,9 +787,27 @@ export default function ReelStudio({
       // Si el servidor responde vacío (se cortó), se dice algo claro en vez de un error técnico
       const data = await res.json().catch(() => ({ error: "La voz no se pudo generar. Intenta de nuevo; si se repite, usa un guion más corto." }));
       if (!res.ok || !data.audio) throw new Error(data.error || "La voz no se pudo generar. Intenta de nuevo.");
-      audio = data.audio as string;
+      const audio = data.audio as string;
       guardarReciente(vocesHechas.current, llave, audio);
-    }
+      return audio;
+    })().finally(() => vocesEnCamino.current.delete(llave));
+    vocesEnCamino.current.set(llave, pedido);
+    return pedido;
+  }
+  // Adelanta la voz mientras se hacen las imágenes: al llegar su turno ya está (o casi). Si falla, lo dirá el paso de la voz.
+  function adelantarVoz(id: string, texto: string) {
+    if (!texto.trim()) return;
+    const voz = findVoice(id)?.lang === getLang() ? id : DEFAULT_VOICE[getLang()];
+    void audioDeVoz(voz, texto).catch(() => {});
+  }
+
+  // Genera la voz (o la recupera al instante si esa voz ya se generó con ese mismo guion) y le aplica el estilo
+  async function generarVoz(id: string, texto: string, estilo: EstiloVoz = estiloActual) {
+    if (!texto.trim()) throw new Error("Escribe el guion de la voz en off.");
+    const voz = findVoice(id)?.lang === getLang() ? id : DEFAULT_VOICE[getLang()];
+    const llave = `${voz}|${texto}`;
+    const llaveEstilo = `${voz}|${estilo}|${texto}`;
+    const audio = await audioDeVoz(voz, texto);
     let final = vocesConEstilo.current.get(llaveEstilo);
     if (!final) {
       final = await conEstilo(audio, estilo);
@@ -1565,6 +1585,8 @@ export default function ReelStudio({
         const m = friendlyError((e as Error).message);
         if (!fallas.includes(m)) fallas.push(m);
       };
+      // En paralelo: la voz no depende de las imágenes ni de las tomas, así que se pide desde ya y su paso (más abajo) la encuentra hecha
+      if (pendientes.some((p) => p.tipo === "voz")) adelantarVoz(voiceId, script);
       // «Usa lo que ya tengo»: de las tomas con IA de la cuenta y de las imágenes de la galería se eligen las que
       // mejor van con cada clip (lib/guardados.ts). No gastan tomas ni imágenes. El clip que recibe algo ya no
       // pide imagen; los que se quedan sin nada van con su imagen nueva y se avisa.
@@ -1593,38 +1615,47 @@ export default function ReelStudio({
         };
         const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, g.auto ? { minimoTomas: 0.25 } : {});
         let puestas = 0;
-        for (let k = 0; k < g.clipIds.length; k++) {
-          const e = elegidos[k];
-          if (!e) continue;
-          const clipId = g.clipIds[k];
-          try {
-            if (e.tipo === "toma") {
-              // La toma guardada entra como cualquier toma con IA ya generada: el clip apunta a ella (trabajoId) y el
-              // video la trae igual que las recién creadas; no se pide ni se cobra otra. Su portada sale del propio clip;
-              // si no se puede leer, el clip conserva su imagen por crear (queda de respaldo y de miniatura).
-              const t = tomas.get(e.id)!;
-              enlacesToma.current.set(t.id, { url: t.clipUrl, cuando: Date.now() });
-              let portada = "";
-              try {
-                const res = await fetch(t.clipUrl);
-                if (res.ok) portada = (await leerVideo(await res.blob())).portada;
-              } catch {
-                /* sin portada: se usa la imagen nueva */
+        // Todo lo elegido se trae a la vez (antes era uno por uno); los cambios al video se aplican después, en orden
+        const traidos = await Promise.all(
+          g.clipIds.map(async (clipId, k) => {
+            const e = elegidos[k];
+            if (!e) return null;
+            try {
+              if (e.tipo === "toma") {
+                const t = tomas.get(e.id)!;
+                let portada = "";
+                try {
+                  const res = await fetch(t.clipUrl);
+                  if (res.ok) portada = (await leerVideo(await res.blob())).portada;
+                } catch {
+                  /* sin portada: se usa la imagen nueva */
+                }
+                return { clipId, toma: t, portada };
               }
-              if (portada) {
-                editar(porId(clipId, { tipo: "toma", trabajoId: t.id, movimiento: t.movimiento, image: portada, deIA: true }));
-                conGuardado.add(clipId);
-              } else tomasSinPortada.set(clipId, t);
-              puestas++;
-            } else {
-              // deIA: un video nuevo de otro tema la cambia por otra, igual que una imagen recién creada
-              editar(porId(clipId, { image: await toDataUrl(fotos[Number(e.id.slice(2))].url), deIA: true }));
-              conGuardado.add(clipId);
-              puestas++;
+              return { clipId, imagen: await toDataUrl(fotos[Number(e.id.slice(2))].url) };
+            } catch (err) {
+              falla(err);
+              return null;
             }
-          } catch (err) {
-            falla(err);
+          }),
+        );
+        for (const x of traidos) {
+          if (!x) continue;
+          if ("toma" in x && x.toma) {
+            // La toma guardada entra como cualquier toma con IA ya generada: el clip apunta a ella (trabajoId) y el
+            // video la trae igual que las recién creadas; no se pide ni se cobra otra. Su portada sale del propio clip;
+            // si no se pudo leer, el clip conserva su imagen por crear (queda de respaldo y de miniatura).
+            enlacesToma.current.set(x.toma.id, { url: x.toma.clipUrl, cuando: Date.now() });
+            if (x.portada) {
+              editar(porId(x.clipId, { tipo: "toma", trabajoId: x.toma.id, movimiento: x.toma.movimiento, image: x.portada, deIA: true }));
+              conGuardado.add(x.clipId);
+            } else tomasSinPortada.set(x.clipId, x.toma);
+          } else if ("imagen" in x && x.imagen) {
+            // deIA: un video nuevo de otro tema la cambia por otra, igual que una imagen recién creada
+            editar(porId(x.clipId, { image: x.imagen, deIA: true }));
+            conGuardado.add(x.clipId);
           }
+          puestas++;
         }
         // Por su cuenta (auto): si no hubo nada que sirviera, el video sigue como siempre y no se avisa
         if (!g.auto) {
