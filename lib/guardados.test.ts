@@ -24,9 +24,21 @@ test("las tomas se usan aunque no se parezcan; las imágenes solo si tienen que 
     { id: "i2", tipo: "imagen", texto: "glowing microchip on a circuit board" },
   ];
   const r = elegirGuardados(["Inteligencia artificial. glowing AI microchip", "El futuro. city skyline at night", "Datos. server room"], cosas);
-  // La toma entra en el primer clip libre; el microchip va con su clip; la torta no viene al caso y no se usa
-  assert.deepEqual(r.map((c) => c?.id ?? null).sort(), ["i2", "t1", null].sort());
-  assert.equal(r.some((c) => c?.id === "i1"), false);
+  // La toma va donde las imágenes no tienen nada que ofrecer; el microchip, con su clip; la torta no viene al caso
+  assert.deepEqual(r.map((c) => c?.id ?? null), ["i2", "t1", null]);
+});
+
+test("pedidas juntas, las tomas entran aunque haya imágenes de sobra que se parezcan", () => {
+  const cosas: Candidato[] = [
+    ...["a", "b", "c", "d", "e", "f"].map((id): Candidato => ({ id: `i${id}`, tipo: "imagen", texto: "artificial intelligence robot technology future" })),
+    ...["1", "2", "3", "4", "5"].map((id): Candidato => ({ id: `t${id}`, tipo: "toma", texto: "the camera slowly pushes in" })),
+  ];
+  const r = elegirGuardados(Array.from({ length: 4 }, () => "Avances de la inteligencia artificial. robot technology"), cosas);
+  assert.deepEqual(r.map((c) => c?.tipo), ["toma", "toma", "toma", "toma"]);
+  // Con más clips que tomas, las tomas entran todas y el resto lo llenan las imágenes que sí se parecen
+  const largo = elegirGuardados(Array.from({ length: 8 }, () => "Avances de la inteligencia artificial. robot technology"), cosas);
+  assert.equal(largo.filter((c) => c?.tipo === "toma").length, 5);
+  assert.equal(largo.filter((c) => c?.tipo === "imagen").length, 3);
 });
 
 test("sin nada guardado, ningún clip recibe nada", () => {
