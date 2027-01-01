@@ -169,3 +169,15 @@ test("la búsqueda en Google va como herramienta aparte y solo si se pide; tras 
   assert.equal(conBusqueda(String(ahora - 60_000), ahora), false);
   assert.equal(conBusqueda(String(ahora - 25 * 60 * 60_000), ahora), true);
 });
+
+test("la búsqueda solo se apaga cuando el cierre dice que fue por ella; y queda anotada para el registro", async () => {
+  const { esRechazoDeBusqueda, anotarBusqueda, marcaDeBusqueda } = await import("./nova-live");
+  assert.equal(esRechazoDeBusqueda("1007 Google Search tool is not supported for this project"), true);
+  assert.equal(esRechazoDeBusqueda("1011 Resource exhausted: quota"), true);
+  assert.equal(esRechazoDeBusqueda("1006"), false); // se cortó la red
+  assert.equal(esRechazoDeBusqueda("1001 going away"), false); // se recargó la página
+  anotarBusqueda(true);
+  assert.equal(marcaDeBusqueda(), "b=1");
+  anotarBusqueda(false, "1007 Search tool is not supported <x>");
+  assert.equal(marcaDeBusqueda(), "b=0&m=1007%20Search%20tool%20is%20not%20supported%20x");
+});

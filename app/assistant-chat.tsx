@@ -75,7 +75,7 @@ import { estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
-import { accionFotoLive, avisoParaLive, marcaDeBienvenida, pedidoConGuardado, seccionLive, type SeccionLive } from "@/lib/nova-live";
+import { accionFotoLive, avisoParaLive, marcaDeBienvenida, pedidoConGuardado, seccionLive, type SeccionLive, marcaDeBusqueda } from "@/lib/nova-live";
 import { cancelarAlDirector, ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -1414,7 +1414,7 @@ export default function AssistantChat({
       if (m.cobrando || Date.now() < m.esperaHasta || minutosPorCobrar(m.activoMs, m.cobrados) <= 0) return;
       m.cobrando = true;
       try {
-        const res = await fetch("/api/nova-live/minuto", { method: "POST" });
+        const res = await fetch(`/api/nova-live/minuto?${marcaDeBusqueda()}`, { method: "POST" });
         if (res.ok) {
           m.cobrados += 1;
           void refrescarCuenta().catch(() => {});

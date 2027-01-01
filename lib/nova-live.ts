@@ -317,6 +317,16 @@ export function marcaDeBienvenida(args: Record<string, unknown>): { name?: strin
 // ---------- ¿Se intenta la búsqueda en Google? ----------
 // Se intenta siempre, salvo que ya se haya visto que esta cuenta de Google no la admite (se recuerda un día en el dispositivo,
 // para no pagar una conexión fallida cada vez). Puro: recibe lo guardado y la hora.
-export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda";
+// (La clave cambió el 1 ene 2027: la primera versión apagaba la búsqueda un día entero por CUALQUIER corte —una recarga,
+// la red, la app que se cerró— y no solo cuando Google la rechazaba. Lo guardado con la clave vieja se ignora.)
+export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda-2";
+// ¿El cierre de la conexión dice que Google no admite la búsqueda (o la herramienta) en esta cuenta?
+export const esRechazoDeBusqueda = (motivo: string): boolean => /search|grounding|tool|not supported|unsupported|not enabled|billing|quota|resource.?exhausted/i.test(motivo);
+
+// Para saber, sin ver el teléfono de nadie, si la búsqueda quedó activa en la plática en curso: el cobro de cada minuto
+// lo anota en su dirección (b=1 activa, b=0 sin ella y por qué). No lleva nada de la persona.
+let busquedaAhora: { activa: boolean; motivo: string } = { activa: false, motivo: "" };
+export const anotarBusqueda = (activa: boolean, motivo = ""): void => void (busquedaAhora = { activa, motivo });
+export const marcaDeBusqueda = (): string => `b=${busquedaAhora.activa ? 1 : 0}${busquedaAhora.motivo ? `&m=${encodeURIComponent(busquedaAhora.motivo.replace(/[^\w.,:-]+/g, " ").trim().slice(0, 60))}` : ""}`;
 const UN_DIA = 24 * 60 * 60_000;
 export const conBusqueda = (guardado: string | null, ahora: number): boolean => !(guardado && ahora - Number(guardado) < UN_DIA);

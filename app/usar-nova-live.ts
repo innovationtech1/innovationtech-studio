@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
 import { CADA_FOTO_MS, facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
 import { camarasDe, estaOcupada } from "@/lib/camara";
-import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
+import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, anotarBusqueda, esRechazoDeBusqueda, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
 // Lo que se manda y cómo se lee lo que llega vive en lib/nova-live.ts; aquí solo se conectan los aparatos.
@@ -270,26 +270,36 @@ export function useNovaLive(o: Opciones) {
           /* un mensaje que no se entiende no tumba la conversación */
         }
       };
-      const sinBusqueda = async () => {
+      anotarBusqueda(busqueda, busqueda ? "" : "apagada en este dispositivo o tras un rechazo");
+      // Antes de empezar, con búsqueda: se abre otra vez sin ella para que la plática no falle. Solo se recuerda (un día)
+      // cuando el cierre dice que fue por la búsqueda; un corte cualquiera no la apaga.
+      const sinBusqueda = async (motivo: string) => {
         if (reintentando) return;
         reintentando = true;
-        try {
-          localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
-        } catch {
-          /* sin almacenamiento: se intentará de nuevo la próxima vez */
+        if (esRechazoDeBusqueda(motivo)) {
+          try {
+            localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
+          } catch {
+            /* sin almacenamiento: se intentará de nuevo la próxima vez */
+          }
         }
+        anotarBusqueda(false, motivo || "cierre sin motivo antes de empezar");
         try {
           const otro = await op.current.pedir();
-          if (!a.cerrada) conectar(otro, false);
+          if (!a.cerrada) {
+            conectar(otro, false);
+            anotarBusqueda(false, motivo || "cierre sin motivo antes de empezar");
+          }
         } catch (e) {
           terminar((e as Error).message || "No pude abrir NOVA en vivo.");
         }
       };
-      ws.onerror = () => (busqueda && !a.lista ? void sinBusqueda() : reintentando ? undefined : terminar("Se cortó la conexión con NOVA en vivo. Inténtalo otra vez."));
+      // Un error antes de empezar con búsqueda no decide nada: el cierre que le sigue trae el motivo
+      ws.onerror = () => (busqueda && !a.lista ? undefined : reintentando ? undefined : terminar("Se cortó la conexión con NOVA en vivo. Inténtalo otra vez."));
       ws.onclose = (ev) => {
         if (reintentando) return;
-        if (busqueda && !a.lista) return void sinBusqueda();
-        if (busqueda && ev.code !== 1000 && ev.code !== 1005) {
+        if (busqueda && !a.lista) return void sinBusqueda(`${ev.code} ${ev.reason || ""}`.trim());
+        if (busqueda && esRechazoDeBusqueda(ev.reason || "")) {
           try {
             localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
           } catch {
