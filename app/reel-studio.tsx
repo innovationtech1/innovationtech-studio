@@ -1,5 +1,6 @@
 "use client";
 
+import { CLAVE_GUIONES, MAX_SEGUNDOS_GUION, MIN_SEGUNDOS_GUION, guionesAEvitar, recordarGuion } from "@/lib/guion-video";
 import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
@@ -105,7 +106,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1475,7 +1476,43 @@ export default function ReelStudio({
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
       const conLoPedido = conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden);
-      const acciones = deNova.current ? conTomasSiSirven(conLoPedido) : conLoPedido;
+      let acciones = deNova.current ? conTomasSiSirven(conLoPedido) : conLoPedido;
+      // El guion de los videos de NOVA lo escribe un guionista aparte, dedicado solo a la voz en off (lib/guion-video.ts).
+      // Si falla o tarda de más, el video sale con el guion que escribió el Director: nunca se queda sin voz por esto.
+      const armado = deNova.current ? acciones.find((a) => a.tipo === "armar") : undefined;
+      if (armado && armado.tipo === "armar" && armado.guion.trim()) {
+        setBusy("Escribiendo el guion…");
+        const segundos = Math.min(MAX_SEGUNDOS_GUION, Math.max(MIN_SEGUNDOS_GUION, Math.round(armado.clips * armado.segundosPorFoto)));
+        const leer = () => {
+          try {
+            return localStorage.getItem(CLAVE_GUIONES);
+          } catch {
+            return null;
+          }
+        };
+        const mejor = await conTope(
+          fetch("/api/text", {
+            method: "POST",
+            headers: settings.textProvider === "cloudflare" ? { "content-type": "application/json", ...cfHeaders } : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
+            body: JSON.stringify({ mode: "guion_video", prompt: orden, segundos, momentos: armado.textos, texto: guionesAEvitar(leer()), brand: brandContext(brand), provider: settings.textProvider, model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel }),
+          }).then(async (x) => (x.ok ? String((await x.json()).guion ?? "") : "")),
+          25000,
+          "",
+        ).catch(() => "");
+        if (cancelado.current) {
+          entendida();
+          return avisarCancelado();
+        }
+        if (mejor.trim()) {
+          const guion = recortarGuion(mejor.trim(), armado.clips * armado.segundosPorFoto);
+          acciones = acciones.map((a) => (a === armado ? { ...a, guion } : a));
+          try {
+            localStorage.setItem(CLAVE_GUIONES, recordarGuion(leer(), guion));
+          } catch {
+            /* sin almacenamiento: el siguiente video no sabrá cómo empezó este */
+          }
+        }
+      }
       if (acciones.length === 0) {
         // La IA explicó por qué no puede: se muestra su mensaje y el video no cambia
         if (!mensaje) throw new Error("No entendí la orden. Dila de otra forma.");
