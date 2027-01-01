@@ -1613,7 +1613,7 @@ export default function ReelStudio({
           const c = clipsRef.current.find((x) => x.id === id);
           return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
         };
-        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, g.auto ? { minimoTomas: 0.25 } : {});
+        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {});
         let puestas = 0;
         // Todo lo elegido se trae a la vez (antes era uno por uno); los cambios al video se aplican después, en orden
         const traidos = await Promise.all(

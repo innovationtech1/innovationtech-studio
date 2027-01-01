@@ -268,18 +268,40 @@ const GUARDADAS = /\btomas?\b[^.]{0,60}\b(guardad\w+|almacenad\w+|galeria|que ya
 export const pideTomasGuardadas = (orden: string): boolean => GUARDADAS.test(sinAcentos(orden));
 
 // «Con las imágenes de mi galería», «con lo que ya tengo guardado», «no crees imágenes nuevas»
-const DE_GALERIA = /\b(imagen(es)?|fotos?|contenido|material|lo que)\b[^.]{0,50}\b(galeria|guardad\w+|almacenad\w+|que ya (tengo|tienes|existen|estan|hay|hice|cree)|ya (generad|cread|hech)\w+|existentes)\b|\b(usa\w*|utiliza\w*|agarra\w*|saca\w*|con)\b[^.]{0,40}\b(de|en) (mi|la|tu) galeria\b|\b(no|sin)\s+(generes|generar|crees|crear)\s+(ninguna\s+|mas\s+)?(imagen(es)?|fotos?|nada)\s+nuev\w+|\b(saved|existing|gallery)\s+(images|photos|pictures)\b/;
+const DE_GALERIA = /\b(imagen(es)?|fotos?|contenido|material|lo que)\b[^.]{0,50}\b(galeria|guardad\w+|almacenad\w+|que ya (tengo|tienes|existen|estan|hay|hice|cree)|ya (generad|cread|hech)\w+|existentes)\b|\b(usa\w*|utiliza\w*|agarra\w*|saca\w*|con)\b(?:(?!\btomas?\b)[^.]){0,40}\b(de|en) (mi|la|tu) galeria\b|\b(no|sin)\s+(generes|generar|crees|crear)\s+(ninguna\s+|mas\s+)?(imagen(es)?|fotos?|nada)\s+nuev\w+|\b(saved|existing|gallery)\s+(images|photos|pictures)\b/;
 export const pideDeGaleria = (orden: string): boolean => DE_GALERIA.test(sinAcentos(orden));
+
+// «Solo tomas», «únicamente tomas con IA», «no imágenes, quiero tomas»: el video va solo con tomas guardadas («no imágenes nuevas» es otra cosa)
+const SOLO_TOMAS = /\b(solo|solamente|unicamente|exclusivamente|puras?|nada mas)\b[^.]{0,40}\btomas?\b|\btomas?\b[^.]{0,60}\b(unicamente|solamente|exclusivamente|nada mas)\b|\btomas?\b[\s\S]{0,80}\b(unicamente|exclusivamente)\b|\b(no|sin)\s+(quiero\s+|uses\s+|usar\s+|pongas\s+|metas\s+)?imagenes\b(?!\s+nuev)/;
+export const pideSoloTomas = (orden: string): boolean => SOLO_TOMAS.test(sinAcentos(orden));
+
+// Lo que la persona DIJO (sus propias palabras, no el resumen que hace NOVA): ¿pidió hacer el video con lo que ya tiene guardado?
+// (31 dic 2026: Hector decía «mis tomas de IA de la galería» y NOVA en vivo lo pasaba como «imágenes»: el video salía sin tomas.)
+const MIS_TOMAS = /\bmis tomas\b|\btomas?\b[^.]{0,30}\b(generad|cread|hech)\w+/;
+export function guardadoSegunLoDicho(dicho: string): "solo_tomas" | "tomas" | "imagenes" | "ambos" | null {
+  const t = sinAcentos(dicho);
+  const tomas = pideTomasGuardadas(dicho) || MIS_TOMAS.test(t);
+  const solo = pideSoloTomas(dicho);
+  const galeria = pideDeGaleria(dicho) && !solo;
+  if (tomas) return solo ? "solo_tomas" : galeria ? "ambos" : "tomas";
+  return galeria ? "imagenes" : null;
+}
 
 // Si la persona lo pidió así, el video se arma con lo que ya tiene guardado aunque el Director no lo haya marcado;
 // con tomas guardadas nunca se piden tomas nuevas
 export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
   const tomas = pideTomasGuardadas(orden);
-  const galeria = pideDeGaleria(orden);
+  const solo = tomas && pideSoloTomas(orden); // solo tomas: nada de imágenes de la galería; si faltan, las tomas se repiten
+  const galeria = pideDeGaleria(orden) && !solo;
   if (!tomas && !galeria) return acciones;
   return acciones
     .filter((a) => !tomas || (a.tipo !== "generar_ia" && a.tipo !== "animar"))
-    .map((a) => (a.tipo === "armar" ? { ...a, ...(tomas ? { tomasGuardadas: true, conIa: false } : {}), ...(galeria ? { deGaleria: true } : {}) } : a));
+    .map((a) => {
+      if (a.tipo !== "armar") return a;
+      const r = { ...a, ...(tomas ? { tomasGuardadas: true, conIa: false } : {}), ...(galeria ? { deGaleria: true } : {}), ...(solo ? { soloTomas: true } : {}) };
+      if (solo) delete r.deGaleria;
+      return r;
+    });
 }
 
 // Los videos que arma NOVA aprovechan solos las tomas guardadas que vayan con el video (lib/guardados.ts), sin gastar tomas

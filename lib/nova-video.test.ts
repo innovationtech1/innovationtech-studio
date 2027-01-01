@@ -4,7 +4,7 @@ import { nuevoClip } from "./linea-tiempo";
 import type { Accion, Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, pideTomasGuardadas, pideDeGaleria, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, pideTomasGuardadas, pideDeGaleria, guardadoSegunLoDicho, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -389,4 +389,16 @@ test("«con las imágenes de mi galería» marca el video para usar lo guardado,
   const armar: Accion = { tipo: "armar", tema: "t", clips: 4, segundosPorFoto: 8, textos: [], imagenes: [], cta: "", guion: "", conIa: true };
   assert.deepEqual(conTomasGuardadas([armar, { tipo: "generar_ia" }], "con las imágenes de mi galería"), [{ ...armar, deGaleria: true }, { tipo: "generar_ia" }]);
   assert.deepEqual(conTomasGuardadas([armar], "con imágenes o tomas con IA que están en la galería")[0], { ...armar, tomasGuardadas: true, conIa: false, deGaleria: true });
+});
+
+test("lo que la persona dijo manda: tomas guardadas, solo tomas, imágenes o ambos", () => {
+  assert.equal(guardadoSegunLoDicho("que uses mis imágenes, o bueno, no imágenes, que uses mis tomas generadas por IA de mi galería. Pero vas a usar solamente tomas con IA, ¿verdad? No imágenes, no imágenes, quiero tomas con IA"), "solo_tomas");
+  assert.equal(guardadoSegunLoDicho("utiliza tomas de IA que estén almacenadas en mi galería"), "tomas");
+  assert.equal(guardadoSegunLoDicho("con tomas de IA que están guardadas en mi galería. Únicamente. No imágenes nuevas"), "solo_tomas");
+  assert.equal(guardadoSegunLoDicho("usa las imágenes de mi galería y también mis tomas guardadas"), "ambos");
+  assert.equal(guardadoSegunLoDicho("hazlo con las fotos que ya tengo guardadas"), "imagenes");
+  assert.equal(guardadoSegunLoDicho("hazme un video de un minuto de inteligencia artificial con música alegre"), null);
+  assert.equal(guardadoSegunLoDicho("hazlo con tomas de IA, con movimiento"), null); // tomas NUEVAS: eso es «con IA», no lo guardado
+  const armar: Accion = { tipo: "armar", tema: "t", clips: 4, segundosPorFoto: 8, textos: [], imagenes: [], cta: "", guion: "", conIa: false };
+  assert.deepEqual(conTomasGuardadas([armar], "video de IA con las imágenes de mi galería, solo con mis tomas con IA guardadas, sin generar tomas nuevas y sin imágenes")[0], { ...armar, tomasGuardadas: true, soloTomas: true });
 });

@@ -140,3 +140,10 @@ test("crear_video con «guardado» escribe en el pedido las palabras que Studio 
   const a = pedidoConGuardado(base, "ambos");
   assert.deepEqual([pideTomasGuardadas(a), pideDeGaleria(a)], [true, true]);
 });
+
+test("«solo tomas» se escribe en el pedido como solo tomas, sin imágenes", async () => {
+  const { pideDeGaleria, pideSoloTomas, pideTomasGuardadas } = await import("./nova-video");
+  const p = pedidoConGuardado("arma un video de IA con imágenes de la galería y graba el video.", "solo_tomas");
+  assert.deepEqual([pideTomasGuardadas(p), pideSoloTomas(p)], [true, true]);
+  assert.equal(pideDeGaleria("arma un video y graba el video, solo con mis tomas con IA guardadas, sin generar tomas nuevas y sin imágenes"), false);
+});
