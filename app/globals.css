@@ -1771,17 +1771,17 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 @media (min-width: 1280px) {
   /* Simetría: «NOVA Voz» y «Tus videos» miden lo mismo (media columna cada una). Si a NOVA no le cabe todo en su
      mitad (ventana bajita), toma lo que necesita y «Tus videos» se ajusta. Con la cámara encendida manda la cámara. */
-  .nova-lado:has(.nova-videos):not(:has(.nova-panel-voz.con-camara)) .nova-panel-voz { flex: 1 1 0; min-height: min-content; align-content: space-between; }
-  .nova-lado:has(.nova-videos):not(:has(.nova-panel-voz.con-camara)) .nova-videos { flex: 1 1 0; }
+  /* (ya no: «Tus videos» se encogía hasta esconder los videos. Ahora cada tarjeta toma su alto y la columna se recorre con su barra) */
 }
 
 @media (min-width: 1280px) {
   /* Si la ventana es tan bajita que la columna no cabe entera (laptops con la pantalla ampliada, o con la cámara
      encendida), la columna se desplaza: nada queda cortado ni fuera de alcance */
-  .nova-lado { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--signal) rgba(255, 255, 255, 0.1); }
+  .nova-lado { overflow-y: scroll; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--signal) rgba(255, 255, 255, 0.1); }
   /* Con la cámara encendida cada tarjeta toma su alto natural: «Tus videos» queda completa debajo, a un desplazamiento */
-  .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos { flex: none; }
-  .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos-pantalla { flex: none; max-height: min(40vh, 320px); }
+  /* Siempre (con cámara o sin ella): «Tus videos» queda completa debajo de NOVA y se llega a ella con la barra de la columna */
+  .nova-lado .nova-videos { flex: none; overflow: visible; }
+  .nova-lado .nova-videos-pantalla { flex: none; max-height: min(40vh, 320px); }
   /* «Tomar foto» y «Grabar video» comparten renglón: la tarjeta de NOVA ocupa menos alto */
   .nova-lado .nova-panel-camara-ajustes .nova-panel-foto,
   .nova-lado .nova-panel-camara-ajustes .nova-panel-video { flex: 1 1 calc(50% - 4px); white-space: nowrap; }
