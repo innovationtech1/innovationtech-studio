@@ -443,3 +443,9 @@ test("el resumen del video dice lo que lleva de verdad", () => {
   assert.match(r([toma("a", "t1"), toma("b", "t2")], 1), /lleva 1 toma con IA guardada y 1 imagen\. 1 toma no se pudo traer y quedó como imagen\.$/);
   assert.equal(fraseDelDirector({ tipo: "video", texto: "", resumen: "Dura 23 segundos y lleva 4 imágenes." }), "Listo: tu video está en «Tus videos» y en tu Galería. Dura 23 segundos y lleva 4 imágenes.");
 });
+
+test("si las tomas pedidas no se pudieron generar, el resumen lo dice y aclara que no se cobraron", () => {
+  const foto = (id: string) => ({ id, tipo: "foto" as const, image: "x", caption: "", segundos: 8 });
+  const r = resumenDeVideo([foto("a"), foto("b"), foto("c"), foto("d")] as Parameters<typeof resumenDeVideo>[0], { guardadas: new Set(), noGeneradas: 4 });
+  assert.match(r, /^Dura \d+ segundos y lleva 4 imágenes\. 4 tomas con IA no se pudieron generar y no se cobraron: esas escenas quedaron como imagen\.$/);
+});
