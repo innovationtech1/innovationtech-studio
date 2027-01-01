@@ -4,6 +4,7 @@
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
 import { SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
+import { MAX_CLIPS } from "./director";
 import type { Accion, Estado, Pendiente } from "./director";
 import { MAX_ORDEN } from "./orden";
 import type { Hallazgo } from "./revision-video";
@@ -284,9 +285,29 @@ export function guardadoSegunLoDicho(dicho: string): "solo_tomas" | "tomas" | "i
   const t = sinAcentos(dicho);
   const tomas = pideTomasGuardadas(dicho) || MIS_TOMAS.test(t);
   const solo = pideSoloTomas(dicho);
-  const galeria = pideDeGaleria(dicho) && !solo;
+  // Con tomas pedidas, las imágenes solo cuentan si se piden JUNTAS («mis imágenes y mis tomas», «tomas y también fotos»):
+  // decir «imágenes… bueno, tomas» es corregirse, no pedir las dos cosas
+  const juntas = /\b(imagen(es)?|fotos?)\b[^.]{0,40}\b(y|e|tambien|mas|junto)\b[^.]{0,25}\btomas?\b|\btomas?\b[^.]{0,40}\b(y|e|tambien|mas|junto)\b[^.]{0,25}\b(imagen(es)?|fotos?)\b/.test(t);
+  const galeria = pideDeGaleria(dicho) && !solo && (!tomas || juntas);
   if (tomas) return solo ? "solo_tomas" : galeria ? "ambos" : "tomas";
   return galeria ? "imagenes" : null;
+}
+
+// Un video SOLO de tomas: cada toma dura 5 s fijos, así que con los mismos clips que un video de fotos saldría mucho más corto
+// (31 dic 2026: Hector pidió un minuto y salieron 23 s: 4 tomas + cierre). Se ponen los clips que hagan falta para
+// llegar a la duración pedida (hasta el máximo de clips). Los textos en pantalla se reparten; lo demás se repite del más cercano.
+type Armar = Extract<Accion, { tipo: "armar" }>;
+export function alargarParaTomas(a: Armar): Armar {
+  const clips = Math.min(MAX_CLIPS, Math.max(a.clips, Math.ceil((a.clips * a.segundosPorFoto) / SEGUNDOS_TOMA)));
+  if (clips === a.clips) return a;
+  const origen = (j: number) => Math.min(a.clips - 1, Math.floor((j * a.clips) / clips)); // de qué clip original sale el clip j
+  const inicio = (i: number) => Math.floor((i * clips) / a.clips); // dónde cae el clip original i
+  const repetir = (l: string[] | undefined) => (l ? Array.from({ length: clips }, (_, j) => l[origen(j)] ?? "") : undefined);
+  const textos = Array.from({ length: clips }, () => "");
+  a.textos.forEach((t, i) => i < a.clips && (textos[inicio(i)] = t));
+  const planos = repetir(a.planos);
+  const movimientos = repetir(a.movimientos);
+  return { ...a, clips, textos, imagenes: repetir(a.imagenes)!, ...(planos ? { planos } : {}), ...(movimientos ? { movimientos } : {}) };
 }
 
 // Si la persona lo pidió así, el video se arma con lo que ya tiene guardado aunque el Director no lo haya marcado;
@@ -302,7 +323,7 @@ export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
       if (a.tipo !== "armar") return a;
       const r = { ...a, ...(tomas ? { tomasGuardadas: true, conIa: false } : {}), ...(galeria ? { deGaleria: true } : {}), ...(solo ? { soloTomas: true } : {}) };
       if (solo) delete r.deGaleria;
-      return r;
+      return solo ? alargarParaTomas(r) : r;
     });
 }
 
