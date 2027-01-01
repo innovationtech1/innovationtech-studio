@@ -44,7 +44,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -304,7 +304,8 @@ export type Pendiente =
   | { tipo: "imagen"; clipId: string; descripcion: string }
   // Poner en esos clips lo que la persona ya tiene guardado y mejor les va (lib/guardados.ts): sus tomas con IA (no gasta tomas)
   // y/o las imágenes de su galería (no gasta imágenes). El clip que no reciba nada va con su imagen nueva.
-  | { tipo: "guardados"; clipIds: string[]; tomas: boolean; imagenes: boolean }
+  // auto: nadie lo pidió; NOVA pone por su cuenta solo las tomas guardadas que de verdad van con el clip, y no avisa si no hay
+  | { tipo: "guardados"; clipIds: string[]; tomas: boolean; imagenes: boolean; auto?: boolean }
   | { tipo: "voz"; ajustarFotos: boolean } // ajustarFotos: al generarla, repartir las fotos para cubrirla (al armar)
   | { tipo: "quitar_voz" }
   | { tipo: "ritmo" } // medir la música y repartir las fotos a su ritmo (gratis)
@@ -330,7 +331,7 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   let final: "vista_previa" | "crear_video" | null = null;
   let alRitmo = false;
   let generarIa = false;
-  let conGuardados: { clipIds: string[]; tomas: boolean; imagenes: boolean } | null = null; // clips que recibirán lo ya guardado
+  let conGuardados: { clipIds: string[]; tomas: boolean; imagenes: boolean; auto?: boolean } | null = null; // clips que recibirán lo ya guardado
 
   const aviso = (t: string) => void (avisos.includes(t) || avisos.push(t));
   // Los números de clip son los que la persona veía al dar la orden: «borra el 2 y el 3» son esos dos,
@@ -605,6 +606,9 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
             conGuardados = { clipIds: clips.slice(0, a.clips).filter((c) => imagenes.has(c.id)).map((c) => c.id), tomas, imagenes: a.deGaleria === true };
             hecho.push(tomas && a.deGaleria ? "Usaré tus tomas con IA y tus imágenes guardadas que mejor vayan con el video" : tomas ? "Usaré tus tomas con IA guardadas, sin gastar tomas nuevas" : "Usaré las imágenes de tu galería que mejor vayan con el video");
           }
+        } else if (a.tomasSiSirven && permisos.ia && !a.conIa) {
+          // Nadie pidió las tomas guardadas, pero si alguna va con el video, entra (no gasta tomas)
+          conGuardados = { clipIds: clips.slice(0, a.clips).filter((c) => imagenes.has(c.id)).map((c) => c.id), tomas: true, imagenes: false, auto: true };
         } else if (a.conIa) {
           if (!permisos.ia) aviso("Inicia sesión para animar fotos con IA");
           else {
@@ -648,9 +652,9 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
   const pendientes: Pendiente[] = [];
   // Solo las imágenes de clips que siguen en la lista
   for (const c of clips) if (imagenes.has(c.id)) pendientes.push({ tipo: "imagen", clipId: c.id, descripcion: imagenes.get(c.id)! });
-  const g = conGuardados as { clipIds: string[]; tomas: boolean; imagenes: boolean } | null;
+  const g = conGuardados as { clipIds: string[]; tomas: boolean; imagenes: boolean; auto?: boolean } | null;
   const idsGuardados = g?.clipIds.filter((id) => clips.some((c) => c.id === id)) ?? [];
-  if (g && idsGuardados.length) pendientes.push({ tipo: "guardados", clipIds: idsGuardados, tomas: g.tomas, imagenes: g.imagenes });
+  if (g && idsGuardados.length) pendientes.push({ tipo: "guardados", clipIds: idsGuardados, tomas: g.tomas, imagenes: g.imagenes, ...(g.auto ? { auto: true } : {}) });
   if (voz) pendientes.push({ tipo: "voz", ajustarFotos: (voz as { ajustarFotos: boolean }).ajustarFotos });
   else if (quitarVoz) pendientes.push({ tipo: "quitar_voz" });
   // El ritmo se decide con la música que quedó puesta al final de la orden

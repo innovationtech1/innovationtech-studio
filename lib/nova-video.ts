@@ -282,6 +282,9 @@ export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
     .map((a) => (a.tipo === "armar" ? { ...a, ...(tomas ? { tomasGuardadas: true, conIa: false } : {}), ...(galeria ? { deGaleria: true } : {}) } : a));
 }
 
+// Los videos que arma NOVA aprovechan solos las tomas guardadas que vayan con el video (lib/guardados.ts), sin gastar tomas
+export const conTomasSiSirven = (acciones: Accion[]): Accion[] => acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas && !a.deGaleria ? { ...a, tomasSiSirven: true } : a));
+
 // Al Director se le recuerda escribir el guion cuando arma un video nuevo para NOVA
 const RECORDATORIO_VOZ = "(si armas un video nuevo, escribe el guion para la voz en off, del largo del video)";
 export function ordenConVoz(orden: string): string {

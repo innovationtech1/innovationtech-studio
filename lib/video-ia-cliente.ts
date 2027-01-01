@@ -56,7 +56,7 @@ export async function subirFoto(f: FotoLista, onPct: (pct: number) => void): Pro
   return String(d.imagenKey);
 }
 
-export async function pedirTomas(tomas: { imagenKey: string; movimiento: string; variacion?: number }[]): Promise<string[]> {
+export async function pedirTomas(tomas: { imagenKey: string; movimiento: string; variacion?: number; descripcion?: string }[]): Promise<string[]> {
   const d = await leer(
     await fetch("/api/video-ia", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tomas }) }),
   );
@@ -69,7 +69,7 @@ export async function consultarTomas(ids: string[]): Promise<{ trabajos: Trabajo
 }
 
 // «Mis tomas con IA»: las tomas listas de la cuenta, guardadas en la nube (sirven en cualquier aparato).
-export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number };
+export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number; descripcion?: string };
 
 export async function misTomas(): Promise<{ tomas: TomaMia[]; vencidas: number; porGuardar: number }> {
   const d = await leer(await fetch("/api/video-ia/mias"));

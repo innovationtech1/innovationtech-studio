@@ -21,6 +21,7 @@ export type TrabajoVideo = {
   modelo: string; // id del modelo en fal.ai
   imagenKey: string;
   movimiento: string;
+  descripcion?: string; // qué muestra la foto de la toma (desde el 31 dic 2026; las anteriores no la tienen)
   estado: EstadoTrabajo;
   intentos: number; // envíos a fal que ya fallaron
   envio?: string; // ficha del envío vigente (cambia en cada envío): lo de un envío anterior no lo toca
