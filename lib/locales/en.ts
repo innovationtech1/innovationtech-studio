@@ -425,6 +425,7 @@ export const EN: Record<string, string> = {
   "Gota": "Drop",
   "Grabando tu reel…": "Recording your reel…",
   "Trabajando": "Working",
+  "No hay tomas con IA guardadas en tu cuenta (revisa «Mis tomas con IA» en la Galería).": "There are no saved AI takes in your account (check “My AI takes” in the Gallery).",
   "Eligiendo de lo que ya tienes guardado…": "Choosing from what you already have saved…",
   "No encontré nada guardado que sirva para este video: va con imágenes nuevas.": "I found nothing saved that fits this video: it uses new images.",
   "Lo que tienes guardado no alcanzó para todo el video: el resto va con imágenes nuevas.": "What you have saved did not cover the whole video: the rest uses new images.",

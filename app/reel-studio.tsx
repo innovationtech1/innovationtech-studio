@@ -1566,6 +1566,7 @@ export default function ReelStudio({
       // mejor van con cada clip (lib/guardados.ts). No gastan tomas ni imágenes. El clip que recibe algo ya no
       // pide imagen; los que se quedan sin nada van con su imagen nueva y se avisa.
       const conGuardado = new Set<string>();
+      const tomasSinPortada = new Map<string, TomaMia>(); // clip → su toma guardada, a poner cuando ya tenga imagen
       const g = pendientes.find((p) => p.tipo === "guardados");
       if (g && g.tipo === "guardados") {
         setBusy("Eligiendo de lo que ya tienes guardado…");
@@ -1588,26 +1589,43 @@ export default function ReelStudio({
           return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
         };
         const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos);
+        let puestas = 0;
         for (let k = 0; k < g.clipIds.length; k++) {
           const e = elegidos[k];
           if (!e) continue;
+          const clipId = g.clipIds[k];
           try {
             if (e.tipo === "toma") {
-              const res = await fetch(tomas.get(e.id)!.clipUrl);
-              if (!res.ok) throw new Error("No se pudo abrir una de tus tomas guardadas.");
-              const blob = await res.blob();
-              ponerVideo(g.clipIds[k], await guardarVideo(blob), blob);
+              // La toma guardada entra como cualquier toma con IA ya generada: el clip apunta a ella (trabajoId) y el
+              // video la trae igual que las recién creadas; no se pide ni se cobra otra. Su portada sale del propio clip;
+              // si no se puede leer, el clip conserva su imagen por crear (queda de respaldo y de miniatura).
+              const t = tomas.get(e.id)!;
+              enlacesToma.current.set(t.id, { url: t.clipUrl, cuando: Date.now() });
+              let portada = "";
+              try {
+                const res = await fetch(t.clipUrl);
+                if (res.ok) portada = (await leerVideo(await res.blob())).portada;
+              } catch {
+                /* sin portada: se usa la imagen nueva */
+              }
+              if (portada) {
+                editar(porId(clipId, { tipo: "toma", trabajoId: t.id, movimiento: t.movimiento, image: portada, deIA: true }));
+                conGuardado.add(clipId);
+              } else tomasSinPortada.set(clipId, t);
+              puestas++;
             } else {
               // deIA: un video nuevo de otro tema la cambia por otra, igual que una imagen recién creada
-              editar(porId(g.clipIds[k], { image: await toDataUrl(fotos[Number(e.id.slice(2))].url), deIA: true }));
+              editar(porId(clipId, { image: await toDataUrl(fotos[Number(e.id.slice(2))].url), deIA: true }));
+              conGuardado.add(clipId);
+              puestas++;
             }
-            conGuardado.add(g.clipIds[k]);
           } catch (err) {
             falla(err);
           }
         }
-        const faltan = g.clipIds.length - conGuardado.size;
-        if (conGuardado.size === 0) fallas.push(tr("No encontré nada guardado que sirva para este video: va con imágenes nuevas."));
+        const faltan = g.clipIds.length - puestas;
+        if (g.tomas && tomas.size === 0) fallas.push(tr("No hay tomas con IA guardadas en tu cuenta (revisa «Mis tomas con IA» en la Galería)."));
+        if (puestas === 0) fallas.push(tr("No encontré nada guardado que sirva para este video: va con imágenes nuevas."));
         else if (faltan > 0) fallas.push(tr("Lo que tienes guardado no alcanzó para todo el video: el resto va con imágenes nuevas."));
       }
       // Imágenes de 3 en 3 para no saturar el límite gratuito de Cloudflare
@@ -1618,6 +1636,8 @@ export default function ReelStudio({
         const rs = await Promise.allSettled(lote.map((p) => makeImage(p.clipId, p.descripcion)));
         rs.forEach((x) => x.status === "rejected" && falla(x.reason));
       }
+      // Las tomas guardadas que esperaban imagen: ya con su foto, el clip queda como toma con IA ya generada
+      for (const [clipId, t] of tomasSinPortada) editar(porId(clipId, { tipo: "toma", trabajoId: t.id, movimiento: t.movimiento }));
       for (const p of pendientes) {
         if (p.tipo === "quitar_voz") setVoice("");
         if (p.tipo === "voz") {
