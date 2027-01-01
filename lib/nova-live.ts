@@ -319,7 +319,7 @@ export function marcaDeBienvenida(args: Record<string, unknown>): { name?: strin
 // para no pagar una conexión fallida cada vez). Puro: recibe lo guardado y la hora.
 // (La clave cambió el 1 ene 2027: la primera versión apagaba la búsqueda un día entero por CUALQUIER corte —una recarga,
 // la red, la app que se cerró— y no solo cuando Google la rechazaba. Lo guardado con la clave vieja se ignora.)
-export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda-3";
+export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda-4"; // -4: el 1 ene 2027 Hector encendió la facturación de Google; lo marcado antes ya no vale
 // Lo que se guarda: cuándo fue el rechazo y lo que dijo Google («1700000000000|1007 motivo»)
 export const guardarRechazo = (ahora: number, motivo: string): string => `${ahora}|${motivo.slice(0, 120)}`;
 export const motivoGuardado = (guardado: string | null): string => (guardado ?? "").split("|").slice(1).join("|");
