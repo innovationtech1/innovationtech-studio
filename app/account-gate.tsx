@@ -343,6 +343,8 @@ export default function AccountGate({ children }: { children: React.ReactNode })
           <TrialBanner hasta={conNegocio.negocio.pruebaHasta} onElegir={() => setModal("planes")} onFin={() => void refrescar()} />
         )}
         {estado === "pausado" && <PausaBanner onPagar={pagarReactivar} ocupado={pagando} />}
+        {/* Dejó de pagar: sigue usando Studio en el plan Gratis y aquí puede volver a su plan */}
+        {estado === "gratis" && conNegocio.efectivo.debePago && <PausaBanner onPagar={pagarReactivar} ocupado={pagando} sinPago />}
         {aviso80 && estado === "activo" && (
           <AvisoUsoBanner
             texto={textoAviso80(aviso80)}

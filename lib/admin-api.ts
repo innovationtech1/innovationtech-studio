@@ -174,7 +174,7 @@ export async function pausar(
   const store = deps.store ?? firestoreStore();
   const ahora = deps.now ?? Date.now();
   if (!(await store.getNegocio(negocioId))) return NO_NEGOCIO();
-  await store.actualizarNegocio(negocioId, { estado: "pausado", actualizado: ahora });
+  await store.actualizarNegocio(negocioId, { estado: "pausado", pausadoPorAdmin: true, actualizado: ahora });
   return { ok: true };
 }
 
@@ -199,7 +199,7 @@ export async function reactivar(
   } else {
     return falla(400, "Este negocio no tiene un plan pagado.");
   }
-  await store.actualizarNegocio(negocioId, { estado: "activo", actualizado: ahora });
+  await store.actualizarNegocio(negocioId, { estado: "activo", pausadoPorAdmin: false, actualizado: ahora });
   return { ok: true };
 }
 

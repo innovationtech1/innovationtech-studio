@@ -70,15 +70,15 @@ export default function TrialBanner({
 }
 
 // Aviso de cuenta en pausa: la app sigue visible (galería y Mi marca); el servidor no deja crear.
-export function PausaBanner({ onPagar, ocupado }: { onPagar: () => void; ocupado: boolean }) {
+export function PausaBanner({ onPagar, ocupado, sinPago }: { onPagar: () => void; ocupado: boolean; sinPago?: boolean }) {
   useEspacioArriba();
   return (
     <div className="acct-aviso pausa" role="status">
       <span>
-        <CirclePause size={16} aria-hidden /> <strong>Tu cuenta está en pausa.</strong>
+        <CirclePause size={16} aria-hidden /> <strong>{sinPago ? "Tu pago está pendiente: por ahora estás en el plan Gratis." : "Tu cuenta está en pausa."}</strong>
       </span>
       <button className="btn small solo-web" onClick={onPagar} disabled={ocupado}>
-        Pagar para reactivar
+        {sinPago ? "Pagar para volver a mi plan" : "Pagar para reactivar"}
       </button>
     </div>
   );

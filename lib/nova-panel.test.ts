@@ -38,3 +38,12 @@ test("el panel de voz muestra el uso y el estado en renglones", () => {
   assert.deepEqual(renglonesDeEstado("Trabajando: Grabando tu reel…"), ["Trabajando", "Grabando tu reel…"]);
   assert.deepEqual(renglonesDeEstado("En pausa: NOVA no te escucha ni habla."), ["En pausa: NOVA no te escucha ni habla."]);
 });
+
+test("barras de vida del panel de voz: lo que queda de cada cosa, con paquetes, y solo lo que la cuenta trae", async () => {
+  const { barrasDeUso } = await import("./nova-panel");
+  const cuenta = { limites: { imagenes: 1000, voces: 250, tomas_ia: 20, minutos_nova: 0 }, uso: { imagenes: 52, voces: 11, tomas_ia: 20 }, saldo: { tomas_ia: 16 } };
+  const b = barrasDeUso(cuenta);
+  assert.deepEqual(b.map((x) => x.texto), ["948 imágenes", "239 voces", "16 tomas con IA"]);
+  assert.deepEqual(b.map((x) => x.nivel), ["bien", "bien", "medio"]);
+  assert.deepEqual(barrasDeUso(null), []);
+});

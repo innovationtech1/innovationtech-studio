@@ -1096,6 +1096,8 @@ export const EN: Record<string, string> = {
   "Reactiva tu cuenta": "Reactivate your account",
   "Tu cuenta está en pausa.": "Your account is paused.",
   "Pagar para reactivar": "Pay to reactivate",
+  "Tu pago está pendiente: por ahora estás en el plan Gratis.": "Your payment is pending: for now you are on the Free plan.",
+  "Pagar para volver a mi plan": "Pay to get my plan back",
   "Prueba Pro:": "Pro trial:",
   "te quedan": "time left",
   "Esta herramienta es del plan Pro.": "This tool is part of the Pro plan.",

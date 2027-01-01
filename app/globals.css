@@ -1122,6 +1122,14 @@ body.acct-con-aviso .rail { top: var(--acct-espacio, var(--acct-aviso)); }
 .bar.vida-bien div { background: #22c55e; }
 .bar.vida-medio div { background: #f59e0b; }
 .bar.vida-poco div { background: var(--red); }
+/* Las mismas barras en el panel de voz de NOVA (ahí son <span>) */
+.nova-panel-vidas { gap: 6px; }
+.nova-panel-vida { display: grid; gap: 3px; justify-items: center; width: 100%; }
+.nova-panel-vida .bar.vida { display: block; width: min(180px, 80%); height: 6px; margin: 0; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+.nova-panel-vida .bar.vida > span { display: block; height: 100%; border-radius: 99px; transition: width 0.4s, background 0.4s; }
+.nova-panel-vida .bar.vida-bien > span { background: #22c55e; }
+.nova-panel-vida .bar.vida-medio > span { background: #f59e0b; }
+.nova-panel-vida .bar.vida-poco > span { background: var(--red); }
 .acct-uso .acct-saldo { grid-column: 1 / -1; font-size: 13px; color: var(--go); }
 .acct-paquetes .btn { min-height: 46px; height: auto; padding: 10px 14px; text-align: center; white-space: normal; }
 .acct-invitar { display: flex; gap: 8px; align-items: center; }

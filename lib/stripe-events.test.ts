@@ -1810,13 +1810,13 @@ test("camino A cancelado: otro plan → 400 «Para cambiar de plan, escríbenos.
   assert.equal(f.metodos().includes("checkout.sessions.create"), false);
 });
 
-test("camino A: la suscripción termina cuando lo pagado a mano ya venció → se pausa como siempre", async () => {
+test("camino A: la suscripción termina cuando lo pagado a mano ya venció → queda en Gratis (debe pago)", async () => {
   const store = await caminoA();
   await enviar(store, evento("customer.subscription.deleted", pruebaA({ status: "canceled" }), Math.floor(HASTA_A / 1000) + 3600));
   const n = (await store.getNegocio("n1"))!;
   assert.equal(n.origen, "stripe");
   assert.equal(n.estado, "pausado");
-  assert.equal(estadoEfectivo(n, HASTA_A + 2 * HORA, { stripeLive: false }).estado, "pausado");
+  assert.equal(estadoEfectivo(n, HASTA_A + 2 * HORA, { stripeLive: false }).estado, "gratis");
 });
 
 test("camino A cancelado con el negocio pausado por el administrador → sigue pausado", async () => {
