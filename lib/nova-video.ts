@@ -156,7 +156,8 @@ export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
 // Lo que el video lleva DE VERDAD, contado de sus clips: para que NOVA no diga «usé solo tus tomas» si salieron imágenes.
 // (31 dic 2026: NOVA decía que usaba solo tomas guardadas y el video salía con puras imágenes.)
 // sinToma: tomas con IA que no se pudieron traer al grabar (ahí se ve la foto con zoom): no cuentan como tomas.
-export function resumenDeVideo(clips: Clip[], o: { guardadas: ReadonlySet<string>; sinToma?: number } ): string {
+// noGeneradas: tomas con IA que se pidieron y el servicio no pudo generar (no se cobran): esas escenas van como imagen.
+export function resumenDeVideo(clips: Clip[], o: { guardadas: ReadonlySet<string>; sinToma?: number; noGeneradas?: number }): string {
   const lista = clips.filter(presente);
   const tomas = lista.filter((c) => c.tipo === "toma");
   const fallidas = Math.min(tomas.length, o.sinToma ?? 0);
@@ -175,7 +176,9 @@ export function resumenDeVideo(clips: Clip[], o: { guardadas: ReadonlySet<string
   ].filter(Boolean);
   const lleva = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0] ?? "";
   const sin = tomas.length - fallidas === 0 && !fallidas ? " No lleva tomas con IA." : fallidas ? ` ${n(fallidas, "toma no se pudo traer y quedó", "tomas no se pudieron traer y quedaron")} como imagen.` : "";
-  return `Dura ${Math.round(duracionTotal(lista))} segundos${lleva ? ` y lleva ${lleva}` : ""}.${sin}`;
+  const ng = o.noGeneradas ?? 0;
+  const fallo = ng ? ` ${n(ng, "toma con IA no se pudo generar y no se cobró: esa escena quedó", "tomas con IA no se pudieron generar y no se cobraron: esas escenas quedaron")} como imagen.` : "";
+  return `Dura ${Math.round(duracionTotal(lista))} segundos${lleva ? ` y lleva ${lleva}` : ""}.${ng ? "" : sin}${fallo}`;
 }
 
 // Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla

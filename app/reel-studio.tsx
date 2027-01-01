@@ -1276,7 +1276,8 @@ export default function ReelStudio({
     if (grabaParaNova.current) {
       grabaParaNova.current = false;
       // Con el resumen de lo que el video lleva de verdad (tomas guardadas, nuevas, imágenes y duración)
-      const resumen = resumenDeVideo(lista, { guardadas: tomasGuardadasIds.current, sinToma: faltan.tomas.length + faltan.vencidas.length });
+      const resumen = resumenDeVideo(lista, { guardadas: tomasGuardadasIds.current, sinToma: faltan.tomas.length + faltan.vencidas.length, noGeneradas: tomasNoGeneradas.current });
+      tomasNoGeneradas.current = 0;
       avisarDirector({ tipo: "video", texto: titulo, url: r.url, nombre: `reel-studio.${r.ext}`, resumen });
     }
   }
@@ -1350,6 +1351,7 @@ export default function ReelStudio({
       }
       void refrescarCuenta();
       setBusy("Grabando tu reel…");
+      tomasNoGeneradas.current = fallas; // para el resumen que recibe NOVA: que no diga que lleva tomas si no se pudieron generar
       await grabar(clipsRef.current);
       setEstadoIa(
         fallas
@@ -1487,6 +1489,7 @@ export default function ReelStudio({
   const ordenDeNova = useRef<(orden: string) => boolean>(() => false);
   // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
   const deNova = useRef(false);
+  const tomasNoGeneradas = useRef(0); // tomas con IA pedidas para el video en curso que el servicio no pudo generar
   const tomasGuardadasIds = useRef(new Set<string>()); // tomas con IA que entraron desde lo guardado (no se generaron para este video)
   const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
   const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
