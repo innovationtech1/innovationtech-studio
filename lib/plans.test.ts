@@ -93,14 +93,14 @@ test("estadoEfectivo: manual con pago vigente", () => {
   assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "activo", plan: "basico" });
 });
 
-test("estadoEfectivo: manual vencido se pausa", () => {
+test("estadoEfectivo: manual vencido pasa a Gratis (debe pago), no se bloquea", () => {
   const n = negocio({
     estado: "activo",
     plan: "basico",
     origen: "manual",
     pagadoHasta: AHORA - 1,
   });
-  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "pausado", plan: "basico" });
+  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "gratis", plan: "gratis", debePago: true });
 });
 
 for (const status of ["active", "trialing"]) {
@@ -116,14 +116,18 @@ for (const status of ["active", "trialing"]) {
 }
 
 for (const status of ["past_due", "unpaid", "canceled", "incomplete"]) {
-  test(`estadoEfectivo: stripe ${status} es pausado`, () => {
+  test(`estadoEfectivo: stripe ${status} pasa a Gratis (debe pago)`, () => {
     const n = negocio({
       estado: "activo",
       plan: "pro",
       origen: "stripe",
       stripe: { status },
     });
-    assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "pausado", plan: "pro" });
+    assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "gratis", plan: "gratis", debePago: true });
+    // Stripe también marca «pausado» al dejar de pagar: sigue siendo Gratis, no un bloqueo
+    assert.deepEqual(estadoEfectivo({ ...n, estado: "pausado" }, AHORA), { estado: "gratis", plan: "gratis", debePago: true });
+    // Pero si lo pausó el administrador, la cuenta sí queda bloqueada
+    assert.deepEqual(estadoEfectivo({ ...n, estado: "pausado", pausadoPorAdmin: true }, AHORA), { estado: "pausado", plan: "pro" });
   });
 }
 
@@ -267,9 +271,9 @@ test("estadoEfectivo: stripe canceled (canceló la prueba) + pago a mano vigente
   assert.deepEqual(estadoEfectivo(yaConTarjeta({ status: "canceled" }), AHORA), { estado: "activo", plan: "basico" });
 });
 
-test("estadoEfectivo: stripe canceled + pago a mano vencido → pausado", () => {
+test("estadoEfectivo: stripe canceled + pago a mano vencido → Gratis (debe pago)", () => {
   const n = yaConTarjeta({ status: "canceled" }, { pagadoHasta: AHORA - DIA });
-  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "pausado", plan: "basico" });
+  assert.deepEqual(estadoEfectivo(n, AHORA), { estado: "gratis", plan: "gratis", debePago: true });
 });
 
 test("estadoEfectivo: pausado por el administrador manda aunque el pago a mano siga vigente", () => {

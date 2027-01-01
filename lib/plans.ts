@@ -128,6 +128,8 @@ export type Negocio = {
   miembros: string[];
   plan: "basico" | "pro" | null;
   estado: "prueba" | "activo" | "pausado";
+  // La pausó el administrador a mano (no Stripe por falta de pago): esa pausa sí bloquea la cuenta
+  pausadoPorAdmin?: boolean;
   pruebaHasta?: number;
   origen: "stripe" | "manual" | null;
   pagadoHasta?: number;
@@ -175,6 +177,8 @@ export type Efectivo = {
   // «sin_plan» ya solo queda para datos incompletos (un negocio activo sin plan guardado).
   estado: "prueba" | "activo" | "pausado" | "sin_plan" | "gratis";
   plan: Plan | null;
+  // Está en Gratis porque dejó de pagar su plan (no porque terminó su prueba): se le ofrece pagar para volver a su plan
+  debePago?: true;
 };
 
 export type OpcionesEfectivo = {
@@ -185,8 +189,16 @@ export type OpcionesEfectivo = {
 
 // Estado real del negocio en este momento. El orden de las reglas importa.
 export function estadoEfectivo(n: Negocio, ahora: number, opts: OpcionesEfectivo = {}): Efectivo {
-  // 1) Pausado a mano: manda sobre todo lo demás.
-  if (n.estado === "pausado") return { estado: "pausado", plan: n.plan };
+  // Quien deja de pagar no se queda sin nada: pasa al plan Gratis y puede volver a pagar cuando quiera.
+  // (1 ene 2027, decisión de Hector: una cuenta sin pago quedaba «en pausa», sin acceso a nada y con el botón de borrarla.)
+  const SIN_PAGO: Efectivo = { estado: "gratis", plan: "gratis", debePago: true };
+  const alDiaStripe = n.stripe?.status === "active" || n.stripe?.status === "trialing";
+  const pagoAManoVigente = n.pagadoHasta !== undefined && n.pagadoHasta > ahora;
+  const sinPago = n.origen === "manual" ? !pagoAManoVigente : n.origen === "stripe" ? !alDiaStripe && !pagoAManoVigente : false;
+
+  // 1) Pausado: si lo pausó el administrador (o su pago está al día y aun así está en pausa), la pausa manda sobre
+  // todo lo demás. Si la pausa solo viene de no haber pagado (así lo marca Stripe), es Gratis.
+  if (n.estado === "pausado") return n.pausadoPorAdmin || !sinPago ? { estado: "pausado", plan: n.plan } : SIN_PAGO;
 
   // 2) Prueba: vigente o vencida.
   if (n.estado === "prueba") {
@@ -199,7 +211,7 @@ export function estadoEfectivo(n: Negocio, ahora: number, opts: OpcionesEfectivo
 
   // 3) Pago manual vencido.
   if (n.origen === "manual" && n.pagadoHasta !== undefined && ahora > n.pagadoHasta) {
-    return { estado: "pausado", plan: n.plan };
+    return SIN_PAGO;
   }
 
   // 4) Suscripción de Stripe: solo "active" y "trialing" cuentan como al día.
@@ -214,7 +226,7 @@ export function estadoEfectivo(n: Negocio, ahora: number, opts: OpcionesEfectivo
     // Lo pagado a mano sigue cubriendo hasta su fecha aunque ya haya pasado a tarjeta
     // (p. ej. status todavía sin llegar después del Checkout, o canceló la prueba).
     if (n.pagadoHasta !== undefined && n.pagadoHasta > ahora) return { estado: "activo", plan: n.plan };
-    return { estado: "pausado", plan: n.plan };
+    return SIN_PAGO;
   }
 
   // 5) En cualquier otro caso, el estado guardado.

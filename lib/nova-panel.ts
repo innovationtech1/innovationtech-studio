@@ -1,4 +1,5 @@
 // Lo que el panel de NOVA muestra de un vistazo: qué está haciendo, lo último que creó y cuánto queda del plan.
+import { barraDeVida, type Vida } from "./barra-vida";
 import { quedanDe } from "./secuencia-pantalla";
 import type { Item } from "./types";
 
@@ -25,6 +26,17 @@ export function usoDelPlan(c: CuentaUso | null | undefined): string | null {
     return n === undefined ? [] : [`${n} ${n === 1 ? una : varias}`];
   });
   return partes.length ? `Te quedan: ${partes.join(" · ")}` : null;
+}
+
+// Para el panel de voz: cada cosa con su «barra de vida» (lib/barra-vida.ts), que baja conforme se gasta.
+// Solo lo que la cuenta trae (con cupo del mes o con paquete); [] si no hay cuenta.
+export type BarraDeUso = { clave: string; texto: string; pct: number; nivel: Vida["nivel"] };
+export function barrasDeUso(c: CuentaUso | null | undefined): BarraDeUso[] {
+  if (!c) return [];
+  return COSAS.flatMap(([k, una, varias]) => {
+    const v = barraDeVida(c.limites[k] ?? 0, c.uso[k] ?? 0, c.saldo[k] ?? 0);
+    return v.total > 0 ? [{ clave: k, texto: `${v.quedan} ${v.quedan === 1 ? una : varias}`, pct: v.pct, nivel: v.nivel }] : [];
+  });
 }
 
 // Lo mismo, pero en renglones para el panel de voz: el título arriba y cada cosa en su propio renglón

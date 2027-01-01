@@ -89,11 +89,11 @@ test("activarManual con cashapp deja el negocio activo y guarda el pago", async 
   assert.equal(pagos[0].fecha, AHORA);
 });
 
-test("al pasar la fecha pagada, el estado efectivo es pausado", async () => {
+test("al pasar la fecha pagada, la cuenta pasa a Gratis (debe pago)", async () => {
   const store = nuevo();
   await activarManual(ADMIN, true, "n1", datos(), { store, now: AHORA });
   const n = (await store.getNegocio("n1"))!;
-  assert.equal(estadoEfectivo(n, AHORA + 31 * DIA).estado, "pausado");
+  assert.equal(estadoEfectivo(n, AHORA + 31 * DIA).estado, "gratis");
 });
 
 test("activarManual: validaciones", async () => {

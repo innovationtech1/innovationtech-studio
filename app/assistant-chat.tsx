@@ -71,7 +71,7 @@ import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
 import { minutosPorCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
-import { estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@/lib/nova-panel";
+import { barrasDeUso, estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
@@ -1693,6 +1693,7 @@ export default function AssistantChat({
     ? "Plática de voz de respaldo en curso."
     : estadoDelPanel({ conectando: live.estado === "conectando", enVoz: live.enVoz, pausa: live.silencio, hablando: live.estado === "hablando", avance: avanceVideo?.texto ?? null });
   // Cuánto queda del plan, a la vista en el panel (solo con cuenta y límites conocidos)
+  const barrasUso = barrasDeUso(valorCuenta.activo && valorCuenta.cuenta && "limites" in valorCuenta.cuenta ? (valorCuenta.cuenta as Parameters<typeof usoDelPlan>[0]) : null);
   const usoPlan = usoDelPlan(valorCuenta.activo && valorCuenta.cuenta && "limites" in valorCuenta.cuenta ? (valorCuenta.cuenta as Parameters<typeof usoDelPlan>[0]) : null);
   return (
     <div className={`nova-dos${panelVoz ? " con-panel" : ""}`}>
@@ -2297,13 +2298,27 @@ export default function AssistantChat({
             <span key={i} className={i === 0 ? "nova-panel-renglon principal" : "nova-panel-renglon"}>{r}</span>
           ))}
         </p>
-        {usoPlan && (
-          <p className="nova-panel-uso nova-panel-uso-lista muted small" data-no-translate>
-            {renglonesDeUso(usoPlan).map((r, i) => (
-              <span key={i} className={i === 0 ? "nova-panel-renglon principal" : "nova-panel-renglon"}>{r}</span>
-            ))}
-          </p>
-        )}
+        {usoPlan &&
+          (barrasUso.length > 0 ? (
+            // Cada cosa con su barra de vida: llena al empezar, baja y cambia de color conforme se gasta
+            <div className="nova-panel-uso nova-panel-uso-lista nova-panel-vidas muted small" data-no-translate>
+              <span className="nova-panel-renglon principal">Te quedan</span>
+              {barrasUso.map((b) => (
+                <span key={b.clave} className="nova-panel-vida">
+                  <span className="nova-panel-renglon">{b.texto}</span>
+                  <span className={`bar vida vida-${b.nivel}`} role="img" aria-label={`${Math.round(b.pct)} %`}>
+                    <span style={{ width: `${b.pct}%` }} />
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="nova-panel-uso nova-panel-uso-lista muted small" data-no-translate>
+              {renglonesDeUso(usoPlan).map((r, i) => (
+                <span key={i} className={i === 0 ? "nova-panel-renglon principal" : "nova-panel-renglon"}>{r}</span>
+              ))}
+            </p>
+          ))}
         <video ref={live.video} className={claseDeCamara(vistaCamara)} hidden={!live.camara} muted playsInline />
         {live.camara && (
           <div className="nova-panel-camara-ajustes" role="group" aria-label="Ajustes de la cámara">
