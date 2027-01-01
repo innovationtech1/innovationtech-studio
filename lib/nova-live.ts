@@ -319,7 +319,10 @@ export function marcaDeBienvenida(args: Record<string, unknown>): { name?: strin
 // para no pagar una conexión fallida cada vez). Puro: recibe lo guardado y la hora.
 // (La clave cambió el 1 ene 2027: la primera versión apagaba la búsqueda un día entero por CUALQUIER corte —una recarga,
 // la red, la app que se cerró— y no solo cuando Google la rechazaba. Lo guardado con la clave vieja se ignora.)
-export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda-2";
+export const CLAVE_SIN_BUSQUEDA = "nova:sin-busqueda-3";
+// Lo que se guarda: cuándo fue el rechazo y lo que dijo Google («1700000000000|1007 motivo»)
+export const guardarRechazo = (ahora: number, motivo: string): string => `${ahora}|${motivo.slice(0, 120)}`;
+export const motivoGuardado = (guardado: string | null): string => (guardado ?? "").split("|").slice(1).join("|");
 // ¿El cierre de la conexión dice que Google no admite la búsqueda (o la herramienta) en esta cuenta?
 export const esRechazoDeBusqueda = (motivo: string): boolean => /search|grounding|tool|not supported|unsupported|not enabled|billing|quota|resource.?exhausted/i.test(motivo);
 
@@ -327,6 +330,6 @@ export const esRechazoDeBusqueda = (motivo: string): boolean => /search|groundin
 // lo anota en su dirección (b=1 activa, b=0 sin ella y por qué). No lleva nada de la persona.
 let busquedaAhora: { activa: boolean; motivo: string } = { activa: false, motivo: "" };
 export const anotarBusqueda = (activa: boolean, motivo = ""): void => void (busquedaAhora = { activa, motivo });
-export const marcaDeBusqueda = (): string => `b=${busquedaAhora.activa ? 1 : 0}${busquedaAhora.motivo ? `&m=${encodeURIComponent(busquedaAhora.motivo.replace(/[^\w.,:-]+/g, " ").trim().slice(0, 60))}` : ""}`;
+export const marcaDeBusqueda = (): string => `b=${busquedaAhora.activa ? 1 : 0}${busquedaAhora.motivo ? `&m=${encodeURIComponent(busquedaAhora.motivo.replace(/[^\w.,:-]+/g, " ").trim().slice(0, 110))}` : ""}`;
 const UN_DIA = 24 * 60 * 60_000;
-export const conBusqueda = (guardado: string | null, ahora: number): boolean => !(guardado && ahora - Number(guardado) < UN_DIA);
+export const conBusqueda = (guardado: string | null, ahora: number): boolean => !(guardado && ahora - Number.parseInt(guardado, 10) < UN_DIA);
