@@ -181,3 +181,13 @@ test("la búsqueda solo se apaga cuando el cierre dice que fue por ella; y queda
   anotarBusqueda(false, "1007 Search tool is not supported <x>");
   assert.equal(marcaDeBusqueda(), "b=0&m=1007%20Search%20tool%20is%20not%20supported%20x");
 });
+
+test("el rechazo se guarda con su motivo y sigue contando como un día sin búsqueda", async () => {
+  const { guardarRechazo, motivoGuardado, conBusqueda } = await import("./nova-live");
+  const ahora = 1_800_000_000_000;
+  const g = guardarRechazo(ahora, "1007 Tool google_search | not supported");
+  assert.equal(motivoGuardado(g), "1007 Tool google_search | not supported");
+  assert.equal(conBusqueda(g, ahora + 60_000), false);
+  assert.equal(conBusqueda(g, ahora + 25 * 60 * 60_000), true);
+  assert.equal(motivoGuardado(null), "");
+});

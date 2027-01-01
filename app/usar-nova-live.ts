@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
 import { CADA_FOTO_MS, facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
 import { camarasDe, estaOcupada } from "@/lib/camara";
-import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, anotarBusqueda, esRechazoDeBusqueda, marcaDeBusqueda, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
+import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, anotarBusqueda, esRechazoDeBusqueda, guardarRechazo, marcaDeBusqueda, motivoGuardado, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
 // Lo que se manda y cómo se lee lo que llega vive en lib/nova-live.ts; aquí solo se conectan los aparatos.
@@ -259,7 +259,7 @@ export function useNovaLive(o: Opciones) {
     };
     // Con búsqueda en Google si se puede. Si Google rechaza la conexión por esa herramienta (la cuenta no la admite),
     // se recuerda y se abre otra vez sin ella: NOVA en vivo nunca deja de conectar por la búsqueda.
-    const conectar = (p: { token: string; instrucciones: string }, busqueda: boolean) => {
+    const conectar = (p: { token: string; instrucciones: string }, busqueda: boolean, reintento = false) => {
       let reintentando = false;
       // Queda anotado en el registro del servidor (sin datos de la persona) si la búsqueda entró o por qué no
       const dejarDicho = () => void fetch(`/api/status?${marcaDeBusqueda()}`).catch(() => {});
@@ -277,7 +277,8 @@ export function useNovaLive(o: Opciones) {
           dejarDicho();
         }
       };
-      anotarBusqueda(busqueda, busqueda ? "" : "apagada en este dispositivo o tras un rechazo");
+      if (busqueda) anotarBusqueda(true);
+      else if (!reintento) anotarBusqueda(false, `guardado: ${motivoGuardado(leer(CLAVE_SIN_BUSQUEDA)) || "sin motivo"}`);
       // Antes de empezar, con búsqueda: se abre otra vez sin ella para que la plática no falle. Solo se recuerda (un día)
       // cuando el cierre dice que fue por la búsqueda; un corte cualquiera no la apaga.
       const sinBusqueda = async (motivo: string) => {
@@ -285,7 +286,7 @@ export function useNovaLive(o: Opciones) {
         reintentando = true;
         if (esRechazoDeBusqueda(motivo)) {
           try {
-            localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
+            localStorage.setItem(CLAVE_SIN_BUSQUEDA, guardarRechazo(Date.now(), motivo));
           } catch {
             /* sin almacenamiento: se intentará de nuevo la próxima vez */
           }
@@ -295,7 +296,7 @@ export function useNovaLive(o: Opciones) {
         try {
           const otro = await op.current.pedir();
           if (!a.cerrada) {
-            conectar(otro, false);
+            conectar(otro, false, true);
             anotarBusqueda(false, motivo || "cierre sin motivo antes de empezar");
           }
         } catch (e) {
@@ -309,7 +310,7 @@ export function useNovaLive(o: Opciones) {
         if (busqueda && !a.lista) return void sinBusqueda(`${ev.code} ${ev.reason || ""}`.trim());
         if (busqueda && esRechazoDeBusqueda(ev.reason || "")) {
           try {
-            localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
+            localStorage.setItem(CLAVE_SIN_BUSQUEDA, guardarRechazo(Date.now(), `${ev.code} ${ev.reason}`));
           } catch {
             /* sin almacenamiento */
           }
