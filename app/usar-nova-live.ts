@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
 import { CADA_FOTO_MS, facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
 import { camarasDe, estaOcupada } from "@/lib/camara";
-import { RITMO_SALIDA, aBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
+import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
 // Lo que se manda y cómo se lee lo que llega vive en lib/nova-live.ts; aquí solo se conectan los aparatos.
@@ -250,17 +250,56 @@ export function useNovaLive(o: Opciones) {
     }
     if (a.cerrada) return false;
     const lista = new Promise<boolean>((res) => (a.alListo = res));
-    const ws = (a.ws = new WebSocket(urlLive(permiso.token)));
-    ws.onopen = () => mandar(mensajeSetup({ instrucciones: permiso.instrucciones }));
-    ws.onmessage = async (ev) => {
+    const leer = (k: string) => {
       try {
-        atender(JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()));
+        return localStorage.getItem(k);
       } catch {
-        /* un mensaje que no se entiende no tumba la conversación */
+        return null;
       }
     };
-    ws.onerror = () => terminar("Se cortó la conexión con NOVA en vivo. Inténtalo otra vez.");
-    ws.onclose = (ev) => terminar(a.lista ? undefined : ev.reason || "No pude conectar con NOVA en vivo.");
+    // Con búsqueda en Google si se puede. Si Google rechaza la conexión por esa herramienta (la cuenta no la admite),
+    // se recuerda y se abre otra vez sin ella: NOVA en vivo nunca deja de conectar por la búsqueda.
+    const conectar = (p: { token: string; instrucciones: string }, busqueda: boolean) => {
+      let reintentando = false;
+      const ws = (a.ws = new WebSocket(urlLive(p.token)));
+      ws.onopen = () => mandar(mensajeSetup({ instrucciones: p.instrucciones, busqueda }));
+      ws.onmessage = async (ev) => {
+        try {
+          atender(JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()));
+        } catch {
+          /* un mensaje que no se entiende no tumba la conversación */
+        }
+      };
+      const sinBusqueda = async () => {
+        if (reintentando) return;
+        reintentando = true;
+        try {
+          localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
+        } catch {
+          /* sin almacenamiento: se intentará de nuevo la próxima vez */
+        }
+        try {
+          const otro = await op.current.pedir();
+          if (!a.cerrada) conectar(otro, false);
+        } catch (e) {
+          terminar((e as Error).message || "No pude abrir NOVA en vivo.");
+        }
+      };
+      ws.onerror = () => (busqueda && !a.lista ? void sinBusqueda() : reintentando ? undefined : terminar("Se cortó la conexión con NOVA en vivo. Inténtalo otra vez."));
+      ws.onclose = (ev) => {
+        if (reintentando) return;
+        if (busqueda && !a.lista) return void sinBusqueda();
+        if (busqueda && ev.code !== 1000 && ev.code !== 1005) {
+          try {
+            localStorage.setItem(CLAVE_SIN_BUSQUEDA, String(Date.now()));
+          } catch {
+            /* sin almacenamiento */
+          }
+        }
+        terminar(a.lista ? undefined : ev.reason || "No pude conectar con NOVA en vivo.");
+      };
+    };
+    conectar(permiso, conBusqueda(leer(CLAVE_SIN_BUSQUEDA), Date.now()));
     return lista;
   };
 

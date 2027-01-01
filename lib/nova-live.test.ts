@@ -155,3 +155,15 @@ test("la bienvenida guarda solo lo que la persona dijo; un creador queda dicho c
   assert.deepEqual(marcaDeBienvenida({ nombre: 7, giro: "" }), {});
   assert.ok(BIENVENIDA_LIVE.includes("UNA POR UNA") && BIENVENIDA_LIVE.includes("guardar_marca"));
 });
+
+test("la búsqueda en Google va como herramienta aparte y solo si se pide; tras un rechazo se deja descansar un día", async () => {
+  const { conBusqueda } = await import("./nova-live");
+  const con = mensajeSetup({ instrucciones: "x", busqueda: true }).setup.tools as unknown[];
+  assert.equal(con.length, 2);
+  assert.deepEqual(con.at(-1), { googleSearch: {} });
+  assert.equal((mensajeSetup({ instrucciones: "x" }).setup.tools as unknown[]).length, 1);
+  const ahora = 1_800_000_000_000;
+  assert.equal(conBusqueda(null, ahora), true);
+  assert.equal(conBusqueda(String(ahora - 60_000), ahora), false);
+  assert.equal(conBusqueda(String(ahora - 25 * 60 * 60_000), ahora), true);
+});
