@@ -10,7 +10,7 @@ export const RITMO_SALIDA = 24000; // lo que el modelo habla: PCM de 16 bits a 2
 export const urlLive = (token: string): string =>
   `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`;
 
-type Herramienta = { name: string; description: string; parameters: { type: "OBJECT"; properties: Record<string, { type: string; description: string }>; required: string[] } };
+type Herramienta = { name: string; description: string; parameters: { type: "OBJECT"; properties: Record<string, { type: string; description: string; enum?: string[] }>; required: string[] } };
 
 // Las manos de NOVA en esta prueba. Cada una llama a algo que Studio ya hace.
 export const HERRAMIENTAS_LIVE: Herramienta[] = [
@@ -22,7 +22,7 @@ export const HERRAMIENTAS_LIVE: Herramienta[] = [
   {
     name: "crear_video",
     description: "Le pide al Director de Studio que arme y grabe un video con fotos, textos, voz y música. Úsala cuando la persona pida un video o un reel, o un cambio al video que ya se armó.",
-    parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere. Si pide OTRO video, uno diferente o cambiar las imágenes, dilo tal cual: «video nuevo con imágenes nuevas». Si pide usar las tomas con IA que ya tiene guardadas, o no generar tomas nuevas, dilo tal cual: «con mis tomas con IA guardadas, sin generar tomas nuevas». Si pide usar las imágenes o fotos que ya tiene en su galería, dilo tal cual: «con las imágenes de mi galería»." } }, required: ["pedido"] },
+    parameters: { type: "OBJECT", properties: { pedido: { type: "STRING", description: "El pedido completo en español: tema, duración y música si los dijo, o el cambio que quiere. Si pide OTRO video, uno diferente o cambiar las imágenes, dilo tal cual: «video nuevo con imágenes nuevas». Si pide usar las tomas con IA que ya tiene guardadas, o no generar tomas nuevas, dilo tal cual: «con mis tomas con IA guardadas, sin generar tomas nuevas». Si pide usar las imágenes o fotos que ya tiene en su galería, dilo tal cual: «con las imágenes de mi galería»." }, guardado: { type: "STRING", enum: ["tomas", "imagenes", "ambos"], description: "Ponlo SOLO si la persona pide hacer el video con lo que YA tiene guardado en vez de crear nuevo: «tomas» si nombra sus tomas con IA (o videos con IA, clips animados) guardadas o de la galería; «imagenes» si nombra sus imágenes o fotos guardadas o de la galería; «ambos» si dice las dos cosas o «lo que tengo en la galería» sin aclarar." } }, required: ["pedido"] },
   },
   {
     name: "mostrar_texto",
@@ -246,4 +246,14 @@ export function avisoParaLive(e: { tipo: string; grabando?: boolean; [otro: stri
   if (e.tipo === "hecho" && e.grabando) return `[Studio] TODAVÍA NO ESTÁ LISTO: se está creando. ${frase} Dile solo que lo estás creando y que le avisas al terminar.`;
   if (e.tipo === "error") return `[Studio] NO SE HIZO. ${frase}`;
   return `[Studio] ${frase}`;
+}
+
+// crear_video con «guardado»: lo que NOVA marcó se escribe en el pedido con las palabras que Studio reconoce (lib/nova-video.ts),
+// para que no dependa de cómo lo haya redactado. (31 dic 2026: Hector pidió «tomas de IA de mi galería» y el pedido salió como «imágenes».)
+export function pedidoConGuardado(pedido: string, guardado: unknown): string {
+  const g = typeof guardado === "string" ? guardado.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+  const tomas = g === "tomas" || g === "ambos";
+  const imagenes = g === "imagenes" || g === "ambos";
+  const extra = [tomas ? "con mis tomas con IA guardadas, sin generar tomas nuevas" : "", imagenes ? "con las imágenes de mi galería" : ""].filter(Boolean).join(" y ");
+  return extra ? `${pedido.trim().replace(/[.\s]+$/, "")}, ${extra}` : pedido;
 }
