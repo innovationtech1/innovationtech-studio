@@ -746,3 +746,19 @@ test("armar para NOVA: las tomas guardadas que sirvan entran solas, sin pedir to
   assert.equal(aplicar(estado([]), [a], { voz: true, ia: false }).pendientes.some((p) => p.tipo === "guardados"), false);
   assert.equal(aplicar(estado([]), [{ ...a, conIa: true }]).pendientes.some((p) => p.tipo === "guardados"), false);
 });
+
+test("armar con IA: cada toma lleva el movimiento de cámara que eligió el Director", () => {
+  const a = una({ tipo: "armar", tema: "tortas", clips: 3, con_ia: true, movimientos: ["smooth dolly-in", "", "orbit with parallax"] }) as Extract<Accion, { tipo: "armar" }>;
+  assert.deepEqual(a.movimientos, ["smooth dolly-in", "", "orbit with parallax"]);
+  const r = aplicar(estado([]), [a]);
+  assert.deepEqual(r.estado.clips.map((c) => [c.tipo, c.movimiento ?? ""]), [["toma", "smooth dolly-in"], ["toma", ""], ["toma", "orbit with parallax"]]);
+  // Sin «con IA» los movimientos no cuentan: nada se anima ni se cobra
+  const sin = una({ tipo: "armar", tema: "tortas", clips: 2, movimientos: ["smooth dolly-in", "crane up"] }) as Extract<Accion, { tipo: "armar" }>;
+  assert.equal(sin.movimientos, undefined);
+  assert.equal(aplicar(estado([]), [sin]).estado.clips.some((c) => c.tipo === "toma"), false);
+});
+
+test("las instrucciones piden planear las imágenes como director de fotografía", () => {
+  const { system } = instruccionesDirector({ resumen: {}, estilos: [], voces: [] });
+  for (const t of ["director de fotografía", "wide establishing shot", "hero shot", "negative space", '"movimientos"']) assert.ok(system.includes(t), t);
+});
