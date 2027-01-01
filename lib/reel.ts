@@ -320,6 +320,9 @@ type Montaje = {
   avisos: string[]; // lo que no salió como se pidió
   draw: (time: number) => void;
   soltar: () => void;
+  // Las tomas sin sonido no se abren todas a la vez (un celular se queda sin memoria con una docena de videos abiertos):
+  // al entrar a la escena k se abre la que sigue y se cierran las que ya pasaron.
+  ventana: (k: number) => void;
 };
 
 // Lo que montar() va abriendo: si algo falla a medias, se cierra todo (audio y videos) en vez de quedar vivo
@@ -374,22 +377,69 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
   const durs = escenas.map((e) => Math.max(0.5, e.segundos));
   const outro = Math.max(0, o.cierre);
   const clips: (HTMLVideoElement | null)[] = escenas.map(() => null);
+  // Los videos sin sonido (las tomas con IA) se abren de a pocos: su archivo se baja una sola vez (aunque la toma se repita)
+  // y el <video> se crea justo antes de su escena. Los que llevan sonido se abren desde el inicio: entran a la mezcla de audio.
+  const archivos = new Map<string, Promise<string | null>>();
+  const bajados: string[] = [];
+  const archivoDe = (src: string) => {
+    if (src.startsWith("blob:") || src.startsWith("data:")) return Promise.resolve(src);
+    if (!archivos.has(src))
+      archivos.set(
+        src,
+        fetch(src)
+          .then(async (res) => {
+            if (!res.ok) return null;
+            const url = URL.createObjectURL(await res.blob());
+            bajados.push(url);
+            return url;
+          })
+          .catch(() => null),
+      );
+    return archivos.get(src)!;
+  };
+  let cerrado = false;
+  const abriendo = new Map<number, Promise<void>>();
+  const abrir = (i: number): Promise<void> => {
+    const e = escenas[i];
+    if (!e?.video || clips[i] || cerrado) return Promise.resolve();
+    if (!abriendo.has(i)) {
+      const tramo = e.video;
+      abriendo.set(
+        i,
+        (async () => {
+          const url = tramo.sonido ? tramo.src : await archivoDe(tramo.src);
+          // Si un video no carga, esa escena se queda con su imagen animada con zoom
+          const v = url ? await loadClip(url, tramo.sonido).catch(() => null) : null;
+          if (!v) return void avisos.push(`El video del clip ${i + 1} no se pudo abrir: en esa parte se ve su imagen fija.`);
+          abiertos.videos.push(v);
+          await irA(v, tramo.inicio);
+          // Mientras abría, la escena pudo pasar (o terminar todo): ya no hace falta
+          if (cerrado || !abriendo.has(i)) return soltarVideo(v);
+          clips[i] = v;
+        })(),
+      );
+    }
+    return abriendo.get(i)!;
+  };
+  const cerrar = (i: number) => {
+    abriendo.delete(i);
+    const v = clips[i];
+    if (!v) return;
+    clips[i] = null;
+    soltarVideo(v);
+  };
+  const ventana = (k: number) => {
+    escenas.forEach((e, i) => {
+      if (!e.video || e.video.sonido) return;
+      if (i < k) cerrar(i);
+      else if (i <= k + 1) void abrir(i);
+    });
+  };
   if (escenas.some((e) => e.video)) {
     o.onStatus?.("🎬 Cargando videos…");
-    await Promise.all(
-      escenas.map(async (e, i) => {
-        if (!e.video) return;
-        // Si un video no carga, esa escena se queda con su imagen animada con zoom
-        const v = await loadClip(e.video.src, e.video.sonido).catch(() => null);
-        if (!v) {
-          avisos.push(`El video del clip ${i + 1} no se pudo abrir: en esa parte se ve su imagen fija.`);
-          return;
-        }
-        abiertos.videos.push(v);
-        await irA(v, e.video.inicio);
-        clips[i] = v;
-      }),
-    );
+    // De entrada: los que llevan sonido y las dos primeras escenas; de paso se bajan ya los archivos de las demás tomas
+    escenas.forEach((e) => e.video && !e.video.sonido && void archivoDe(e.video.src));
+    await Promise.all(escenas.map((e, i) => (e.video && (e.video.sonido || i <= 1) ? abrir(i) : null)));
   }
   // El sonido de un video propio necesita la mezcla de audio aunque no haya voz ni música
   if (!audioCtx && escenas.some((e, i) => e.video?.sonido && clips[i])) audioCtx = nuevoAudio();
@@ -498,10 +548,12 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
   };
 
   const soltar = () => {
+    cerrado = true;
     clips.forEach((c) => c && soltarVideo(c));
+    bajados.forEach((u) => URL.revokeObjectURL(u));
     audioCtx?.close().catch(() => {});
   };
-  return { W, H, total, slidesTime, starts, canvas, clips, escenas, durs, ganancias: escenas.map(() => null), audioCtx, voiceBuffer, musicBuffer, efectosBuffer, avisos, draw, soltar };
+  return { ventana, W, H, total, slidesTime, starts, canvas, clips, escenas, durs, ganancias: escenas.map(() => null), audioCtx, voiceBuffer, musicBuffer, efectosBuffer, avisos, draw, soltar };
 }
 
 // Conecta la voz, la música y el sonido de los videos propios a `salida` (la grabación o las bocinas)
@@ -585,6 +637,7 @@ function reproducir(m: Montaje, o: ReelOptions, signal?: AbortSignal): Promise<v
   // aunque la ventana pierda el foco por un momento.
   let sonando = -1; // escena cuyo video se está reproduciendo
   let vueltas = 0; // cuántas veces ya se repitió el video de esa escena
+  let arrancado = false; // el video de esa escena ya empezó a reproducirse (puede terminar de abrir un instante después de entrar)
   const parar = (k: number) => {
     if (k < 0) return;
     clips[k]?.pause();
@@ -610,14 +663,16 @@ function reproducir(m: Montaje, o: ReelOptions, signal?: AbortSignal): Promise<v
           parar(sonando);
           sonando = actual;
           vueltas = 0;
-          const clip = clips[actual];
-          if (clip && tramo) {
-            clip.currentTime = tramo.inicio;
-            clip.playbackRate = tramo.velocidad;
-            clip.play().catch(() => {});
-          }
+          arrancado = false;
+          m.ventana(actual); // abre la toma que sigue y cierra las que ya pasaron
         }
         const clip = clips[actual];
+        if (clip && tramo && !arrancado) {
+          arrancado = true;
+          clip.currentTime = tramo.inicio;
+          clip.playbackRate = tramo.velocidad;
+          clip.play().catch(() => {});
+        }
         if (clip && tramo) {
           // Al llegar al final de su recorte: si le quedan repeticiones vuelve a empezar; si no, se queda en ese cuadro
           if (clip.currentTime >= tramo.fin - 0.03 || clip.ended) {
