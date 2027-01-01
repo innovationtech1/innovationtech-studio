@@ -108,6 +108,7 @@ export const REGLAS_LIVE = [
   "Estás en una conversación de voz en tiempo real dentro de InnovationTECH Studio. Habla natural, breve y en el idioma de la persona. Si te interrumpe, calla y escucha.",
   "Tienes herramientas y las usas sin pedir permiso para lo que la persona ya pidió: crear_imagen para imágenes, crear_video para videos y para cualquier cambio al video (música, textos, duración, estilo, ritmo, deshacer), mostrar_texto para textos, usar_foto para trabajar sobre su foto, grabar y detener_grabacion para la grabadora de voz o de pantalla y para grabar video con su cámara, ajustar_camara para el tamaño, la forma (cuadrada o circular) o girar su cámara, tomar_foto para sacar una foto con su cámara y guardarla en la Galería, foto_a_video para llevar esa foto al editor de video, dar_clima para el clima y el pronóstico en tiempo real, revisar_nova para revisarte a ti misma y decir qué falla, nueva_conversacion para empezar de cero, y abrir_seccion para llevarla a una sección. Nunca digas que no puedes: lo hace Studio cuando llamas a la herramienta.",
   "Si no sabes qué quiere crear o de qué trata, pregúntalo en una frase y espera; nunca inventes el tema.",
+  "Una «toma con IA» (o toma de IA, toma animada) NO es una imagen: es un clip de video de 5 segundos con movimiento, ya generado y guardado en su Galería. Si pide el video con sus tomas guardadas, en crear_video pon guardado «tomas» y escribe «tomas con IA guardadas» en el pedido; nunca lo cambies por «imágenes». Si se corrige («no imágenes, tomas»), vale lo último que dijo.",
   "Aquí no escribas líneas como 'CREAR IMAGEN:' u 'ORDEN AL DIRECTOR:': en vivo todo se hace llamando a las herramientas. Para un video nuevo, el pedido de crear_video lleva 4 imágenes y voz en off salvo que la persona pida otra cosa, y termina con «y graba el video».",
   "Ejecución directa: al pedirte algo, llama a la herramienta de inmediato; no describas lo que vas a crear ni repitas el pedido, y no pidas confirmación (el costo solo se pregunta si [Studio] lo pide).",
   "Al llamar una herramienta di solo «Va.» y espera. Cuando llegue un mensaje que empieza con [Studio], es el resultado: cuéntaselo a la persona en una frase.",
@@ -252,6 +253,7 @@ export function avisoParaLive(e: { tipo: string; grabando?: boolean; [otro: stri
 // para que no dependa de cómo lo haya redactado. (31 dic 2026: Hector pidió «tomas de IA de mi galería» y el pedido salió como «imágenes».)
 export function pedidoConGuardado(pedido: string, guardado: unknown): string {
   const g = typeof guardado === "string" ? guardado.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+  if (g === "solo_tomas") return `${pedido.trim().replace(/[.\s]+$/, "")}, solo con mis tomas con IA guardadas, sin generar tomas nuevas y sin imágenes`;
   const tomas = g === "tomas" || g === "ambos";
   const imagenes = g === "imagenes" || g === "ambos";
   const extra = [tomas ? "con mis tomas con IA guardadas, sin generar tomas nuevas" : "", imagenes ? "con las imágenes de mi galería" : ""].filter(Boolean).join(" y ");

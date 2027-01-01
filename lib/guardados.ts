@@ -32,7 +32,8 @@ export function parecido(a: Set<string>, b: Set<string>): number {
 // - minimoTomas: para cuando nadie pidió las tomas y NOVA las pone por su cuenta: solo las conocidas que se parecen al menos eso.
 //   (31 dic 2026: con tomas e imágenes pedidas a la vez, las imágenes llenaban todos los clips y no entraba ninguna toma.)
 // - Una imagen solo entra si de verdad tiene que ver con el clip: una foto que no viene al caso estorba más que una nueva.
-export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { minimoTomas?: number } = {}): (Candidato | null)[] {
+// - repetirTomas: «solo tomas, sin imágenes»: si las tomas no alcanzan para todos los clips, se repiten (la que más se parece y menos se ha usado).
+export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { minimoTomas?: number; repetirTomas?: boolean } = {}): (Candidato | null)[] {
   const claves = clips.map(palabrasClave);
   const elegidos: (Candidato | null)[] = clips.map(() => null);
   const usados = new Set<string>();
@@ -58,5 +59,16 @@ export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { m
   const tomas = deTipo("toma").filter((x) => o.minimoTomas === undefined || x.c.conocida);
   repartir(tomas, (c) => o.minimoTomas ?? (c.conocida ? ALGO : 0), (clip) => mejorImagen[clip]);
   repartir(imagenes, () => ALGO, () => 0);
+  if (o.repetirTomas && tomas.length) {
+    const usos = new Map<string, number>(tomas.map((x) => [x.c.id, elegidos.filter((e) => e?.id === x.c.id).length]));
+    elegidos.forEach((e, clip) => {
+      if (e) return;
+      const mejor = [...tomas].sort((a, b) => b.puntos[clip] - a.puntos[clip] || usos.get(a.c.id)! - usos.get(b.c.id)! || a.orden - b.orden)[0];
+      // No la misma toma dos veces seguidas si hay otra
+      const otra = tomas.length > 1 && elegidos[clip - 1]?.id === mejor.c.id ? [...tomas].filter((x) => x.c.id !== mejor.c.id).sort((a, b) => usos.get(a.c.id)! - usos.get(b.c.id)! || a.orden - b.orden)[0] : mejor;
+      elegidos[clip] = otra.c;
+      usos.set(otra.c.id, usos.get(otra.c.id)! + 1);
+    });
+  }
   return elegidos;
 }

@@ -65,3 +65,11 @@ test("por su cuenta, NOVA solo pone tomas conocidas que de verdad se parecen", (
   const r = elegirGuardados(["humanoid robot assistant with a laptop", "city skyline at night"], tomas, { minimoTomas: 0.25 });
   assert.deepEqual(r.map((c) => c?.id ?? null), ["robot", null]);
 });
+
+test("solo tomas: si no alcanzan para todos los clips se repiten, nunca la misma dos veces seguidas", () => {
+  const tomas: Candidato[] = ["a", "b", "c"].map((id) => ({ id, tipo: "toma", texto: "the camera pushes in" }));
+  const r = elegirGuardados(Array.from({ length: 8 }, () => "inteligencia artificial"), [...tomas, { id: "i", tipo: "imagen", texto: "inteligencia artificial robot" }].filter((c) => c.tipo === "toma") as Candidato[], { repetirTomas: true });
+  assert.equal(r.every((c) => c?.tipo === "toma"), true);
+  assert.equal(r.some((c, i) => i > 0 && c?.id === r[i - 1]?.id), false);
+  assert.deepEqual(new Set(r.map((c) => c?.id)).size, 3);
+});

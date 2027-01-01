@@ -62,7 +62,7 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
+import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, guardadoSegunLoDicho, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
 import NovaOnda from "./nova-onda";
@@ -699,6 +699,7 @@ export default function AssistantChat({
   const videosListos = useRef(new Map<string, string>());
   // Cuántos mensajes más llevan el estado del video aunque no lo nombren («más corto», «otra música»)
   const videoEnCurso = useRef(0);
+  const dichoPorPersona = useRef<{ t: number; texto: string }[]>([]); // lo dicho a NOVA en vivo, reciente
   // El estado real del video pedido a NOVA: con esto contesta «¿dónde está mi video?» sin inventar (lib/nova-video.ts)
   const estadoVideo = useRef<EstadoVideoNova>("nada");
   const [avanceVideo, setAvanceVideo] = useState<{ texto: string; progreso?: number } | null>(null);
@@ -1145,7 +1146,10 @@ export default function AssistantChat({
       const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
       if (!pedido) return { error: "Falta decir de qué trata el video." };
       videoEnCurso.current = 2;
-      const tomada = ordenarAlDirector(pedidoConGuardado(pedido, args.guardado));
+      // Manda lo que la persona dijo: si pidió sus tomas o imágenes guardadas, así va aunque NOVA lo haya resumido distinto
+      const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000).map((d) => d.texto).join(" ");
+      const tomada = ordenarAlDirector(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado));
+      if (tomada) dichoPorPersona.current = [];
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
     }
@@ -1231,7 +1235,11 @@ export default function AssistantChat({
       }
       return { token: data.token, instrucciones: String(data.instrucciones || "") };
     },
-    alDecir: (quien, texto) => void anotarLive({ role: quien === "persona" ? "user" : "assistant", content: texto }),
+    alDecir: (quien, texto) => {
+      // Lo que la persona dijo en los últimos minutos, con sus propias palabras (para no depender de cómo lo resuma NOVA)
+      if (quien === "persona") dichoPorPersona.current = [...dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000), { t: Date.now(), texto }];
+      void anotarLive({ role: quien === "persona" ? "user" : "assistant", content: texto });
+    },
     herramienta: herramientaLive,
     alTerminar: (motivo) => {
       setMicActivo(false);
