@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nivelDeOnda } from "@/lib/onda-voz";
 import { CADA_FOTO_MS, facingDe, girarCamara, motivoDeCamara, type LadoCamara } from "@/lib/nova-camara";
 import { camarasDe, estaOcupada } from "@/lib/camara";
-import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, anotarBusqueda, esRechazoDeBusqueda, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
+import { CLAVE_SIN_BUSQUEDA, RITMO_SALIDA, anotarBusqueda, esRechazoDeBusqueda, marcaDeBusqueda, aBase64, conBusqueda, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "@/lib/nova-live";
 
 // NOVA en vivo (cerebro nuevo, a prueba): el micrófono, la bocina, la cámara y la conexión en tiempo real.
 // Lo que se manda y cómo se lee lo que llega vive en lib/nova-live.ts; aquí solo se conectan los aparatos.
@@ -261,6 +261,9 @@ export function useNovaLive(o: Opciones) {
     // se recuerda y se abre otra vez sin ella: NOVA en vivo nunca deja de conectar por la búsqueda.
     const conectar = (p: { token: string; instrucciones: string }, busqueda: boolean) => {
       let reintentando = false;
+      // Queda anotado en el registro del servidor (sin datos de la persona) si la búsqueda entró o por qué no
+      const dejarDicho = () => void fetch(`/api/status?${marcaDeBusqueda()}`).catch(() => {});
+      let dicho = false;
       const ws = (a.ws = new WebSocket(urlLive(p.token)));
       ws.onopen = () => mandar(mensajeSetup({ instrucciones: p.instrucciones, busqueda }));
       ws.onmessage = async (ev) => {
@@ -268,6 +271,10 @@ export function useNovaLive(o: Opciones) {
           atender(JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()));
         } catch {
           /* un mensaje que no se entiende no tumba la conversación */
+        }
+        if (busqueda && a.lista && !dicho) {
+          dicho = true;
+          dejarDicho();
         }
       };
       anotarBusqueda(busqueda, busqueda ? "" : "apagada en este dispositivo o tras un rechazo");
@@ -284,6 +291,7 @@ export function useNovaLive(o: Opciones) {
           }
         }
         anotarBusqueda(false, motivo || "cierre sin motivo antes de empezar");
+        dejarDicho();
         try {
           const otro = await op.current.pedir();
           if (!a.cerrada) {
