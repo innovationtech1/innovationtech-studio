@@ -494,7 +494,9 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
     const scene = (k: number, t: number) => {
       const clip = clips[k];
       const img = imgs[k];
-      if (clip) drawClip(ctx, clip, W, H);
+      // Un video que el dispositivo no logró decodificar (pasa en celulares con poca memoria) no deja la escena en negro:
+      // mientras no tenga un cuadro que dibujar, se ve su imagen
+      if (clip && clip.videoWidth > 0 && clip.readyState >= 2) drawClip(ctx, clip, W, H);
       else if (img) drawKenBurns(ctx, img, W, H, t, k);
     };
     if (time < slidesTime || outro === 0) {
