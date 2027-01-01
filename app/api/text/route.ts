@@ -4,6 +4,7 @@ import { jsonError } from "@/lib/replicate";
 import { clavePropiaCF, getCreds, refund } from "@/lib/cf-auth";
 import { jsonAcceso, requireAccess, type Acceso } from "@/lib/account";
 import { MAX_ORDEN, instruccionesDirector } from "@/lib/director";
+import { MAX_EVITAR, MAX_SEGUNDOS_GUION, MIN_SEGUNDOS_GUION, PALABRAS_POR_SEGUNDO, limpiarGuionVideo, promptGuionVideo } from "@/lib/guion-video";
 import { DURACIONES_SECUENCIA, ESTILOS_FOTO, MAX_FOTOS, MAX_MOMENTO, MIN_FOTOS, leerSecuencia, limpiarGuion, palabrasGuion, promptGuion, promptSecuencia } from "@/lib/secuencia";
 
 export const maxDuration = 60;
@@ -102,6 +103,10 @@ export async function POST(req: Request) {
   const { prompt, platform, brand, model, provider, mode, scenes, dates, previous, estado, catalogo, texto, actual, n: nFotos, estilo, momentos, segundos, plantilla } = await req.json().catch(() => ({}));
   if (!prompt || typeof prompt !== "string") return jsonError("Escribe qué quieres crear.");
   if ((mode === "director" || mode === "ajustar" || mode === "director_imagen") && prompt.length > MAX_ORDEN) return jsonError(`La orden es muy larga (máximo ${MAX_ORDEN} caracteres).`);
+  if (mode === "guion_video") {
+    if (prompt.length > MAX_ORDEN) return jsonError(`La orden es muy larga (máximo ${MAX_ORDEN} caracteres).`);
+    if (!Number.isInteger(segundos) || segundos < MIN_SEGUNDOS_GUION || segundos > MAX_SEGUNDOS_GUION) return jsonError("La duración del guion no es válida.");
+  }
   if ((mode === "secuencia" || mode === "guion_secuencia") && prompt.length > MAX_ORDEN) return jsonError(`La historia es muy larga (máximo ${MAX_ORDEN} caracteres).`);
   // Secuencia de fotos: se revisan los datos antes de cobrar el texto (lib/secuencia.ts)
   if (mode === "secuencia") {
@@ -293,6 +298,19 @@ export async function POST(req: Request) {
       if (!guion) {
         await acceso.devolver(); // llegó vacío: no se cobra el texto
         return jsonError("NOVA no pudo escribir el guion. Intenta de nuevo.", 502);
+      }
+      return Response.json({ guion });
+    }
+
+    // Modo guion de video: el guionista de los videos de NOVA escribe solo la voz en off (lib/guion-video.ts).
+    if (mode === "guion_video") {
+      const escenas = Array.isArray(momentos) ? momentos.filter((m): m is string => typeof m === "string").slice(0, 12).map((m) => m.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)) : [];
+      const i = promptGuionVideo({ orden: prompt, segundos, textos: escenas, marca: typeof brand === "string" ? brand : undefined, ingles: english, evitar: typeof texto === "string" ? texto.slice(0, MAX_EVITAR) : undefined });
+      const salida = await generate(req, acceso, provider, model, { system: i.system, user: i.user, maxTokens: 150 + Math.round(segundos * PALABRAS_POR_SEGUNDO * 4), temperatura: 0.7 });
+      const guion = limpiarGuionVideo(salida, segundos);
+      if (!guion) {
+        await acceso.devolver(); // no sirvió: no se cobra el texto (el video sale con el guion del Director)
+        return jsonError("No se pudo escribir el guion.", 502);
       }
       return Response.json({ guion });
     }
