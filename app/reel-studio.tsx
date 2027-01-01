@@ -104,7 +104,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1013,7 +1013,9 @@ export default function ReelStudio({
       llave = await subirFoto(f, () => {});
       subidas.current.set(f.sha256, llave);
     }
-    const [id] = await pedirTomas([{ imagenKey: llave, movimiento: c.movimiento ?? "", variacion: c.variacion ?? 0 }]);
+    // La descripción (tema, texto y qué muestra la foto) se guarda con la toma: con ella NOVA puede elegirla después
+    const descripcion = [topic, c.caption, c.prompt].map((x) => (x ?? "").trim()).filter(Boolean).join(". ");
+    const [id] = await pedirTomas([{ imagenKey: llave, movimiento: c.movimiento ?? "", variacion: c.variacion ?? 0, descripcion }]);
     return id;
   }
 
@@ -1428,7 +1430,8 @@ export default function ReelStudio({
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
-      const acciones = conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden);
+      const conLoPedido = conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden);
+      const acciones = deNova.current ? conTomasSiSirven(conLoPedido) : conLoPedido;
       if (acciones.length === 0) {
         // La IA explicó por qué no puede: se muestra su mensaje y el video no cambia
         if (!mensaje) throw new Error("No entendí la orden. Dila de otra forma.");
@@ -1569,17 +1572,17 @@ export default function ReelStudio({
       const tomasSinPortada = new Map<string, TomaMia>(); // clip → su toma guardada, a poner cuando ya tenga imagen
       const g = pendientes.find((p) => p.tipo === "guardados");
       if (g && g.tipo === "guardados") {
-        setBusy("Eligiendo de lo que ya tienes guardado…");
+        if (!g.auto) setBusy("Eligiendo de lo que ya tienes guardado…");
         const candidatos: Candidato[] = [];
         const tomas = new Map<string, TomaMia>();
         if (g.tomas) {
           try {
             for (const t of (await misTomas()).tomas) {
               tomas.set(`t:${t.id}`, t);
-              candidatos.push({ id: `t:${t.id}`, tipo: "toma", texto: t.movimiento });
+              candidatos.push({ id: `t:${t.id}`, tipo: "toma", texto: t.descripcion ? `${t.descripcion}. ${t.movimiento}` : t.movimiento, conocida: !!t.descripcion });
             }
           } catch (e) {
-            falla(e);
+            if (!g.auto) falla(e);
           }
         }
         const fotos = g.imagenes ? galleryImages.slice(0, 200) : [];
@@ -1588,7 +1591,7 @@ export default function ReelStudio({
           const c = clipsRef.current.find((x) => x.id === id);
           return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
         };
-        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos);
+        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, g.auto ? { minimoTomas: 0.25 } : {});
         let puestas = 0;
         for (let k = 0; k < g.clipIds.length; k++) {
           const e = elegidos[k];
@@ -1623,10 +1626,13 @@ export default function ReelStudio({
             falla(err);
           }
         }
-        const faltan = g.clipIds.length - puestas;
-        if (g.tomas && tomas.size === 0) fallas.push(tr("No hay tomas con IA guardadas en tu cuenta (revisa «Mis tomas con IA» en la Galería)."));
-        if (puestas === 0) fallas.push(tr("No encontré nada guardado que sirva para este video: va con imágenes nuevas."));
-        else if (faltan > 0) fallas.push(tr("Lo que tienes guardado no alcanzó para todo el video: el resto va con imágenes nuevas."));
+        // Por su cuenta (auto): si no hubo nada que sirviera, el video sigue como siempre y no se avisa
+        if (!g.auto) {
+          const faltan = g.clipIds.length - puestas;
+          if (g.tomas && tomas.size === 0) fallas.push(tr("No hay tomas con IA guardadas en tu cuenta (revisa «Mis tomas con IA» en la Galería)."));
+          if (puestas === 0) fallas.push(tr("No encontré nada guardado que sirva para este video: va con imágenes nuevas."));
+          else if (faltan > 0) fallas.push(tr("Lo que tienes guardado no alcanzó para todo el video: el resto va con imágenes nuevas."));
+        }
       }
       // Imágenes de 3 en 3 para no saturar el límite gratuito de Cloudflare
       const imagenes = pendientes.flatMap((p) => (p.tipo === "imagen" && !conGuardado.has(p.clipId) ? [p] : []));

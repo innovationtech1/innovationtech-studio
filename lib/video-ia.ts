@@ -181,16 +181,19 @@ function fotoDelNegocio(imagenKey: string, negocioId: string): string | null {
 // Las fotos de demo/ son de la prueba gratis y R2 las borra a los 30 días: un plan de pago las sube de nuevo.
 const FOTO_DE_PRUEBA = "Esa foto se subió durante tu prueba gratis. Súbela de nuevo.";
 
-type TomaPedida = { imagenKey: string; movimiento: string; variacion: number };
+// descripcion: qué muestra la foto (tema, texto y descripción de la imagen), para poder elegir esta toma después por su contenido
+type TomaPedida = { imagenKey: string; movimiento: string; variacion: number; descripcion?: string };
+export const MAX_DESCRIPCION_TOMA = 300;
 export function tomasValidas(v: unknown): TomaPedida[] | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > MAX_TOMAS) return null;
   const r: TomaPedida[] = [];
   for (const t of v) {
     if (!t || typeof t !== "object") return null;
-    const { imagenKey, movimiento, variacion = 0 } = t as Record<string, unknown>;
+    const { imagenKey, movimiento, variacion = 0, descripcion } = t as Record<string, unknown>;
     if (typeof imagenKey !== "string" || typeof movimiento !== "string" || imagenKey.length > 300) return null;
     if (typeof variacion !== "number" || !Number.isInteger(variacion) || variacion < 0 || variacion > 99) return null;
-    r.push({ imagenKey, movimiento: normalizarMovimiento(movimiento), variacion });
+    const d = typeof descripcion === "string" ? descripcion.replace(/\s+/g, " ").trim().slice(0, MAX_DESCRIPCION_TOMA) : "";
+    r.push({ imagenKey, movimiento: normalizarMovimiento(movimiento), variacion, ...(d ? { descripcion: d } : {}) });
   }
   return r;
 }
@@ -311,6 +314,7 @@ export async function crearVideo(
         modelo,
         imagenKey: p.toma.imagenKey,
         movimiento: p.toma.movimiento,
+        ...(p.toma.descripcion ? { descripcion: p.toma.descripcion } : {}),
         intentos: 0,
         creado: m.ahora + i, // respeta el orden en que se pidieron
         actualizado: m.ahora,
@@ -692,7 +696,7 @@ export async function consultar(
 // Sirven en cualquier aparato y dirección: no dependen de la Galería del navegador.
 // vence: solo las de la prueba gratis (R2 borra demo/ a los 30 días). vencidas: cuántas ya se borraron.
 // porGuardar: clips de un administrador que faltan por pasar a la carpeta permanente (la pantalla vuelve a consultar).
-export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number };
+export type TomaMia = { id: string; fecha: number; movimiento: string; clipUrl: string; vence?: number; descripcion?: string };
 const MAX_LEER_TOMAS = 1000;
 const MAX_MIS_TOMAS = 200;
 const RESCATES_POR_CONSULTA = 3;
@@ -745,6 +749,8 @@ export async function misTomas(
   const tomas = vigentes.map((g): TomaMia => {
     const r: TomaMia = { id: g.original.id, fecha: fechaDe(g.original), movimiento: g.original.movimiento, clipUrl: m.r2!.firmar("GET", g.clipKey, SEGUNDOS_ENLACE) };
     if (g.clipKey.startsWith("demo/")) r.vence = fechaDe(g.original) + VIDA_R2_DEMO_MS;
+    const descripcion = g.original.descripcion || g.todas.find((t) => t.descripcion)?.descripcion;
+    if (descripcion) r.descripcion = descripcion;
     return r;
   });
   return { ok: true, tomas, vencidas, porGuardar };

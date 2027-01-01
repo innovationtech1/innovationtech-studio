@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { ajustarVideo, baseDePedido, consultar, crearVideo, despachar, misTomas, procesarAviso, resumenVideo, topeDiario, type DepsVideo } from "./video-ia";
+import { ajustarVideo, baseDePedido, consultar, crearVideo, despachar, misTomas, procesarAviso, resumenVideo, tomasValidas, topeDiario, type DepsVideo } from "./video-ia";
 import type { Usuario } from "./account-store";
 import { memoryStore } from "./account-store-memory";
 import { memoryVideoStore } from "./video-store-memory";
@@ -1440,4 +1440,13 @@ test("mis tomas de un administrador: si una copia falla, esa toma sigue en demo/
     await misTomas(sesion(), m.deps);
     assert.ok(!m.videos.todos()[0].clipKey?.startsWith("demo/"));
   });
+});
+
+test("una toma puede llevar la descripción de lo que muestra: se limpia, se recorta y es opcional", () => {
+  const base = { imagenKey: "k", movimiento: "" };
+  const [con] = tomasValidas([{ ...base, descripcion: `  robot   humanoide ${"x".repeat(400)}` }])!;
+  assert.ok(con.descripcion!.startsWith("robot humanoide x"));
+  assert.equal(con.descripcion!.length, 300);
+  assert.equal("descripcion" in tomasValidas([base])![0], false);
+  assert.equal("descripcion" in tomasValidas([{ ...base, descripcion: 7 }])![0], false);
 });

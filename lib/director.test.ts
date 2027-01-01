@@ -734,3 +734,15 @@ test("armar con tomas guardadas: no pide tomas nuevas y deja dicho qué clips la
   const gg = gal.pendientes.find((p) => p.tipo === "guardados") as { tomas: boolean; imagenes: boolean };
   assert.deepEqual([gg.tomas, gg.imagenes], [false, true]);
 });
+
+test("armar para NOVA: las tomas guardadas que sirvan entran solas, sin pedir tomas nuevas ni avisar", () => {
+  const a = { ...(una({ tipo: "armar", tema: "tecnología", clips: 2 }) as Extract<Accion, { tipo: "armar" }>), tomasSiSirven: true };
+  const r = aplicar(estado([]), [a]);
+  const g = r.pendientes.find((p) => p.tipo === "guardados") as { tomas: boolean; imagenes: boolean; auto?: boolean };
+  assert.deepEqual([g.tomas, g.imagenes, g.auto], [true, false, true]);
+  assert.equal(r.pendientes.some((p) => p.tipo === "generar_ia"), false);
+  assert.equal(r.hecho.some((h) => /guardad/.test(h)), false);
+  // Sin sesión, o si el video ya se pidió con IA, no aplica
+  assert.equal(aplicar(estado([]), [a], { voz: true, ia: false }).pendientes.some((p) => p.tipo === "guardados"), false);
+  assert.equal(aplicar(estado([]), [{ ...a, conIa: true }]).pendientes.some((p) => p.tipo === "guardados"), false);
+});

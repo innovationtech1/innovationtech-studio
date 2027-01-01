@@ -44,3 +44,24 @@ test("pedidas juntas, las tomas entran aunque haya imágenes de sobra que se par
 test("sin nada guardado, ningún clip recibe nada", () => {
   assert.deepEqual(elegirGuardados(["a", "b"], []), [null, null]);
 });
+
+test("una toma de la que se sabe qué muestra se elige por su contenido, y la que no viene al caso se queda fuera", () => {
+  const tomas: Candidato[] = [
+    { id: "torta", tipo: "toma", texto: "Tortas Tortuga. close-up of a Mexican torta. the camera slowly pushes in", conocida: true },
+    { id: "robot", tipo: "toma", texto: "inteligencia artificial. humanoid robot typing on a laptop. the camera orbits", conocida: true },
+    { id: "vieja", tipo: "toma", texto: "the camera slowly pushes in" },
+  ];
+  const r = elegirGuardados(["Claude y Gemini. humanoid robot assistant with a laptop", "Herramientas de 2026. glowing neural network"], tomas);
+  // El robot va con su clip; la toma vieja (sin descripción) llena el otro; la de tortas se sabe que no va
+  assert.deepEqual(r.map((c) => c?.id ?? null), ["robot", "vieja"]);
+});
+
+test("por su cuenta, NOVA solo pone tomas conocidas que de verdad se parecen", () => {
+  const tomas: Candidato[] = [
+    { id: "torta", tipo: "toma", texto: "Tortas Tortuga. close-up of a Mexican torta on a table", conocida: true },
+    { id: "robot", tipo: "toma", texto: "humanoid robot assistant typing on a laptop", conocida: true },
+    { id: "vieja", tipo: "toma", texto: "the camera slowly pushes in" },
+  ];
+  const r = elegirGuardados(["humanoid robot assistant with a laptop", "city skyline at night"], tomas, { minimoTomas: 0.25 });
+  assert.deepEqual(r.map((c) => c?.id ?? null), ["robot", null]);
+});

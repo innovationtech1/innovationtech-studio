@@ -2,7 +2,8 @@
 // Se compara lo que dice cada clip (su texto en pantalla, la descripción de su imagen y el tema) con la descripción
 // con que se guardó cada toma o imagen. Solo reglas, sin pantalla ni red, para poder probarlas.
 
-export type Candidato = { id: string; tipo: "toma" | "imagen"; texto: string };
+// conocida: se sabe qué muestra (una toma guardada con su descripción). De una toma sin descripción solo se conoce el movimiento.
+export type Candidato = { id: string; tipo: "toma" | "imagen"; texto: string; conocida?: boolean };
 
 const VACIAS = new Set(
   "a al algo con de del el en es la las lo los mas mi mis muy no o para por que se si sin su sus tu tus un una unos unas y ya toma tomas ia video imagen foto and at by for from in into of on or the to with without an is are this that very shot photo photography image professional advertising high quality camera slowly".split(" "),
@@ -27,10 +28,11 @@ export function parecido(a: Set<string>, b: Set<string>): number {
 // - Cada cosa guardada se usa una sola vez; primero se reparten las parejas que más se parecen.
 // - Las tomas van primero y entran todas las que quepan: quien las pide quiere verlas en el video. De cada toma casi
 //   nunca se sabe qué muestra (solo su movimiento), así que la que no se parece a ningún clip va donde las imágenes
-//   guardadas tienen menos que ofrecer.
+//   guardadas tienen menos que ofrecer. Una toma de la que SÍ se sabe qué muestra y no tiene que ver con nada se deja fuera.
+// - minimoTomas: para cuando nadie pidió las tomas y NOVA las pone por su cuenta: solo las conocidas que se parecen al menos eso.
 //   (31 dic 2026: con tomas e imágenes pedidas a la vez, las imágenes llenaban todos los clips y no entraba ninguna toma.)
 // - Una imagen solo entra si de verdad tiene que ver con el clip: una foto que no viene al caso estorba más que una nueva.
-export function elegirGuardados(clips: string[], candidatos: Candidato[]): (Candidato | null)[] {
+export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { minimoTomas?: number } = {}): (Candidato | null)[] {
   const claves = clips.map(palabrasClave);
   const elegidos: (Candidato | null)[] = clips.map(() => null);
   const usados = new Set<string>();
@@ -42,17 +44,19 @@ export function elegirGuardados(clips: string[], candidatos: Candidato[]): (Cand
   const imagenes = deTipo("imagen");
   // Lo mejor que las imágenes guardadas le ofrecen a cada clip
   const mejorImagen = clips.map((_, clip) => Math.max(0, ...imagenes.map((x) => x.puntos[clip])));
-  const repartir = (lista: typeof imagenes, minimo: number, desempate: (clip: number) => number) => {
+  const repartir = (lista: typeof imagenes, minimo: (c: Candidato) => number, desempate: (clip: number) => number) => {
     const pares = lista.flatMap((x) => x.puntos.map((p, clip) => ({ clip, c: x.c, orden: x.orden, puntos: p })));
     // Empates: el desempate, el clip que va antes y lo guardado más reciente (la lista llega de lo más nuevo a lo más viejo)
     pares.sort((a, b) => b.puntos - a.puntos || desempate(a.clip) - desempate(b.clip) || a.clip - b.clip || a.orden - b.orden);
     for (const p of pares) {
-      if (p.puntos < minimo || elegidos[p.clip] || usados.has(p.c.id)) continue;
+      if (p.puntos < minimo(p.c) || elegidos[p.clip] || usados.has(p.c.id)) continue;
       elegidos[p.clip] = p.c;
       usados.add(p.c.id);
     }
   };
-  repartir(deTipo("toma"), 0, (clip) => mejorImagen[clip]);
-  repartir(imagenes, 0.0001, () => 0);
+  const ALGO = 0.0001;
+  const tomas = deTipo("toma").filter((x) => o.minimoTomas === undefined || x.c.conocida);
+  repartir(tomas, (c) => o.minimoTomas ?? (c.conocida ? ALGO : 0), (clip) => mejorImagen[clip]);
+  repartir(imagenes, () => ALGO, () => 0);
   return elegidos;
 }
