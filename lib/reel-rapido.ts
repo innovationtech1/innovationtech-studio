@@ -7,9 +7,20 @@ export const FPS_RAPIDO = 30;
 export const MUESTRAS_AUDIO = 44100; // por segundo
 export const BLOQUE_AUDIO = 4096; // muestras por bloque que se le pasa al codificador
 
-// ¿Se puede exportar rápido? Solo si ninguna escena lleva video (toma con IA o video propio).
+// ¿Se puede exportar cuadro por cuadro? Sí con fotos y con videos SIN sonido (las tomas con IA): de esos se toma el cuadro
+// exacto de cada instante. Un video propio con sonido se graba en vivo, porque su audio entra a la mezcla mientras suena.
+// (1 ene 2027: en el celular de Hector un video con 4 tomas, grabado en vivo, salió a 5 cuadros por segundo.)
 export function sirveParaRapido(escenas: { segundos: number; video?: unknown }[]): boolean {
-  return escenas.length > 0 && escenas.every((e) => !e.video);
+  return escenas.length > 0 && escenas.every((e) => !e.video || (e.video as { sonido?: boolean }).sonido !== true);
+}
+
+// En qué segundo de su archivo va un video cuando su escena lleva `local` segundos: respeta el recorte, la velocidad y las
+// repeticiones; al acabarlas se queda en su último cuadro (igual que al grabar en vivo).
+export function momentoDeClip(local: number, t: { inicio: number; fin: number; velocidad: number; repetir?: number }): number {
+  const largo = Math.max(0.05, t.fin - t.inicio);
+  const avance = Math.max(0, local) * (t.velocidad || 1);
+  const vueltas = Math.floor(avance / largo);
+  return vueltas < (t.repetir ?? 1) ? t.inicio + (avance - vueltas * largo) : t.fin - 0.04;
 }
 
 export const cuadrosDe = (segundos: number) => Math.max(1, Math.ceil(segundos * FPS_RAPIDO - 1e-6));
