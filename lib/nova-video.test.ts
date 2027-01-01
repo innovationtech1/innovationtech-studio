@@ -474,3 +474,18 @@ test("«solo una toma con IA, la última»: se respeta cuántas y dónde", async
   assert.deepEqual(tomasPedidas(pedidoConTomas("video de noticias", "quiero las tomas con IA en medio")), { cuantas: null, donde: "medio" });
   assert.equal(pedidoConTomas("video con una sola toma con IA al final", dicho), "video con una sola toma con IA al final");
 });
+
+test("el video no planea más tomas con IA de las que quedan; sin saldo va con imágenes y se avisa", async () => {
+  const { conSaldoDeTomas } = await import("./nova-video");
+  const armar = (x: object) => ({ tipo: "armar", tema: "x", clips: 8, segundosPorFoto: 7, textos: [], imagenes: [], cta: "", guion: "", conIa: true, ...x }) as never;
+  const max = (r: { acciones: unknown[] }) => (r.acciones[0] as { tomasMax?: number; conIa: boolean });
+  assert.equal(max(conSaldoDeTomas([armar({})], 2)).tomasMax, 2); // cuenta de prueba: 2 tomas
+  assert.equal(max(conSaldoDeTomas([armar({})], 16)).tomasMax, 4);
+  assert.equal(max(conSaldoDeTomas([armar({ tomasMax: 1 })], 16)).tomasMax, 1); // lo pedido manda si cabe
+  const sin = conSaldoDeTomas([armar({}), { tipo: "generar_ia" } as never], 0);
+  assert.equal(max(sin).conIa, false);
+  assert.equal(sin.acciones.length, 1);
+  assert.match(sin.aviso, /no te quedan tomas/i);
+  assert.equal(conSaldoDeTomas([armar({})], undefined).aviso, ""); // sin cuenta a la vista: no se toca
+  assert.equal(max(conSaldoDeTomas([armar({})], undefined)).tomasMax, undefined);
+});
