@@ -194,7 +194,7 @@ export default function NovaVideos({
               ))}
           </div>
           {videos.length > 1 && (
-            <div className="nova-videos-lista">
+            <div className="nova-videos-lista" onWheel={(e) => { if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
               {videos.map((v) => (
                 <button key={v.id} type="button" className={v.id === actual.id ? "active" : ""} onClick={() => (setElegido(v.id!), setPorBorrar(null))} title={tituloDeVideo(v)} aria-pressed={v.id === actual.id}>
                   <video src={v.url} muted playsInline preload="metadata" tabIndex={-1} />
