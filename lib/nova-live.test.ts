@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accionFotoLive, avisoParaLive, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
+import { accionFotoLive, avisoParaLive, pedidoConGuardado, seccionLive, HERRAMIENTAS_LIVE, MODELO_LIVE, REGLAS_LIVE, aBase64, deBase64, floatDePcm16, leerServidor, mensajeAudio, mensajeFoto, mensajeSetup, mensajeTexto, pcm16DeFloat, respuestaHerramienta, urlLive } from "./nova-live";
 
 test("la conexión usa el token corto, nunca la clave", () => {
   const u = urlLive("auth_tokens/abc 1");
@@ -126,4 +126,17 @@ test("un error se avisa como que el video NO se hizo, y lo demás pasa tal cual"
 });
 test("las reglas en vivo prohíben anunciar algo como listo antes de que Studio lo diga", () => {
   assert.match(REGLAS_LIVE, /YA ESTÁ LISTO/);
+});
+
+test("crear_video con «guardado» escribe en el pedido las palabras que Studio reconoce", async () => {
+  const { pideDeGaleria, pideTomasGuardadas } = await import("./nova-video");
+  const base = "arma un video de un minuto sobre la inteligencia artificial en 2027 y graba el video.";
+  assert.equal(pedidoConGuardado(base, undefined), base);
+  assert.equal(pedidoConGuardado(base, "otra cosa"), base);
+  const t = pedidoConGuardado(base, "tomas");
+  assert.deepEqual([pideTomasGuardadas(t), pideDeGaleria(t)], [true, false]);
+  const i = pedidoConGuardado(base, "imágenes");
+  assert.deepEqual([pideTomasGuardadas(i), pideDeGaleria(i)], [false, true]);
+  const a = pedidoConGuardado(base, "ambos");
+  assert.deepEqual([pideTomasGuardadas(a), pideDeGaleria(a)], [true, true]);
 });

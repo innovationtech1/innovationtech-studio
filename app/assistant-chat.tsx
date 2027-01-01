@@ -75,7 +75,7 @@ import { estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import { NOMBRE_FORMA, NOMBRE_TAMANO, VISTA_INICIAL, motivoDeCamara, hayOtraCamara, medidaDeFoto, tituloDeFoto, ajusteDeCamara, aplicarAjuste, claseDeCamara, siguienteForma, siguienteTamano, vistaValida, type AjusteCamara, type VistaCamara } from "@/lib/nova-camara";
-import { accionFotoLive, avisoParaLive, seccionLive, type SeccionLive } from "@/lib/nova-live";
+import { accionFotoLive, avisoParaLive, pedidoConGuardado, seccionLive, type SeccionLive } from "@/lib/nova-live";
 import { ponerDirecta, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "@/lib/puente-video";
 import type { Hallazgo } from "@/lib/revision-video";
 import { FRASE_PRUEBA, crearVozNova, trozosDeVoz, vocesNova, vozNova } from "@/lib/nova-voz";
@@ -1145,7 +1145,7 @@ export default function AssistantChat({
       const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
       if (!pedido) return { error: "Falta decir de qué trata el video." };
       videoEnCurso.current = 2;
-      const tomada = ordenarAlDirector(pedido);
+      const tomada = ordenarAlDirector(pedidoConGuardado(pedido, args.guardado));
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };
     }
