@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Download, FolderMinus, FolderOpen, FolderPlus, Trash2 } from "lucide-react";
 import CompartirBotones from "./compartir-botones";
 import { nombreDeVideo, tituloDeVideo, videosRecientes } from "@/lib/nova-videos";
@@ -197,7 +197,7 @@ export default function NovaVideos({
             <div className="nova-videos-lista" onWheel={(e) => { if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
               {videos.map((v) => (
                 <button key={v.id} type="button" className={v.id === actual.id ? "active" : ""} onClick={() => (setElegido(v.id!), setPorBorrar(null))} title={tituloDeVideo(v)} aria-pressed={v.id === actual.id}>
-                  <video src={v.url} muted playsInline preload="metadata" tabIndex={-1} />
+                  <Miniatura url={v.url} />
                 </button>
               ))}
             </div>
@@ -222,5 +222,25 @@ export default function NovaVideos({
         </button>
       )}
     </aside>
+  );
+}
+
+// La miniatura de un video solo se carga mientras está a la vista: con decenas de videos guardados, un <video> por cada uno
+// (aunque no se vea) le quita memoria al celular y lo pone lento.
+function Miniatura({ url }: { url: string }) {
+  const caja = useRef<HTMLSpanElement>(null);
+  const [aLaVista, setALaVista] = useState(false);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return void setALaVista(true);
+    const o = new IntersectionObserver((v) => setALaVista(v.some((x) => x.isIntersecting)), { rootMargin: "80px" });
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <span ref={caja} style={{ display: "block", width: "100%", height: "100%" }}>
+      {aLaVista && <video src={url} muted playsInline preload="metadata" tabIndex={-1} />}
+    </span>
   );
 }

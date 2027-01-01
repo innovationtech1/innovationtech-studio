@@ -1652,7 +1652,8 @@ label.btn.disabled { opacity: 0.6; pointer-events: none; }
 .nova-videos-nombre { margin: 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nova-videos-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .nova-videos-acciones .btn { margin-top: 0; }
-.nova-videos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--signal) transparent; }
+/* grid-auto-rows: sin esto, con muchos videos los renglones se encogían para caber en el alto máximo y las miniaturas se encimaban */
+.nova-videos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); grid-auto-rows: max-content; gap: 8px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--signal) transparent; }
 /* Carpetas de «Tus videos»: el título es el selector de carpeta; a su lado, crear, quitar y borrar todos */
 .nova-videos-carpetas { gap: 6px; min-width: 0; }
 .nova-videos-carpetas > svg { flex: none; }
