@@ -1778,7 +1778,7 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 @media (min-width: 1280px) {
   /* Si la ventana es tan bajita que la columna no cabe entera (laptops con la pantalla ampliada, o con la cámara
      encendida), la columna se desplaza: nada queda cortado ni fuera de alcance */
-  .nova-lado { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .nova-lado { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--signal) rgba(255, 255, 255, 0.1); }
   /* Con la cámara encendida cada tarjeta toma su alto natural: «Tus videos» queda completa debajo, a un desplazamiento */
   .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos { flex: none; }
   .nova-lado:has(.nova-panel-voz.con-camara) .nova-videos-pantalla { flex: none; max-height: min(40vh, 320px); }
