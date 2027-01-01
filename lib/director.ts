@@ -46,7 +46,7 @@ export type Formato = "9:16" | "1:1" | "16:9";
 export type RefClip = number | "todos"; // número desde 1, como en pantalla
 
 export type Accion =
-  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; tomasMax?: number; tomasAlFinal?: boolean; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[]; planos?: string[] }
+  | { tipo: "armar"; tema: string; clips: number; segundosPorFoto: number; textos: string[]; imagenes: string[]; cta: string; guion: string; conIa: boolean; tomasMax?: number; tomasDonde?: "inicio" | "medio" | "final"; musica?: string; fotosNuevas?: boolean; tomasGuardadas?: boolean; deGaleria?: boolean; tomasSiSirven?: boolean; soloTomas?: boolean; movimientos?: string[]; planos?: string[] }
   | { tipo: "agregar_clip"; cantidad: number }
   | { tipo: "borrar_clip"; clip: number }
   | { tipo: "mover_clip"; clip: number; a: number }
@@ -630,7 +630,9 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
             const tope = Math.max(1, Math.min(MAX_TOMAS_AL_ARMAR, a.tomasMax ?? MAX_TOMAS_AL_ARMAR));
             let marcadas = clips.filter((c) => c.tipo === "toma" && tendraFoto(c)).length;
             const fotos = clips.map((c, i) => (i < a.clips && c.tipo === "foto" ? i : -1)).filter((i) => i >= 0);
-            const elegidas = new Set(a.tomasAlFinal ? fotos.slice(-Math.max(0, tope - marcadas)) : fotos);
+            const caben = Math.max(0, tope - marcadas);
+            const desde = a.tomasDonde === "final" ? fotos.length - caben : a.tomasDonde === "medio" ? Math.floor((fotos.length - caben) / 2) : 0;
+            const elegidas = new Set(fotos.slice(Math.max(0, desde), Math.max(0, desde) + caben));
             clips = clips.map((c, i) => {
               if (!elegidas.has(i) || marcadas >= tope) return c;
               marcadas++;

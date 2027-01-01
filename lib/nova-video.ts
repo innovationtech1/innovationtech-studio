@@ -362,26 +362,32 @@ export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
 const CUANTAS: Record<string, number> = { un: 1, una: 1, uno: 1, "1": 1, dos: 2, "2": 2, tres: 3, "3": 3, cuatro: 4, "4": 4 };
 const N_TOMAS = /\b(una?|uno|1|dos|2|tres|3|cuatro|4)\s+(?:sola\s+|unica\s+|solas\s+)?tomas?\b|\btomas?\b[^.]{0,12}\b(una|1)\s+sola\b/;
 const ULTIMA_CON_IA = /\b(la\s+)?ultima\s+(imagen|foto|toma|escena)\b[^.]{0,50}\b(con ia|con inteligencia artificial|animad\w+|con movimiento)\b|\b(solo|solamente|unicamente)\s+la\s+ultima\s+(imagen|foto|toma|escena)\b/;
-const AL_FINAL = /\b(ultim\w+|al final|para cerrar|de cierre)\b/;
-export function tomasPedidas(texto: string): { cuantas: number; alFinal: boolean } | null {
+// Dónde van: se busca cerca de la palabra «toma(s)», para no confundir «al final suscríbete» con la posición de las tomas
+const CERCA = "[^.]{0,45}";
+const AL_FINAL = new RegExp(`\\btomas?\\b${CERCA}\\b(al final|al ultimo|para cerrar|de cierre|en el cierre|ultim\\w+)\\b|\\b(al final|al ultimo|para cerrar|ultim\\w+)\\b${CERCA}\\btomas?\\b`);
+const EN_MEDIO = new RegExp(`\\btomas?\\b${CERCA}\\b(en medio|a la mitad|a mitad|en el centro|intermedi\\w+)\\b|\\b(en medio|a la mitad|a mitad|en el centro)\\b${CERCA}\\btomas?\\b`);
+const AL_INICIO = new RegExp(`\\btomas?\\b${CERCA}\\b(al principio|al inicio|al comienzo|primero|para abrir|de apertura|primer\\w+)\\b|\\b(al principio|al inicio|al comienzo|primero|primer\\w+)\\b${CERCA}\\btomas?\\b`);
+export type DondeTomas = "inicio" | "medio" | "final";
+export function tomasPedidas(texto: string): { cuantas: number | null; donde: DondeTomas | null } | null {
   const t = sinAcentos(texto);
   if (pideTomasGuardadas(texto)) return null; // habla de las guardadas, no de cuántas generar
   const m = N_TOMAS.exec(t);
   const ultima = ULTIMA_CON_IA.test(t);
-  if (!m && !ultima) return null;
-  const cuantas = m ? (CUANTAS[m[1] ?? m[2]] ?? 1) : 1;
-  return { cuantas, alFinal: ultima || AL_FINAL.test(t) };
+  const donde: DondeTomas | null = ultima || AL_FINAL.test(t) ? "final" : EN_MEDIO.test(t) ? "medio" : AL_INICIO.test(t) ? "inicio" : null;
+  if (!m && !ultima && !donde) return null;
+  return { cuantas: m ? (CUANTAS[m[1] ?? m[2]] ?? 1) : ultima ? 1 : null, donde };
 }
 export function conLimiteDeTomas(acciones: Accion[], orden: string): Accion[] {
   const p = tomasPedidas(orden);
   if (!p) return acciones;
-  return acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas ? { ...a, conIa: true, tomasMax: p.cuantas, ...(p.alFinal ? { tomasAlFinal: true } : {}) } : a));
+  return acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas ? { ...a, conIa: true, ...(p.cuantas ? { tomasMax: p.cuantas } : {}), ...(p.donde ? { tomasDonde: p.donde } : {}) } : a));
 }
 // Lo que la persona dijo de viva voz manda: si NOVA no lo puso en el pedido, se agrega con palabras que Studio reconoce
 export function pedidoConTomas(pedido: string, dicho: string): string {
   const p = tomasPedidas(dicho);
   if (!p || tomasPedidas(pedido)) return pedido;
-  return `${pedido.trim().replace(/[.\s]+$/, "")}, solo ${p.cuantas} ${p.cuantas === 1 ? "toma" : "tomas"} con IA${p.alFinal ? ", al final" : ""}`;
+  const donde = p.donde === "final" ? " al final" : p.donde === "medio" ? " en medio" : p.donde === "inicio" ? " al principio" : "";
+  return `${pedido.trim().replace(/[.\s]+$/, "")}, ${p.cuantas ? `solo ${p.cuantas} ${p.cuantas === 1 ? "toma" : "tomas"} con IA` : "las tomas con IA"}${donde}`;
 }
 
 // Los videos que arma NOVA aprovechan solos las tomas guardadas que vayan con el video (lib/guardados.ts), sin gastar tomas
