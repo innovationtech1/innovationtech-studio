@@ -105,7 +105,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1275,7 +1275,9 @@ export default function ReelStudio({
     // Lo pidió NOVA (por texto o por voz): el video terminado también aparece en su chat
     if (grabaParaNova.current) {
       grabaParaNova.current = false;
-      avisarDirector({ tipo: "video", texto: titulo, url: r.url, nombre: `reel-studio.${r.ext}` });
+      // Con el resumen de lo que el video lleva de verdad (tomas guardadas, nuevas, imágenes y duración)
+      const resumen = resumenDeVideo(lista, { guardadas: tomasGuardadasIds.current, sinToma: faltan.tomas.length + faltan.vencidas.length });
+      avisarDirector({ tipo: "video", texto: titulo, url: r.url, nombre: `reel-studio.${r.ext}`, resumen });
     }
   }
 
@@ -1485,6 +1487,7 @@ export default function ReelStudio({
   const ordenDeNova = useRef<(orden: string) => boolean>(() => false);
   // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
   const deNova = useRef(false);
+  const tomasGuardadasIds = useRef(new Set<string>()); // tomas con IA que entraron desde lo guardado (no se generaron para este video)
   const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
   const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
   ordenDeNova.current = (orden) => {
@@ -1655,6 +1658,7 @@ export default function ReelStudio({
             // video la trae igual que las recién creadas; no se pide ni se cobra otra. Su portada sale del propio clip;
             // si no se pudo leer, el clip conserva su imagen por crear (queda de respaldo y de miniatura).
             enlacesToma.current.set(x.toma.id, { url: x.toma.clipUrl, cuando: Date.now() });
+            tomasGuardadasIds.current.add(x.toma.id);
             if (x.portada) {
               editar(porId(x.clipId, { tipo: "toma", trabajoId: x.toma.id, movimiento: x.toma.movimiento, image: x.portada, deIA: true }));
               conGuardado.add(x.clipId);
