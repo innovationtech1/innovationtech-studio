@@ -4,7 +4,7 @@ import { nuevoClip } from "./linea-tiempo";
 import type { Accion, Estado, Pendiente } from "./director";
 import { revisarVideo } from "./revision-video";
 import { MAX_ORDEN } from "./orden";
-import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, alargarParaTomas, pideTomasGuardadas, pideDeGaleria, guardadoSegunLoDicho, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
+import { MAX_VIDEO_NOVA, REGLAS_VIDEO, conGrabacion, conTomasGuardadas, resumenDeVideo, alargarParaTomas, pideTomasGuardadas, pideDeGaleria, guardadoSegunLoDicho, guionDeNova, ordenConVoz, fraseDelDirector, respuestaDeConfirmacion, botonesDeRevision, esEditorDeVideo, limpiarVideoNova, ordenPedida, pideRevision, sinOrden, textoProyecto } from "./nova-video";
 import { avisarDirector, conectarVideo, escucharDirector, ordenarAlDirector, proyectoAbierto, responderAlDirector } from "./puente-video";
 import { instruccionesNova } from "./nova";
 
@@ -431,4 +431,15 @@ test("corregirse no es pedir las dos cosas: «imágenes… bueno, tomas» son to
   assert.equal(guardadoSegunLoDicho("quiero trabajar en un video con imágenes que ya están en mi galería. Tomas, bueno, más bien dicho, tomas con IA guardadas"), "tomas");
   assert.equal(guardadoSegunLoDicho("usa las imágenes de mi galería y también mis tomas guardadas"), "ambos");
   assert.equal(guardadoSegunLoDicho("vamos a utilizar tomas de IA guardadas en la galería. Únicamente tomas de IA guardadas en la galería, que tengan que ver con el guión"), "solo_tomas");
+});
+
+test("el resumen del video dice lo que lleva de verdad", () => {
+  const foto = (id: string) => ({ id, tipo: "foto" as const, image: "x", caption: "", segundos: 8 });
+  const toma = (id: string, trabajoId: string) => ({ id, tipo: "toma" as const, image: "x", caption: "", segundos: 8, trabajoId });
+  const guardadas = new Set(["t1", "t2"]);
+  const r = (clips: unknown[], sinToma = 0) => resumenDeVideo(clips as Parameters<typeof resumenDeVideo>[0], { guardadas, sinToma });
+  assert.match(r([toma("a", "t1"), toma("b", "t2"), toma("c", "t9"), foto("d")]), /^Dura \d+ segundos y lleva 2 tomas con IA guardadas, 1 toma con IA nueva y 1 imagen\.$/);
+  assert.match(r([foto("a"), foto("b")]), /^Dura \d+ segundos y lleva 2 imágenes\. No lleva tomas con IA\.$/);
+  assert.match(r([toma("a", "t1"), toma("b", "t2")], 1), /lleva 1 toma con IA guardada y 1 imagen\. 1 toma no se pudo traer y quedó como imagen\.$/);
+  assert.equal(fraseDelDirector({ tipo: "video", texto: "", resumen: "Dura 23 segundos y lleva 4 imágenes." }), "Listo: tu video está en «Tus videos» y en tu Galería. Dura 23 segundos y lleva 4 imágenes.");
 });

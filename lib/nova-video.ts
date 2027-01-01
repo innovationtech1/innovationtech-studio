@@ -4,6 +4,7 @@
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
 import { SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
+import type { Clip } from "./linea-tiempo";
 import { MAX_CLIPS } from "./director";
 import type { Accion, Estado, Pendiente } from "./director";
 import { MAX_ORDEN } from "./orden";
@@ -151,10 +152,36 @@ export function respuestaDeConfirmacion(texto: string): "si" | "no" | null {
   return null;
 }
 
+// ---------- El resumen honesto del video terminado ----------
+// Lo que el video lleva DE VERDAD, contado de sus clips: para que NOVA no diga «usé solo tus tomas» si salieron imágenes.
+// (31 dic 2026: NOVA decía que usaba solo tomas guardadas y el video salía con puras imágenes.)
+// sinToma: tomas con IA que no se pudieron traer al grabar (ahí se ve la foto con zoom): no cuentan como tomas.
+export function resumenDeVideo(clips: Clip[], o: { guardadas: ReadonlySet<string>; sinToma?: number } ): string {
+  const lista = clips.filter(presente);
+  const tomas = lista.filter((c) => c.tipo === "toma");
+  const fallidas = Math.min(tomas.length, o.sinToma ?? 0);
+  // Las que no llegaron no se cuentan como tomas (no se sabe cuáles fueron: se descuentan primero de las guardadas)
+  const marcadas = tomas.filter((c) => c.trabajoId && o.guardadas.has(c.trabajoId)).length;
+  const deGuardadas = Math.max(0, marcadas - fallidas);
+  const nuevas = Math.max(0, tomas.length - marcadas - Math.max(0, fallidas - marcadas));
+  const fotos = lista.filter((c) => c.tipo === "foto").length + fallidas;
+  const videos = lista.filter((c) => c.tipo === "video").length;
+  const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`;
+  const partes = [
+    deGuardadas ? n(deGuardadas, "toma con IA guardada", "tomas con IA guardadas") : "",
+    nuevas ? n(nuevas, "toma con IA nueva", "tomas con IA nuevas") : "",
+    fotos ? n(fotos, "imagen", "imágenes") : "",
+    videos ? n(videos, "video tuyo", "videos tuyos") : "",
+  ].filter(Boolean);
+  const lleva = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0] ?? "";
+  const sin = tomas.length - fallidas === 0 && !fallidas ? " No lleva tomas con IA." : fallidas ? ` ${n(fallidas, "toma no se pudo traer y quedó", "tomas no se pudieron traer y quedaron")} como imagen.` : "";
+  return `Dura ${Math.round(duracionTotal(lista))} segundos${lleva ? ` y lleva ${lleva}` : ""}.${sin}`;
+}
+
 // Lo que NOVA dice (y deja escrito) cuando el Director termina, pregunta o falla
 export function fraseDelDirector(e: { tipo: "hecho" | "costo" | "error" | "cancelado" | "video"; texto: string; url?: string; resumen?: string }): string {
   const t = e.texto.trim();
-  if (e.tipo === "video") return "Listo: tu video está en «Tus videos» y en tu Galería.";
+  if (e.tipo === "video") return `Listo: tu video está en «Tus videos» y en tu Galería.${e.resumen ? ` ${e.resumen}` : ""}`;
   // Con guion gráfico: se aprueba el plan completo, o se pide cambiar una escena, antes de gastar
   if (e.tipo === "costo" && e.resumen) return `${e.resumen} ${t} ¿Lo apruebas? Di «sí», «no» o qué escena cambiar.`.replace(/\s+/g, " ").trim();
   if (e.tipo === "costo") return `${t} ¿Lo hago? Di «sí» o «no».`.trim();
