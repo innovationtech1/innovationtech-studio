@@ -25,29 +25,34 @@ export function parecido(a: Set<string>, b: Set<string>): number {
 
 // Para cada clip, la toma o imagen guardada que le toca (o null: ese clip recibe una imagen nueva).
 // - Cada cosa guardada se usa una sola vez; primero se reparten las parejas que más se parecen.
-// - Las tomas se pidieron expresamente: se usan todas las que quepan, y de entre ellas cada clip recibe la que más se le parece.
+// - Las tomas van primero y entran todas las que quepan: quien las pide quiere verlas en el video. De cada toma casi
+//   nunca se sabe qué muestra (solo su movimiento), así que la que no se parece a ningún clip va donde las imágenes
+//   guardadas tienen menos que ofrecer.
+//   (31 dic 2026: con tomas e imágenes pedidas a la vez, las imágenes llenaban todos los clips y no entraba ninguna toma.)
 // - Una imagen solo entra si de verdad tiene que ver con el clip: una foto que no viene al caso estorba más que una nueva.
 export function elegirGuardados(clips: string[], candidatos: Candidato[]): (Candidato | null)[] {
   const claves = clips.map(palabrasClave);
   const elegidos: (Candidato | null)[] = clips.map(() => null);
   const usados = new Set<string>();
-  const repartir = (tipo: Candidato["tipo"], minimo: number) => {
-    const pares: { clip: number; c: Candidato; orden: number; puntos: number }[] = [];
-    candidatos.forEach((c, orden) => {
-      if (c.tipo !== tipo) return;
-      const k = palabrasClave(c.texto);
-      claves.forEach((clave, clip) => pares.push({ clip, c, orden, puntos: parecido(clave, k) }));
-    });
-    // Empates: el clip que va antes y lo guardado más reciente (la lista llega de lo más nuevo a lo más viejo)
-    pares.sort((a, b) => b.puntos - a.puntos || a.clip - b.clip || a.orden - b.orden);
+  const puntos = (c: Candidato) => {
+    const k = palabrasClave(c.texto);
+    return claves.map((clave) => parecido(clave, k));
+  };
+  const deTipo = (tipo: Candidato["tipo"]) => candidatos.map((c, orden) => ({ c, orden, puntos: puntos(c) })).filter((x) => x.c.tipo === tipo);
+  const imagenes = deTipo("imagen");
+  // Lo mejor que las imágenes guardadas le ofrecen a cada clip
+  const mejorImagen = clips.map((_, clip) => Math.max(0, ...imagenes.map((x) => x.puntos[clip])));
+  const repartir = (lista: typeof imagenes, minimo: number, desempate: (clip: number) => number) => {
+    const pares = lista.flatMap((x) => x.puntos.map((p, clip) => ({ clip, c: x.c, orden: x.orden, puntos: p })));
+    // Empates: el desempate, el clip que va antes y lo guardado más reciente (la lista llega de lo más nuevo a lo más viejo)
+    pares.sort((a, b) => b.puntos - a.puntos || desempate(a.clip) - desempate(b.clip) || a.clip - b.clip || a.orden - b.orden);
     for (const p of pares) {
       if (p.puntos < minimo || elegidos[p.clip] || usados.has(p.c.id)) continue;
       elegidos[p.clip] = p.c;
       usados.add(p.c.id);
     }
   };
-  repartir("toma", 0.0001); // primero lo que sí se parece…
-  repartir("imagen", 0.0001);
-  repartir("toma", 0); // …y las tomas que sobran, en los clips que quedaron libres
+  repartir(deTipo("toma"), 0, (clip) => mejorImagen[clip]);
+  repartir(imagenes, 0.0001, () => 0);
   return elegidos;
 }
