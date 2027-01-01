@@ -454,3 +454,18 @@ test("cancelado: NOVA dice lo que el editor reporta (qué tomas ya se habían co
   assert.equal(fraseDelDirector({ tipo: "cancelado", texto: "" }), "Cancelado: el video quedó como estaba.");
   assert.equal(fraseDelDirector({ tipo: "cancelado", texto: "Video cancelado: no se gastó ninguna toma con IA." }), "Video cancelado: no se gastó ninguna toma con IA.");
 });
+
+test("«solo una toma con IA, la última»: se respeta cuántas y dónde", async () => {
+  const { tomasPedidas, conLimiteDeTomas, pedidoConTomas } = await import("./nova-video");
+  const dicho = "Créame un video a partir de solamente imágenes y solamente la última imagen, es decir, la última toma, crearla con IA, solamente una toma, y que dure un minuto";
+  assert.deepEqual(tomasPedidas(dicho), { cuantas: 1, alFinal: true });
+  assert.deepEqual(tomasPedidas("un video con dos tomas con IA"), { cuantas: 2, alFinal: false });
+  assert.equal(tomasPedidas("un video de un minuto con tomas de inteligencia artificial"), null);
+  assert.equal(tomasPedidas("usa una toma de las que ya tengo guardadas"), null);
+  const armar = { tipo: "armar", tema: "x", clips: 8, segundosPorFoto: 7, textos: [], imagenes: [], cta: "", guion: "", conIa: false } as never;
+  const [a] = conLimiteDeTomas([armar], dicho) as unknown as { conIa: boolean; tomasMax: number; tomasAlFinal?: boolean }[];
+  assert.deepEqual([a.conIa, a.tomasMax, a.tomasAlFinal], [true, 1, true]);
+  assert.equal(pedidoConTomas("video de noticias de tecnología de un minuto", dicho), "video de noticias de tecnología de un minuto, solo 1 toma con IA, al final");
+  assert.deepEqual(tomasPedidas(pedidoConTomas("video de noticias", dicho)), { cuantas: 1, alFinal: true });
+  assert.equal(pedidoConTomas("video con una sola toma con IA al final", dicho), "video con una sola toma con IA al final");
+});

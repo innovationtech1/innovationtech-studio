@@ -357,6 +357,33 @@ export function conTomasGuardadas(acciones: Accion[], orden: string): Accion[] {
     });
 }
 
+// ---------- «Solo una toma con IA, la última» ----------
+// (1 ene 2027: Hector pidió «solamente imágenes y solo la última toma con IA, una sola» y el video salió con 4 tomas: 80 ¢ en vez de 20.)
+const CUANTAS: Record<string, number> = { un: 1, una: 1, uno: 1, "1": 1, dos: 2, "2": 2, tres: 3, "3": 3, cuatro: 4, "4": 4 };
+const N_TOMAS = /\b(una?|uno|1|dos|2|tres|3|cuatro|4)\s+(?:sola\s+|unica\s+|solas\s+)?tomas?\b|\btomas?\b[^.]{0,12}\b(una|1)\s+sola\b/;
+const ULTIMA_CON_IA = /\b(la\s+)?ultima\s+(imagen|foto|toma|escena)\b[^.]{0,50}\b(con ia|con inteligencia artificial|animad\w+|con movimiento)\b|\b(solo|solamente|unicamente)\s+la\s+ultima\s+(imagen|foto|toma|escena)\b/;
+const AL_FINAL = /\b(ultim\w+|al final|para cerrar|de cierre)\b/;
+export function tomasPedidas(texto: string): { cuantas: number; alFinal: boolean } | null {
+  const t = sinAcentos(texto);
+  if (pideTomasGuardadas(texto)) return null; // habla de las guardadas, no de cuántas generar
+  const m = N_TOMAS.exec(t);
+  const ultima = ULTIMA_CON_IA.test(t);
+  if (!m && !ultima) return null;
+  const cuantas = m ? (CUANTAS[m[1] ?? m[2]] ?? 1) : 1;
+  return { cuantas, alFinal: ultima || AL_FINAL.test(t) };
+}
+export function conLimiteDeTomas(acciones: Accion[], orden: string): Accion[] {
+  const p = tomasPedidas(orden);
+  if (!p) return acciones;
+  return acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas ? { ...a, conIa: true, tomasMax: p.cuantas, ...(p.alFinal ? { tomasAlFinal: true } : {}) } : a));
+}
+// Lo que la persona dijo de viva voz manda: si NOVA no lo puso en el pedido, se agrega con palabras que Studio reconoce
+export function pedidoConTomas(pedido: string, dicho: string): string {
+  const p = tomasPedidas(dicho);
+  if (!p || tomasPedidas(pedido)) return pedido;
+  return `${pedido.trim().replace(/[.\s]+$/, "")}, solo ${p.cuantas} ${p.cuantas === 1 ? "toma" : "tomas"} con IA${p.alFinal ? ", al final" : ""}`;
+}
+
 // Los videos que arma NOVA aprovechan solos las tomas guardadas que vayan con el video (lib/guardados.ts), sin gastar tomas
 export const conTomasSiSirven = (acciones: Accion[]): Accion[] => acciones.map((a) => (a.tipo === "armar" && !a.tomasGuardadas && !a.deGaleria ? { ...a, tomasSiSirven: true } : a));
 

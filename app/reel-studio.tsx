@@ -106,7 +106,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1475,7 +1475,7 @@ export default function ReelStudio({
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
-      const conLoPedido = conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden);
+      const conLoPedido = conLimiteDeTomas(conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden), orden);
       let acciones = deNova.current ? conTomasSiSirven(conLoPedido) : conLoPedido;
       // El guion de los videos de NOVA lo escribe un guionista aparte, dedicado solo a la voz en off (lib/guion-video.ts).
       // Si falla o tarda de más, el video sale con el guion que escribió el Director: nunca se queda sin voz por esto.
