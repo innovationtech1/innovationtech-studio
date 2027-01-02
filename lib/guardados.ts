@@ -31,9 +31,11 @@ export function parecido(a: Set<string>, b: Set<string>): number {
 //   guardadas tienen menos que ofrecer. Una toma de la que SÍ se sabe qué muestra y no tiene que ver con nada se deja fuera.
 // - minimoTomas: para cuando nadie pidió las tomas y NOVA las pone por su cuenta: solo las conocidas que se parecen al menos eso.
 //   (31 dic 2026: con tomas e imágenes pedidas a la vez, las imágenes llenaban todos los clips y no entraba ninguna toma.)
+// - maxTomas: cuántas tomas distintas caben todavía en el video (un video con más de 8 no se puede grabar): las demás
+//   no entran y esos clips van con imagen. (1 ene 2027: con 10 o 12 clips entraban más de 8 y el video se detenía.)
 // - Una imagen solo entra si de verdad tiene que ver con el clip: una foto que no viene al caso estorba más que una nueva.
 // - repetirTomas: «solo tomas, sin imágenes»: si las tomas no alcanzan para todos los clips, se repiten (la que más se parece y menos se ha usado).
-export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { minimoTomas?: number; repetirTomas?: boolean } = {}): (Candidato | null)[] {
+export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { minimoTomas?: number; repetirTomas?: boolean; maxTomas?: number } = {}): (Candidato | null)[] {
   const claves = clips.map(palabrasClave);
   const elegidos: (Candidato | null)[] = clips.map(() => null);
   const usados = new Set<string>();
@@ -45,24 +47,32 @@ export function elegirGuardados(clips: string[], candidatos: Candidato[], o: { m
   const imagenes = deTipo("imagen");
   // Lo mejor que las imágenes guardadas le ofrecen a cada clip
   const mejorImagen = clips.map((_, clip) => Math.max(0, ...imagenes.map((x) => x.puntos[clip])));
-  const repartir = (lista: typeof imagenes, minimo: (c: Candidato) => number, desempate: (clip: number) => number) => {
+  const tope = typeof o.maxTomas === "number" ? Math.max(0, o.maxTomas) : Infinity;
+  const repartir = (lista: typeof imagenes, minimo: (c: Candidato) => number, desempate: (clip: number) => number, limite = Infinity) => {
+    let puestos = 0;
     const pares = lista.flatMap((x) => x.puntos.map((p, clip) => ({ clip, c: x.c, orden: x.orden, puntos: p })));
     // Empates: el desempate, el clip que va antes y lo guardado más reciente (la lista llega de lo más nuevo a lo más viejo)
     pares.sort((a, b) => b.puntos - a.puntos || desempate(a.clip) - desempate(b.clip) || a.clip - b.clip || a.orden - b.orden);
     for (const p of pares) {
+      if (puestos >= limite) break;
       if (p.puntos < minimo(p.c) || elegidos[p.clip] || usados.has(p.c.id)) continue;
       elegidos[p.clip] = p.c;
       usados.add(p.c.id);
+      puestos++;
     }
   };
   const ALGO = 0.0001;
   const tomas = deTipo("toma").filter((x) => o.minimoTomas === undefined || x.c.conocida);
-  repartir(tomas, (c) => o.minimoTomas ?? (c.conocida ? ALGO : 0), (clip) => mejorImagen[clip]);
+  repartir(tomas, (c) => o.minimoTomas ?? (c.conocida ? ALGO : 0), (clip) => mejorImagen[clip], tope);
   repartir(imagenes, () => ALGO, () => 0);
-  if (o.repetirTomas && tomas.length) {
+  const todasLasTomas = tomas;
+  if (o.repetirTomas && tomas.length && tope > 0) {
     const usos = new Map<string, number>(tomas.map((x) => [x.c.id, elegidos.filter((e) => e?.id === x.c.id).length]));
     elegidos.forEach((e, clip) => {
       if (e) return;
+      // Ya están todas las tomas distintas que caben: se repiten solo esas
+      const yaPuestas = new Set(elegidos.filter((x) => x?.tipo === "toma").map((x) => x!.id));
+      const tomas = yaPuestas.size >= tope ? todasLasTomas.filter((x) => yaPuestas.has(x.c.id)) : todasLasTomas;
       const mejor = [...tomas].sort((a, b) => b.puntos[clip] - a.puntos[clip] || usos.get(a.c.id)! - usos.get(b.c.id)! || a.orden - b.orden)[0];
       // No la misma toma dos veces seguidas si hay otra
       const otra = tomas.length > 1 && elegidos[clip - 1]?.id === mejor.c.id ? [...tomas].filter((x) => x.c.id !== mejor.c.id).sort((a, b) => usos.get(a.c.id)! - usos.get(b.c.id)! || a.orden - b.orden)[0] : mejor;

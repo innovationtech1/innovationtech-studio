@@ -1601,7 +1601,10 @@ export default function ReelStudio({
     tomasYaPedidas.current = 0;
     deNova.current = true;
     void enviarOrden(pedida).then((entendida) => {
-      if (!entendida && deNova.current) avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
+      if (!entendida && deNova.current) {
+        avisarDirector({ tipo: "error", texto: "" }); // el detalle queda en la caja del Director
+        void fetch("/api/status?nova=no-entendida", { cache: "no-store" }).catch(() => {});
+      }
     });
     return true;
   };
@@ -1641,6 +1644,8 @@ export default function ReelStudio({
     if (!deNova.current || !error) return;
     grabaParaNova.current = false;
     avisarDirector({ tipo: "error", texto: error });
+    // Queda anotado por qué se detuvo un video pedido a NOVA (solo el texto del aviso), para poder revisarlo
+    void fetch(`/api/status?${new URLSearchParams({ nova: "error", m: error.replace(/[^\p{L}\p{N} .:,-]/gu, " ").trim().slice(0, 110), c: String(clipsRef.current.length), t: String(tomasDistintas(clipsRef.current)) })}`, { cache: "no-store" }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
@@ -1725,7 +1730,9 @@ export default function ReelStudio({
           const c = clipsRef.current.find((x) => x.id === id);
           return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
         };
-        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {});
+        // Un video lleva máximo 8 tomas distintas (con más no se puede grabar): cuentan las que ya tiene en otros clips
+        const maxTomas = Math.max(0, MAX_TOMAS - tomasDistintas(clipsRef.current.filter((c) => !g.clipIds.includes(c.id))));
+        const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, { maxTomas, ...(g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {}) });
         let puestas = 0;
         // Todo lo elegido se trae a la vez (antes era uno por uno); los cambios al video se aplican después, en orden
         const traidos = await Promise.all(

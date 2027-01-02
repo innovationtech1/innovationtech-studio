@@ -73,3 +73,17 @@ test("solo tomas: si no alcanzan para todos los clips se repiten, nunca la misma
   assert.equal(r.some((c, i) => i > 0 && c?.id === r[i - 1]?.id), false);
   assert.deepEqual(new Set(r.map((c) => c?.id)).size, 3);
 });
+
+test("elegirGuardados: no mete más tomas distintas de las que caben en el video", () => {
+  const tomas: Candidato[] = Array.from({ length: 12 }, (_, i) => ({ id: `t:${i}`, tipo: "toma", texto: `robot fabrica ${i}`, conocida: true }));
+  const clips = Array.from({ length: 12 }, () => "Robots en la fábrica. robot");
+  const r = elegirGuardados(clips, tomas, { maxTomas: 8 });
+  assert.equal(new Set(r.filter((x) => x?.tipo === "toma").map((x) => x!.id)).size, 8);
+  assert.equal(r.filter((x) => x === null).length, 4);
+  // «Solo tomas»: los clips que faltan repiten las 8 que ya entraron, sin sumar otra distinta
+  const soloTomas = elegirGuardados(clips, tomas, { maxTomas: 8, repetirTomas: true });
+  assert.equal(soloTomas.filter((x) => x === null).length, 0);
+  assert.equal(new Set(soloTomas.map((x) => x!.id)).size, 8);
+  // Sin lugar para tomas: ninguna
+  assert.equal(elegirGuardados(clips, tomas, { maxTomas: 0, repetirTomas: true }).filter((x) => x?.tipo === "toma").length, 0);
+});
