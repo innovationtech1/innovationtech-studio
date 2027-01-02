@@ -2345,6 +2345,7 @@ export const EN: Record<string, string> = {
   "Cambiarle algo en el editor": "Change something in the editor",
   "Verlo en el editor": "See it in the editor",
   "Editar a mano": "Edit by hand",
+  "Ya tienes el máximo de videos guardados. Abre «Editar a mano», borra uno que ya no uses y vuelve a intentarlo.": "You already have the maximum number of saved videos. Open “Edit by hand”, delete one you no longer use and try again.",
 };
 
 // Textos con números u otras partes que cambian

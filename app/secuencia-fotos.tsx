@@ -7,6 +7,7 @@
 
 import { confirmar } from "@/lib/confirmar";
 import { musicaParaTema } from "@/lib/music";
+import VideoEnCurso from "./video-en-curso";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Clapperboard, Download, Images, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Brand, brandContext, brandVisual } from "@/lib/brand";
@@ -56,11 +57,13 @@ export default function SecuenciaFotos({
   brand,
   onImages,
   onHacerVideo,
+  onEditor,
 }: {
   settings: Settings;
   brand: Brand;
   onImages: (items: Item[]) => void;
   onHacerVideo: (s: SecuenciaParaVideo) => void;
+  onEditor?: () => void; // abre el editor a mano (para cambiarle algo al video ya hecho)
 }) {
   const [actual, setActual] = usePersistentState<Actual>("secuencia:actual", VACIA);
   const [cantidad, setCantidad] = usePersistentState("secuencia:cantidad", 5);
@@ -265,12 +268,14 @@ export default function SecuenciaFotos({
     setDetalle(null);
   }
 
+  const [pedido, setPedido] = useState(0);
   function hacerVideo() {
     if (listas.fotos.length < MIN_FOTOS_VIDEO) return setError("Crea al menos 2 fotos para hacer el video.");
     // auto: NOVA escribe el guion, graba la voz y arma el video sola; la música sale de lo que trata la historia
     const titulo = tema.trim() || actual.titulo;
     const musica = musicaParaTema(`${titulo}. ${listas.momentos.join(". ")}`);
-    onHacerVideo({ tema: titulo, momentos: listas.momentos, fotos: listas.fotos, formato, auto: true, ...(musica ? { musica } : {}) });
+    setPedido((p) => p + 1); // el video se hace aquí mismo: abajo se ve cómo va y el resultado
+    onHacerVideo({ tema: titulo, momentos: listas.momentos, fotos: listas.fotos, formato, auto: true, nuevo: true, ...(musica ? { musica } : {}) });
   }
 
   const enCurso = !!ocupado;
@@ -441,6 +446,7 @@ export default function SecuenciaFotos({
           ) : (
             <p className="muted">NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola. Después lo puedes cambiar en el editor.</p>
           )}
+          <VideoEnCurso n={pedido} onEditor={onEditor ?? (() => {})} onReintentar={hacerVideo} />
         </div>
       )}
     </section>

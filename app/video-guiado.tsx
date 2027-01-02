@@ -9,10 +9,10 @@ import { confirmar } from "@/lib/confirmar";
 import { PLANTILLAS_VIDEO, plantillaDe } from "@/lib/plantillas-video";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import MiniaturaToma from "./miniatura-toma";
-import { escucharGuiado } from "@/lib/puente-guiado";
+import VideoEnCurso from "./video-en-curso";
 import { useLeerEnVoz } from "./leer-en-voz";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Download, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react";
 import { tr } from "@/lib/i18n";
 import { deleteFile, getFile, putFile, toBlob } from "@/lib/media-store";
 import { usePersistentState } from "@/lib/persist";
@@ -310,20 +310,8 @@ export default function VideoGuiado({
     if (alPaso3) void ver();
   }
 
-  // «Crear mi video»: el editor lo hace oculto y aquí se ve cómo va y el video terminado (lib/puente-guiado.ts)
-  const [haciendo, setHaciendo] = useState<{ estado: "trabajando"; texto: string; progreso?: number } | { estado: "listo"; url: string; nombre: string; segundos: number } | { estado: "fallo"; texto: string } | null>(null);
-  useEffect(
-    () =>
-      escucharGuiado((e) =>
-        setHaciendo((h) => {
-          if (!h || h.estado !== "trabajando") return h; // solo mientras este recorrido espera su video
-          if (e.tipo === "avance") return { estado: "trabajando", texto: e.texto, ...(e.progreso !== undefined ? { progreso: e.progreso } : {}) };
-          if (e.tipo === "video") return { estado: "listo", url: e.url, nombre: e.nombre, segundos: e.segundos };
-          return { estado: "fallo", texto: e.texto };
-        }),
-      ),
-    [],
-  );
+  // «Crear mi video»: el editor lo hace oculto y aquí se ve cómo va y el video terminado (app/video-en-curso.tsx)
+  const [pedido, setPedido] = useState(0); // 0 = nada pedido en automático
   // La voz y la música elegidas en sus fases (se recuerdan para el siguiente video)
   const [opciones, setOpciones] = usePersistentState<{ conVoz: boolean; voz: string; conMusica: boolean; estilo: string }>("guiado:opciones", { conVoz: true, voz: "", conMusica: true, estilo: "" });
   const musicaSola = musicaParaTema(`${estado.tema}. ${estado.fotos.map((f) => estado.lineas[f.id] ?? "").join(". ")}`);
@@ -349,7 +337,7 @@ export default function VideoGuiado({
       ...(opciones.conMusica ? (opciones.estilo || (!plantilla && musicaSola) ? { musica: opciones.estilo || musicaSola! } : {}) : { musica: false as const }),
       ...(auto ? { auto: true } : {}),
     });
-    setHaciendo(auto ? { estado: "trabajando", texto: tr("Empezando tu video…") } : null);
+    setPedido((p) => (auto ? p + 1 : 0));
     cambiar((e) => ({ ...e, paso: PASO_LISTO })); // las fotos se conservan aquí por si el editor no las tomó
   }
 
@@ -602,7 +590,7 @@ export default function VideoGuiado({
 
       {estado.paso === PASO_LISTO && (
         <div className="guiado-listo">
-          {!haciendo && (
+          {pedido === 0 && (
             <>
               <p>Tus fotos ya están en el editor. Ahí NOVA escribe el guion y graba la voz, y puedes cambiar lo que quieras.</p>
               <div className="actions">
@@ -615,48 +603,7 @@ export default function VideoGuiado({
               </div>
             </>
           )}
-          {haciendo?.estado === "trabajando" && (
-            <div className="guiado-haciendo" role="status" aria-live="polite">
-              <p>
-                <Loader2 size={16} className="spin" aria-hidden /> <strong>{haciendo.texto}</strong>
-              </p>
-              <div className="guiado-avance" aria-hidden>
-                <span style={{ width: `${Math.round((haciendo.progreso ?? 0) * 100)}%` }} className={haciendo.progreso === undefined ? "sin-medida" : ""} />
-              </div>
-              <p className="muted">Escribo el guion, grabo la voz y armo el video. No cierres esta pestaña; tarda uno o dos minutos.</p>
-            </div>
-          )}
-          {haciendo?.estado === "listo" && (
-            <div className="guiado-resultado">
-              <p>
-                <strong>Tu video está listo.</strong> <span data-no-translate>({haciendo.segundos} s)</span> También quedó guardado en «Tus videos».
-              </p>
-              <video src={haciendo.url} controls playsInline />
-              <div className="actions">
-                <a className="btn" href={haciendo.url} download={haciendo.nombre}>
-                  <Download size={16} aria-hidden /> Descargar video
-                </a>
-                <button className="btn ghost" onClick={onEditor}>
-                  Cambiarle algo en el editor
-                </button>
-              </div>
-            </div>
-          )}
-          {haciendo?.estado === "fallo" && (
-            <div className="guiado-resultado">
-              <p className="error" role="alert">
-                {haciendo.texto}
-              </p>
-              <div className="actions">
-                <button className="btn" onClick={() => armar(true)}>
-                  Intentar otra vez
-                </button>
-                <button className="btn ghost" onClick={onEditor}>
-                  Verlo en el editor
-                </button>
-              </div>
-            </div>
-          )}
+          <VideoEnCurso n={pedido} onEditor={onEditor} onReintentar={() => armar(true)} />
         </div>
       )}
 

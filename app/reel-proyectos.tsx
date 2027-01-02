@@ -7,6 +7,7 @@ import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import ReelStudio from "./reel-studio";
 import { MAX_PROYECTOS, borrarProyecto, cambiarA, crearProyecto, leerProyectos, renombrarProyecto, videosDeOtros, type Proyecto } from "@/lib/proyectos";
 import { deleteFile } from "@/lib/media-store";
+import { avisarGuiado } from "@/lib/puente-guiado";
 import { decidirEntrada, limpiarEntrante, tieneContenido, type SecuenciaEntrante } from "@/lib/secuencia-video";
 
 type Props = Omit<ComponentProps<typeof ReelStudio>, "videosDeOtros" | "onOcupado" | "onSubiendoDrive">;
@@ -60,7 +61,11 @@ export default function ReelProyectos(props: Props) {
       /* sin almacenamiento */
     }
     const d = decidirEntrada({ hayContenido: hay, proyectos: cuantos, max: MAX_PROYECTOS, quiereNuevo: s.nuevo });
-    if (d.preguntar) setPregunta({ s, puedeNuevo: d.puedeNuevo });
+    if (d.preguntar) {
+      setPregunta({ s, puedeNuevo: d.puedeNuevo });
+      // Pedido en automático desde otra pantalla: allá no se ve esta pregunta, así que se dice qué pasa
+      if (s.auto) avisarGuiado({ tipo: "error", texto: tr("Ya tienes el máximo de videos guardados. Abre «Editar a mano», borra uno que ya no uses y vuelve a intentarlo.") });
+    }
     else if (d.crearNuevo) {
       setPregunta(null);
       crearCon({ s, puedeNuevo: true }); // el creador guiado: su propio video; el abierto queda guardado
