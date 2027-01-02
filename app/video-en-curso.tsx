@@ -51,7 +51,7 @@ export default function VideoEnCurso({ n, onEditor, onReintentar }: { n: number;
             <Download size={16} aria-hidden /> Descargar video
           </a>
           <button className="btn ghost" onClick={onEditor}>
-            Cambiarle algo en el editor
+            Mejorar este video
           </button>
         </div>
       </div>
@@ -66,7 +66,7 @@ export default function VideoEnCurso({ n, onEditor, onReintentar }: { n: number;
           Intentar otra vez
         </button>
         <button className="btn ghost" onClick={onEditor}>
-          Verlo en el editor
+          Abrirlo en «Mejorar mi video»
         </button>
       </div>
     </div>
