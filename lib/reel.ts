@@ -98,7 +98,8 @@ async function loadClip(src: string, conSonido = false): Promise<HTMLVideoElemen
   let url = src;
   let bajado = false;
   if (!src.startsWith("blob:") && !src.startsWith("data:")) {
-    const res = await fetch(src).catch(() => null);
+    // Sin caché: si ese enlace ya se mostró como miniatura, el navegador guardó una copia sin permiso de lectura y con ella falla
+    const res = await fetch(src, { cache: "no-store" }).catch(() => null);
     if (!res || !res.ok) throw new Error("No se pudo cargar una toma con IA (quizá el enlace ya caducó).");
     url = URL.createObjectURL(await res.blob());
     bajado = true;

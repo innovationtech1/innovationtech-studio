@@ -228,7 +228,7 @@ export default function VideoGuiado({
     let paso = "bajar";
     let detalle = "";
     try {
-      const res = await fetch(t.clipUrl);
+      const res = await fetch(t.clipUrl, { cache: "no-store" }); // sin caché: la miniatura ya la pidió sin permiso de lectura y esa copia no sirve aquí
       detalle = String(res.status);
       if (!res.ok) throw new Error("toma");
       const blob = await res.blob();
