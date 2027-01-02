@@ -2376,6 +2376,7 @@ export const EN: Record<string, string> = {
   "Quita el último clip": "Remove the last clip",
   "Que el cierre diga «Visítanos»": "Make the ending say “Visit us”",
   "Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».": "Done, it's noted. You'll see the changes when you tap “Update my video”.",
+  " Elige cuál quieres abrir para mejorarlo.": " Choose which one to open and improve.",
 };
 
 // Textos con números u otras partes que cambian
