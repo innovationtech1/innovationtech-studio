@@ -66,3 +66,11 @@ test("partesPara: dudas comunes desde Textos llegan a su parte", () => {
   assert.deepEqual(desdeTextos("quiero cambiar la voz"), ["inicio", "textos", "videos"]);
   assert.deepEqual(desdeTextos("ponle subtítulos"), ["inicio", "textos", "videos"]);
 });
+
+test("manual: el aviso de la Galería por el ajuste del navegador trae cómo arreglarlo", () => {
+  for (const pregunta of ["me sale un aviso de que no se pudo guardar en la galería", "algunos archivos de mi nube no se pudieron copiar", "se borra mi galería al cerrar Chrome"]) {
+    const m = manualPara({ pregunta, minimo: true });
+    assert.match(m, /chrome:\/\/settings\/content\/siteData/, pregunta);
+    assert.match(m, /Nunca le digas que borre los datos del sitio/, pregunta);
+  }
+});

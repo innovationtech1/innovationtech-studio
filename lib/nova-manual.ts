@@ -7,10 +7,10 @@ import { MAX_TOMAS } from "./linea-tiempo";
 import { DEFAULT_CONFIG } from "./plans";
 import { textoDePlanes } from "./planes-tabla";
 
-export type ParteManual = "inicio" | "textos" | "imagenes" | "editor" | "videos" | "compartir" | "galeria" | "planes" | "fallas";
+export type ParteManual = "inicio" | "textos" | "imagenes" | "editor" | "videos" | "compartir" | "galeria" | "planes" | "fallas" | "guardado";
 
 // En este orden se arma el manual completo y se entregan las partes
-const ORDEN: ParteManual[] = ["inicio", "textos", "imagenes", "editor", "videos", "compartir", "galeria", "planes", "fallas"];
+const ORDEN: ParteManual[] = ["inicio", "textos", "imagenes", "editor", "videos", "compartir", "galeria", "planes", "fallas", "guardado"];
 
 export const PARTES_MANUAL: Record<ParteManual, string> = {
   inicio: `Studio tiene estas secciones en el menú: Textos, Imágenes, Editor, Videos, Galería, Mi marca y Configuración. «Mi cuenta» muestra el plan, lo usado del mes, los paquetes y los pagos; junto a ella, «Planes» muestra en tablas qué incluye cada plan. El botón «English / Español» de arriba cambia el idioma de la app.`,
@@ -71,10 +71,14 @@ Si sales mientras se generan, al volver toca «Generar con IA» y se retoman sin
 - «Esta herramienta es del plan Pro»: en Prueba o Básico, toca «Mejorar a Pro».
 - La IA no respondió o tardó: toca «Intentar otra vez» u «Otra respuesta».
 - Algo más: recargar la página suele arreglarlo; si no, escribe al equipo de InnovationTECH.`,
+
+  // Solo viaja cuando preguntan por esto (como la de planes): el manual de siempre no crece
+  guardado: `SI LA GALERÍA NO GUARDA O SE BORRA
+Cuando la Galería dice «No se pudo guardar en la galería» o «Algunos archivos de tu nube no se pudieron copiar a este dispositivo», o un video se detiene antes de guardarse, aunque al disco le sobra espacio: casi siempre el navegador le está dando muy poco espacio a Studio. No se pierde nada: lo guardado sigue en la nube de su cuenta. Qué revisar, en este orden: (1) Que no sea una ventana de incógnito o de invitado: usar una ventana normal. (2) En Chrome, el ajuste «Borrar los datos que los sitios guardaron en tu dispositivo al cerrar todas las ventanas» (en inglés «Delete data sites have saved to your device when you close all windows»): con él encendido Studio solo puede guardar unos 300 MB, y además al cerrar el navegador se borra la galería del aparato y hay que iniciar sesión otra vez (esa es la pista). Se cambia en Configuración → Privacidad y seguridad → Configuración de sitios → Datos de sitios en el dispositivo, o escribiendo chrome://settings/content/siteData en la barra de direcciones: elegir «Permitir que los sitios guarden datos en tu dispositivo», o dejarlo y agregar studio.innovationtechone.com a los sitios que siempre pueden guardar datos. Después recargar Studio: la Galería vuelve a bajar todo de la nube. Edge y otros navegadores tienen un ajuste parecido en Privacidad. (3) Si sigue igual, abrir Studio en otro navegador para comparar. Nunca le digas que borre los datos del sitio: perdería lo que solo está en ese aparato.`,
 };
 
 // El manual completo no lleva la tabla de planes (lo alarga mucho): esa parte solo viaja cuando preguntan por planes
-export const MANUAL_STUDIO = ORDEN.filter((p) => p !== "planes").map((p) => PARTES_MANUAL[p]).join("\n\n");
+export const MANUAL_STUDIO = ORDEN.filter((p) => p !== "planes" && p !== "guardado").map((p) => PARTES_MANUAL[p]).join("\n\n");
 
 // Cómo se llama cada parte en la pantalla (para el índice de lo que no va)
 const NOMBRE: Record<Exclude<ParteManual, "inicio">, string> = {
@@ -86,6 +90,7 @@ const NOMBRE: Record<Exclude<ParteManual, "inicio">, string> = {
   galeria: "Galería, Mi marca y Configuración",
   planes: "Planes y lo que incluye NOVA",
   fallas: "Si algo falla",
+  guardado: "Si la Galería no guarda o se borra",
 };
 
 // La sección donde está la persona (lib/nova-flotante.ts: «Videos → Editor avanzado», «Mi marca»…) → su parte
@@ -110,6 +115,7 @@ const CLAVES: Record<Exclude<ParteManual, "inicio">, RegExp> = {
   galeria: /\b(galeria|gallery|mi marca|brand|logos?|configuracion|settings|colores|colors)\b/,
   planes: /\b(plan(es|s)?|precios?|cuesta\w*|cuanto vale|costos?|basico|suscripci\w*|incluye\w*|minutos?|pricing|prices?|subscription|included?|minutes?)\b/,
   fallas: /\b(error(es)?|fall[ao]\w*|no funciona|no sirve|no puedo|no me deja|no abre|no carga|no sale|limites?|limits?|tarda\w*|not working|doesn'?t work|can'?t|cannot)\b/,
+  guardado: /(no se pudo guardar|no se pudieron copiar|no (me |se )?guarda\w*|se (me )?borr\w*|almacenamiento|sin espacio|poco espacio|disco lleno|incognito|datos del sitio|cerrar (el navegador|chrome)|couldn'?t save|could not be copied|storage|incognito|site data)/,
 };
 
 // Duda de uso: en la plática por voz, solo entonces vale la pena mandar la parte de la sección abierta
@@ -138,7 +144,7 @@ export function partesPara(o: { seccion?: string | null; pregunta?: string }): P
 }
 
 function conIndice(partes: ParteManual[]): string {
-  const faltan = ORDEN.filter((p): p is Exclude<ParteManual, "inicio"> => p !== "inicio" && p !== "planes" && !partes.includes(p)).map((p) => NOMBRE[p]);
+  const faltan = ORDEN.filter((p): p is Exclude<ParteManual, "inicio"> => p !== "inicio" && p !== "planes" && p !== "guardado" && !partes.includes(p)).map((p) => NOMBRE[p]);
   const texto = partes.map((p) => PARTES_MANUAL[p]).join("\n\n");
   if (!faltan.length) return texto;
   return `${texto}\n\nNo tienes aquí el detalle de: ${faltan.join(", ")}. Si te preguntan por una de ellas, di lo que sabes del inicio y pídele que abra esa sección y te pregunte ahí, sin inventar pasos.`;

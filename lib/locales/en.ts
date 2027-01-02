@@ -2298,6 +2298,8 @@ export const EN: Record<string, string> = {
   "Toca las tomas que quieras, una por una. Son tus tomas ya guardadas: usarlas no gasta tomas de tu plan.": "Tap the shots you want, one by one. These are your saved shots: using them doesn't spend shots from your plan.",
   "Toma con IA guardada: ya sale animada": "Saved AI shot: it's already animated",
   "No pude abrir esa toma. Cierra y vuelve a abrir la lista e intenta de nuevo.": "I couldn't open that shot. Close and reopen the list and try again.",
+  "Algunos archivos de tu nube no se pudieron copiar a este dispositivo. No se perdió nada: siguen a salvo en la nube. Si al disco le sobra espacio, es un ajuste del navegador: pregúntale a NOVA cómo arreglarlo.": "Some files from your cloud could not be copied to this device. Nothing was lost: they are still safe in the cloud. If the disk has plenty of space, it is a browser setting: ask NOVA how to fix it.",
+  "No se pudo guardar en la galería: el navegador no dejó guardar más en este dispositivo. Pasa en una ventana de incógnito, cuando al disco le queda poco espacio o por un ajuste del navegador que borra los datos al cerrarlo: pregúntale a NOVA cómo arreglarlo. Descarga lo que quieras conservar.": "Couldn't save to the gallery: the browser didn't allow saving more on this device. It happens in an incognito window, when the disk is almost full, or because of a browser setting that deletes data when you close it: ask NOVA how to fix it. Download anything you want to keep.",
 };
 
 // Textos con números u otras partes que cambian
