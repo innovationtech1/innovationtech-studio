@@ -8,7 +8,8 @@ export type IdeaFoto = { momento: string; prompt: string };
 
 export const MIN_FOTOS = 3;
 export const MAX_FOTOS = 8;
-export const DURACIONES_SECUENCIA = [10, 15, 20, 30] as const;
+// 45 y 60 s (1 ene 2027, pedido de Hector): la voz de NOVA ya no se queda en 30 segundos
+export const DURACIONES_SECUENCIA = [10, 15, 20, 30, 45, 60] as const;
 export const MAX_MOMENTO = 80; // largo máximo de cada momento (etiqueta corta en español)
 const MAX_PALABRAS_PROMPT = 60;
 

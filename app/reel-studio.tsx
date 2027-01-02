@@ -90,7 +90,6 @@ import { esperarEnFondo, siguienteEspera, terminado, textoEstado, type TrabajoVi
 import { consultarTomas, misTomas, pedirTomas, prepararFoto, subirFoto, type TomaMia } from "@/lib/video-ia-cliente";
 import { elegirGuardados, type Candidato } from "@/lib/guardados";
 import { esCambioAlGuion, guionGrafico, ordenConCambio, resumenGuionGrafico, textoGuionGrafico } from "@/lib/guion-grafico";
-import { DURACIONES_SECUENCIA } from "@/lib/secuencia";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import {
   clipsDeSecuencia,
@@ -101,6 +100,7 @@ import {
   textoConfirmarVoz,
   type DuracionSecuencia,
   type SecuenciaEntrante,
+  duracionesPara,
 } from "@/lib/secuencia-video";
 import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
@@ -174,6 +174,7 @@ export default function ReelStudio({
   const [format, setFormat] = usePersistentState<ReelFormat>("reel:formato", "9:16");
   // Las secciones del editor van en pestañas: se ve una a la vez y la última abierta se recuerda
   const [seccion, setSeccion] = usePersistentState<"clips" | "voz" | "musica" | "marca" | "formato">("reel:seccion", "clips");
+  const [aMano, setAMano] = usePersistentState("reel:a-mano", false); // el editor a mano, cerrado al inicio
   const [guardados, setClips] = usePersistentState<Clip[]>(
     "reel:escenas-datos",
     clipsIniciales(),
@@ -1987,7 +1988,7 @@ export default function ReelStudio({
       </div>
       <label htmlFor="nova-duracion" style={{ margin: 0 }}>Duración de la voz</label>
       <div className="seg" id="nova-duracion" role="radiogroup" aria-label="Duración de la voz">
-        {DURACIONES_SECUENCIA.map((d) => (
+        {duracionesPara(clips.filter((c) => c.tipo === "foto" && !!c.image).length).map((d) => (
           <button key={d} role="radio" aria-checked={segNova === d} className={segNova === d ? "active" : ""} disabled={!!busy || faseNova === "escribiendo"} onClick={() => cambiarDuracionNova(d)} data-no-translate>
             {d} s
           </button>
@@ -2390,8 +2391,14 @@ export default function ReelStudio({
 
       {tarjetaDeNova}
 
+      {/* Vista sencilla: arriba se le pide el video a la IA y abajo se ve y se descarga. El editor a mano (clips, voz,
+          música, marca y formato) se abre con este botón; la elección se recuerda en el aparato. */}
+      <button type="button" className="btn ghost small reel-a-mano" aria-expanded={aMano} onClick={() => setAMano(!aMano)}>
+        <Clapperboard size={16} aria-hidden /> {aMano ? "Ocultar el editor" : "Editar a mano: clips, voz, música, marca y formato"}
+      </button>
+
       {/* Secciones en pestañas: barra lateral en computadora, fila arriba en celular */}
-      <div className="reel-cuerpo">
+      <div className="reel-cuerpo" style={aMano ? undefined : { display: "none" }}>
       <div className="tool-tabs" role="tablist" aria-label="Secciones del video">
         {(
           [
@@ -2471,8 +2478,9 @@ export default function ReelStudio({
         </div>
       )}
       <div className="lt-barra">
-        <span className={`lt-tiempo${total > MAX_VIDEO ? " pasado" : ""}`} data-no-translate aria-label={`${formatoTiempo(total)} / ${formatoTiempo(MAX_VIDEO)}`}>
-          {formatoTiempo(total)} / {formatoTiempo(MAX_VIDEO)}
+        {/* Cuánto dura el video armado y el máximo permitido: con su nombre, para que no sea un número suelto */}
+        <span className={`lt-tiempo${total > MAX_VIDEO ? " pasado" : ""}`} title="Lo que dura tu video ahora y lo máximo que puede durar">
+          Duración del video: <b data-no-translate>{formatoTiempo(total)}</b> de <b data-no-translate>{formatoTiempo(MAX_VIDEO)}</b> máximo
         </span>
         <button className="btn ghost small" disabled={!!busy || pasos.atras === 0} onClick={() => pasoHistorial(deshacer)}>
           <Undo2 size={15} aria-hidden /> Deshacer

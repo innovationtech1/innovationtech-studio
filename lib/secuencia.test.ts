@@ -35,7 +35,7 @@ test("ESTILOS_FOTO: los cuatro estilos con su nombre en español y un sufijo en 
   }
   assert.equal(MIN_FOTOS, 3);
   assert.equal(MAX_FOTOS, 8);
-  assert.deepEqual([...DURACIONES_SECUENCIA], [10, 15, 20, 30]);
+  assert.deepEqual([...DURACIONES_SECUENCIA], [10, 15, 20, 30, 45, 60]);
 });
 
 // ---------- Prompt de la secuencia ----------
@@ -167,4 +167,13 @@ test("promptGuion: con plantilla agrega el tono del giro; sin ella queda el tono
   assert.match(con, /Antojable y cálido/);
   assert.doesNotMatch(con, /Tono cálido y profesional/);
   assert.match(promptGuion(base), /Tono cálido y profesional/);
+});
+
+test("duraciones que se ofrecen según las fotos: con pocas fotos no se ofrece una voz más larga que el video", async () => {
+  const { duracionesPara } = await import("./secuencia-video");
+  assert.deepEqual(duracionesPara(3), [10, 15, 20, 30, 45]);
+  assert.deepEqual(duracionesPara(4), [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual(duracionesPara(8), [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual(duracionesPara(1), [10, 15]);
+  assert.deepEqual(duracionesPara(0), [10, 15, 20, 30, 45, 60]);
 });

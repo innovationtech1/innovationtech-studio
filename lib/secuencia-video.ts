@@ -27,6 +27,13 @@ export function duracionParaFotos(n: number): DuracionSecuencia {
   });
 }
 
+// Las duraciones que sí se pueden llenar con esas fotos: cada foto dura a lo más 15 s, así que con 3 fotos no se
+// ofrece 60 s (la voz duraría más que el video y se cortaría). Sin fotos (o con un número raro) se ofrecen todas.
+export function duracionesPara(nFotos: number): DuracionSecuencia[] {
+  if (!(nFotos > 0)) return [...DURACIONES_SECUENCIA];
+  return DURACIONES_SECUENCIA.filter((d) => d / nFotos <= MAX_FOTO);
+}
+
 // Segundos de cada foto (con un decimal), dentro de lo que acepta un clip (1.5 a 15)
 export function segundosPorFoto(total: number, n: number): number {
   if (!(n > 0)) return MAX_FOTO;
