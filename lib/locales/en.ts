@@ -2353,6 +2353,21 @@ export const EN: Record<string, string> = {
   "Son gratis, salvo donde dice. Al final toca «Actualizar mi video».": "They're free, except where noted. When you're done, tap “Update my video”.",
   "Actualizar mi video": "Update my video",
   "Ya tienes el máximo de videos guardados. Abre «Mejorar mi video», borra uno que ya no uses y vuelve a intentarlo.": "You already have the maximum number of saved videos. Open “Improve my video”, delete one you no longer use and try again.",
+  "Filtro de color": "Colour filter",
+  "Sin filtro": "No filter",
+  "Cinematográfico": "Cinematic",
+  "Blanco y negro": "Black and white",
+  "Retro": "Retro",
+  "Los colores como son.": "Colours as they are.",
+  "Sombras azuladas y orillas oscuras, como película.": "Bluish shadows and dark edges, like film.",
+  "Tonos dorados: comida, atardeceres, gente.": "Golden tones: food, sunsets, people.",
+  "Tonos azules: tecnología, noche, agua.": "Blue tones: technology, night, water.",
+  "Sin color, con las orillas un poco oscuras.": "No colour, with slightly dark edges.",
+  "Color deslavado y sepia, como foto antigua.": "Faded, sepia colour, like an old photo.",
+  "Más oscuro y con mucho contraste en las orillas.": "Darker, with strong contrast at the edges.",
+  "Quité el filtro de color.": "I removed the colour filter.",
+  "Puse el filtro de color.": "I applied the colour filter.",
+  "Toca «Actualizar mi video» para verlo.": "Tap “Update my video” to see it.",
 };
 
 // Textos con números u otras partes que cambian

@@ -7,6 +7,7 @@ import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import MiniaturaToma from "./miniatura-toma";
 import { CAMBIOS_RAPIDOS, type CambioRapido } from "@/lib/cambios-rapidos";
+import { FILTROS, type IdFiltro } from "@/lib/filtros-video";
 import { avisarGuiado } from "@/lib/puente-guiado";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -406,6 +407,7 @@ export default function ReelStudio({
   const subEstilo = limpiarEstiloSub(subEstiloGuardado);
   const subPos = limpiarPosSub(subPosGuardada);
   const [script, setScript] = usePersistentState("reel:guion", "");
+  const [filtro, setFiltro] = usePersistentState<IdFiltro>("reel:filtro", "ninguno"); // el look de color de este video
   const [musicOn, setMusicOn] = usePersistentState("reel:musica", true);
   const [musicStyle, setMusicStyle] = usePersistentState<MusicStyleId>("reel:musica-estilo", "pop");
   const [musicSeed, setMusicSeed] = usePersistentState("reel:musica-version", 1);
@@ -929,6 +931,7 @@ export default function ReelStudio({
       // Con «Mi canción» elegida pero sin archivo, se usa la música compuesta por la app
       music: musicOn ? { style: musicStyle, seed: musicSeed, volume: musicVolume, song: musicSource === "library" ? songId : undefined, propia: conCancionPropia ? urlCancion : undefined } : null,
       efectos: efectosDe(lista),
+      filtro,
     };
   }
   const opcionesAhora = useRef(opcionesReel);
@@ -1689,6 +1692,14 @@ export default function ReelStudio({
     setRevision({ hallazgos, seguir });
     setTimeout(() => aLaVista(tarjetaRevision.current), 50);
   };
+
+  // El filtro de color se ve al actualizar el video (o en la vista previa)
+  function ponerFiltro(id: IdFiltro) {
+    if (busy || id === filtro) return;
+    setFiltro(id);
+    setError("");
+    setResultadoDir({ mensaje: tr(id === "ninguno" ? "Quité el filtro de color." : "Puse el filtro de color."), hecho: [tr("Toca «Actualizar mi video» para verlo.")], avisos: [] });
+  }
 
   // Un cambio rápido: la orden ya viene hecha, así que se aplica sin pasar por la IA. Si gasta algo (una voz), pregunta antes.
   function aplicarRapido(c: CambioRapido) {
@@ -2667,6 +2678,16 @@ export default function ReelStudio({
             <Sparkles size={17} aria-hidden />
             <strong>Mejora tu video con un toque</strong>
             <span className="muted">Son gratis, salvo donde dice. Al final toca «Actualizar mi video».</span>
+          </div>
+          <div className="rapidos-grupo">
+            <span className="rapidos-nombre">Filtro de color</span>
+            <div className="guiado-chips" role="radiogroup" aria-label={tr("Filtro de color")}>
+              {FILTROS.map((f) => (
+                <button key={f.id} type="button" role="radio" aria-checked={filtro === f.id} className={filtro === f.id ? "active" : ""} disabled={!!busy} title={tr(f.ayuda)} onClick={() => ponerFiltro(f.id)}>
+                  {f.nombre}
+                </button>
+              ))}
+            </div>
           </div>
           {CAMBIOS_RAPIDOS.map((g) => (
             <div key={g.id} className="rapidos-grupo">

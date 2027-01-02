@@ -1,3 +1,4 @@
+import { pintarFiltro } from "./filtros-video";
 import { cuesFromWords, drawCue, wordsDeVoz } from "./captions";
 import { movimientoFoto } from "./movimiento-foto";
 import { type EstiloSub, type PosSub, ajustesDeEstilo, centroDeSub, limpiarEstiloSub, limpiarPosSub } from "./subtitulos-estilo";
@@ -37,6 +38,7 @@ export type ReelOptions = {
   voice?: string; // data URL de audio opcional
   subtitles?: { script: string; highlight: string; estilo?: EstiloSub; pos?: PosSub } | null; // subtítulos de la voz en off, al ritmo de sus pausas reales
   music?: { style: MusicStyleId; seed: number; volume: number; song?: string; propia?: string } | null; // música de fondo (song: canción de la biblioteca; propia: enlace local de una canción subida)
+  filtro?: string; // filtro de color de todo el video (lib/filtros-video.ts); sin dato, los colores como son
   onStatus?: (msg: string) => void;
   onProgress?: (fraction: number) => void;
   previewCanvas?: HTMLCanvasElement; // para ver el reel mientras se graba
@@ -520,6 +522,7 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
           acento: o.accent,
         });
       } else scene(i, local / per);
+      pintarFiltro(ctx, W, H, o.filtro); // el look del video, debajo de los textos, el logo y los subtítulos
       const fadeOut = local > per - fade ? 1 - (local - (per - fade)) / fade : 1;
       ctx.save();
       ctx.globalAlpha = fadeOut;
