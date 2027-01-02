@@ -257,12 +257,13 @@ export default function Home() {
   // NOVA flotante: el chat abierto encima de la sección donde está la persona
   const [novaPanel, setNovaPanel] = useState(false);
   // Pestaña Videos: «Crear video con NOVA» (camino guiado), el editor avanzado o «Secuencia de fotos»
-  const [videoMode, setVideoMode] = usePersistentState<"guiado" | "video" | "secuencia">("video:modo", "guiado");
+  const [videoMode, setVideoMode] = usePersistentState<"guiado" | "video" | "secuencia">("video:modo-2", "guiado");
   // Fotos de la secuencia que van al Creador de Reels con «Hacer el video con NOVA» (n cambia en cada envío)
-  const [secuenciaVideo, setSecuenciaVideo] = useState<(SecuenciaParaVideo & { n: number }) | null>(null);
+  const [secuenciaVideo, setSecuenciaVideo] = useState<(SecuenciaParaVideo & { n: number; aqui?: boolean }) | null>(null);
   // Lo que llega al Creador de Reels desde otra sección (o desde la secuencia) abre «Video»
   useEffect(() => {
-    if (handoff || reelTopic || sceneUpdate || secuenciaVideo) setVideoMode("video");
+    // El camino por fases en automático se queda en su pantalla: el editor trabaja oculto y le avisa cuando el video está listo
+    if (handoff || reelTopic || sceneUpdate || (secuenciaVideo && !secuenciaVideo.aqui)) setVideoMode("video");
   }, [handoff, reelTopic, sceneUpdate, secuenciaVideo, setVideoMode]);
   const [ready, setReady] = useState(false);
   const nova = lugarDeNova({ tab, textMode, panel: novaPanel });
@@ -761,11 +762,12 @@ export default function Home() {
           <button role="tab" aria-selected={videoMode === "guiado"} className={videoMode === "guiado" ? "active" : ""} onClick={() => setVideoMode("guiado")}>
             <Sparkles size={16} aria-hidden /> Crear video con NOVA
           </button>
-          <button role="tab" aria-selected={videoMode === "video"} className={videoMode === "video" ? "active" : ""} onClick={() => setVideoMode("video")}>
-            <Clapperboard size={16} aria-hidden /> Editor avanzado
-          </button>
           <button role="tab" aria-selected={videoMode === "secuencia"} className={videoMode === "secuencia" ? "active" : ""} onClick={() => setVideoMode("secuencia")}>
             <Images size={16} aria-hidden /> Secuencia de fotos
+          </button>
+          {/* El editor a mano ya no es una pestaña: queda al final, chico, para quien quiera ajustar algo fino */}
+          <button role="tab" aria-selected={videoMode === "video"} className={`modo-chico${videoMode === "video" ? " active" : ""}`} onClick={() => setVideoMode("video")}>
+            <Clapperboard size={15} aria-hidden /> Editar a mano
           </button>
         </div>
         <div hidden={videoMode !== "guiado"}>
@@ -774,7 +776,8 @@ export default function Home() {
               settings={settings}
               gallery={gallery}
               onArmar={(s) => {
-                setSecuenciaVideo((v) => ({ ...s, nuevo: true, n: (v?.n || 0) + 1 })); // su propio video: no pisa el abierto
+                setSecuenciaVideo((v) => ({ ...s, nuevo: true, n: (v?.n || 0) + 1, ...(s.auto ? { aqui: true } : {}) })); // su propio video: no pisa el abierto
+                if (s.auto) setEditorPedido(true); // el editor se monta (oculto) para hacer el video
                 go("video");
               }}
               onEditor={() => setVideoMode("video")}

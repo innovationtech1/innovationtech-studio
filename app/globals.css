@@ -1299,6 +1299,14 @@ html[data-app-play="1"] .solo-play { display: block; }
 .guiado-fotos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .guiado-fotos li { position: relative; border-radius: var(--radius-inner); overflow: hidden; background: #000; border: 1px solid var(--line-soft); }
 .guiado-fotos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.guiado-haciendo, .guiado-resultado { display: grid; gap: 12px; }
+.guiado-haciendo p, .guiado-resultado p { margin: 0; }
+.guiado-avance { height: 8px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+.guiado-avance span { display: block; height: 100%; border-radius: 999px; background: var(--signal); transition: width 0.3s ease; }
+.guiado-avance span.sin-medida { width: 35% !important; animation: guiado-va 1.4s ease-in-out infinite alternate; }
+@keyframes guiado-va { from { margin-left: 0; } to { margin-left: 65%; } }
+.guiado-resultado video { width: min(360px, 100%); max-height: 70vh; border-radius: var(--radius-inner); background: #000; justify-self: center; }
+@media (prefers-reduced-motion: reduce) { .guiado-avance span.sin-medida { animation: none; } }
 .guiado-fase { display: grid; gap: 12px; margin: 14px 0 4px; }
 .guiado-fase label { margin: 0; }
 .guiado-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1958,3 +1966,7 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 /* Creador de Reels: botón que abre el editor a mano */
 .reel-a-mano { margin: 10px 0 12px; }
 .lt-tiempo b { font-weight: 600; }
+
+/* Videos: «Editar a mano» ya no es pestaña grande */
+.mode-switch .modo-chico { flex: 0 0 auto; padding-inline: 14px; font-size: 13px; opacity: 0.8; }
+.mode-switch .modo-chico.active, .mode-switch .modo-chico:hover { opacity: 1; }
