@@ -1897,7 +1897,7 @@ export const EN: Record<string, string> = {
   "Mediano": "Medium",
   "Tamaño de las miniaturas": "Thumbnail size",
   "No se pudo guardar en la galería en este momento. Descarga lo que quieras conservar y vuelve a intentarlo.": "It couldn't be saved to the gallery right now. Download anything you want to keep and try again.",
-  "No se pudo guardar en la galería: el disco de tu dispositivo está casi lleno. Descarga lo que quieras conservar y libera espacio en el dispositivo (no solo en Studio).": "It couldn't be saved to the gallery: your device's disk is almost full. Download anything you want to keep and free up space on the device (not just in Studio).",
+  "No se pudo guardar en la galería: el navegador no dejó guardar más en este dispositivo. Pasa en una ventana de incógnito o cuando al disco le queda poco espacio. Descarga lo que quieras conservar.": "Could not save to the gallery: the browser would not store more on this device. This happens in a private window or when the disk is low on space. Download what you want to keep.",
   "¿Borrar este elemento de la galería?": "Delete this item from the gallery?",
   "Editar con IA": "Edit with AI",
   "Dile a NOVA qué cambiar de la foto": "Tell NOVA what to change in the photo",
