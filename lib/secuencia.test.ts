@@ -35,7 +35,7 @@ test("ESTILOS_FOTO: los cuatro estilos con su nombre en español y un sufijo en 
   }
   assert.equal(MIN_FOTOS, 3);
   assert.equal(MAX_FOTOS, 8);
-  assert.deepEqual([...DURACIONES_SECUENCIA], [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual([...DURACIONES_SECUENCIA], [10, 15, 20, 30, 45, 60, 90]);
 });
 
 // ---------- Prompt de la secuencia ----------
@@ -173,7 +173,9 @@ test("duraciones que se ofrecen según las fotos: con pocas fotos no se ofrece u
   const { duracionesPara } = await import("./secuencia-video");
   assert.deepEqual(duracionesPara(3), [10, 15, 20, 30, 45]);
   assert.deepEqual(duracionesPara(4), [10, 15, 20, 30, 45, 60]);
-  assert.deepEqual(duracionesPara(8), [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual(duracionesPara(5), [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual(duracionesPara(6), [10, 15, 20, 30, 45, 60, 90]);
+  assert.deepEqual(duracionesPara(8), [10, 15, 20, 30, 45, 60, 90]);
   assert.deepEqual(duracionesPara(1), [10, 15]);
-  assert.deepEqual(duracionesPara(0), [10, 15, 20, 30, 45, 60]);
+  assert.deepEqual(duracionesPara(0), [10, 15, 20, 30, 45, 60, 90]);
 });
