@@ -1805,3 +1805,18 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 
 /* Respaldar todo en Drive (Galería) */
 .respaldo-drive { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; font-size: 14px; }
+
+/* Solo NOVA en computadora (1 ene 2027): el botón «Menú» va a la izquierda, bajo el logotipo (el mismo botón, y su
+   lista se abre hacia ese lado), y la tarjeta del chat llega justo al borde de abajo de la pantalla: se ve la
+   conversación y la caja para escribir sin desplazar la página. --chat-arriba lo mide app/assistant-chat.tsx. */
+@media (min-width: 1280px) {
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra { position: fixed; z-index: 40; top: calc(104px + var(--menu-baja, 0px)); left: 16px; width: calc(var(--rail) - 32px); margin: 0; flex-wrap: wrap; justify-content: flex-start; }
+  body.acct-con-aviso .app.solo-nova:not(.sin-barra) .solo-nova-barra { --menu-baja: var(--acct-espacio, var(--acct-aviso)); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu { right: auto; left: 0; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu { max-height: calc(100vh - 170px - var(--menu-baja, 0px)); overflow-y: auto; }
+  /* El pie (términos, privacidad) queda en un renglón bajo la tarjeta, dentro de la pantalla: 8 + 48 + 12 px */
+  .app.solo-nova .shell:has(.nova-dos > .chat-card) { padding-top: 24px; padding-bottom: 12px; }
+  .app.solo-nova .shell:has(.nova-dos > .chat-card) footer { margin-top: 8px; height: 48px; overflow: hidden; }
+  .app.solo-nova .nova-dos > .chat-card { height: calc(100vh - var(--chat-arriba, 24px) - 68px); height: calc(100dvh - var(--chat-arriba, 24px) - 68px); min-height: 420px; margin: 0; }
+  .app.solo-nova .nova-dos > .chat-card .chat-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+}
