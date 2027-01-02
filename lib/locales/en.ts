@@ -2388,6 +2388,9 @@ export const EN: Record<string, string> = {
   "Guion del largo del video": "Script as long as the video",
   "Cambiar el guion por otro": "Replace the script with another",
   "(gasta una voz)": "(uses one voice)",
+  "Latigazo →": "Whip pan →",
+  "Latigazo ↑": "Whip pan ↑",
+  "Quemado de película": "Film burn",
 };
 
 // Textos con números u otras partes que cambian

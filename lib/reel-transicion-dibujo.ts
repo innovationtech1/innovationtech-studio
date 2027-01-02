@@ -77,6 +77,25 @@ const velo = (ctx: CanvasRenderingContext2D, W: number, H: number, color: string
 // Sube hasta 1 a la mitad de la transición y vuelve a bajar
 const pico = (p: number) => 1 - Math.abs(p - 0.5) * 2;
 
+// Latigazo: la cámara barre de golpe hacia un lado. Los dos clips pasan juntos, lento al salir y al llegar
+// y muy rápido en medio, y mientras más rápido van, más larga es la estela que dejan.
+const latigazo =
+  (dx: number, dy: number): Dibujante =>
+  ({ ctx, W, H, p, sale, entra }) => {
+    const e = p < 0.5 ? 8 * Math.pow(p, 4) : 1 - 8 * Math.pow(1 - p, 4); // arranque y frenado bruscos
+    const prisa = Math.pow(pico(p), 1.5); // 0 en las orillas, 1 a la mitad
+    const copias = 1 + Math.round(6 * prisa);
+    for (let k = copias - 1; k >= 0; k--) {
+      const atras = k * 0.045 * prisa; // cada copia va un poco más atrás en el recorrido
+      const x = e - atras;
+      ctx.save();
+      ctx.globalAlpha = k === 0 ? 1 : 0.5 / k;
+      con(ctx, () => ctx.translate(-dx * W * x, -dy * H * x), sale);
+      con(ctx, () => ctx.translate(dx * W * (1 - x), dy * H * (1 - x)), entra);
+      ctx.restore();
+    }
+  };
+
 const DIBUJANTES: Record<Transicion, Dibujante> = {
   corte: ({ sale }) => sale(),
   fundido: ({ ctx, p, sale, entra }) => {
@@ -183,6 +202,31 @@ const DIBUJANTES: Record<Transicion, Dibujante> = {
       ctx.fillRect(0, y, W, alto);
       ctx.restore();
     }
+  },
+
+  latigazo: latigazo(1, 0),
+  "latigazo-arriba": latigazo(0, 1),
+  // Quemado de película: manchas de luz naranja y roja cruzan la imagen y la velan a la mitad
+  quemado: ({ ctx, W, H, p, sale, entra }) => {
+    (p < 0.5 ? sale : entra)();
+    const fuerza = pico(p);
+    if (fuerza <= 0.01) return;
+    const R = Math.hypot(W, H);
+    const mancha = (x: number, y: number, radio: number, color: string, alfa: number) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radio);
+      g.addColorStop(0, color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = Math.min(1, alfa);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    mancha(W * (-0.2 + 1.4 * p), H * 0.3, R * (0.35 + 0.45 * fuerza), "#ff7a1a", fuerza * 1.1);
+    mancha(W * (1.1 - 1.2 * p), H * 0.75, R * (0.3 + 0.4 * fuerza), "#ff2a12", fuerza * 0.9);
+    mancha(W * (0.2 + 0.6 * p), H * (0.9 - 0.8 * p), R * (0.2 + 0.3 * fuerza), "#ffe08a", fuerza * 0.9);
+    ctx.restore();
+    velo(ctx, W, H, "#fff3d6", (fuerza - 0.75) * 3.2);
   },
 
   // Exclusiva de Studio. Una franja diagonal con el color de la marca cruza la pantalla con un filo

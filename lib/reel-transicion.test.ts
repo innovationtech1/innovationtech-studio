@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GRUPOS_TRANSICION, SEGUNDOS_TRANSICION, TRANSICIONES, duracionTransicion, esDuracionTransicion, esTransicion, repartirAlAzar, suave } from "./reel-transicion";
 
-test("catálogo: 25 transiciones en 6 grupos, sin repetir y con nombre e icono", () => {
+test("catálogo: 28 transiciones en 6 grupos, sin repetir y con nombre e icono", () => {
   assert.deepEqual(GRUPOS_TRANSICION.map((g) => g.id), ["basicas", "movimiento", "formas", "zoom", "efectos", "exclusiva"]);
-  assert.equal(TRANSICIONES.length, 25);
-  assert.equal(new Set(TRANSICIONES.map((t) => t.id)).size, 25);
-  assert.equal(new Set(TRANSICIONES.map((t) => t.nombre)).size, 25);
+  assert.equal(TRANSICIONES.length, 28);
+  assert.equal(new Set(TRANSICIONES.map((t) => t.id)).size, 28);
+  assert.equal(new Set(TRANSICIONES.map((t) => t.nombre)).size, 28);
   assert.ok(TRANSICIONES.every((t) => t.nombre.length > 0 && t.nombre.length <= 22 && t.icono.length > 0));
   assert.deepEqual(GRUPOS_TRANSICION.flatMap((g) => g.transiciones), TRANSICIONES);
 });

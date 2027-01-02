@@ -26,6 +26,9 @@ export type Transicion =
   | "destello"
   | "negro"
   | "glitch"
+  | "latigazo" // barrido de cámara muy rápido hacia un lado, con estela
+  | "latigazo-arriba"
+  | "quemado" // fuga de luz naranja, como película velada
   | "rafaga";
 
 export type InfoTransicion = { id: Transicion; nombre: string; icono: string };
@@ -84,6 +87,9 @@ export const GRUPOS_TRANSICION: { id: string; nombre: string; transiciones: Info
       { id: "destello", nombre: "Destello", icono: "✦" },
       { id: "negro", nombre: "A negro", icono: "●" },
       { id: "glitch", nombre: "Interferencia", icono: "≋" },
+      { id: "latigazo", nombre: "Latigazo →", icono: "»" },
+      { id: "latigazo-arriba", nombre: "Latigazo ↑", icono: "︽" },
+      { id: "quemado", nombre: "Quemado de película", icono: "☼" },
     ],
   },
   {
