@@ -1849,6 +1849,7 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 }
 
 .solo-nova-flecha { display: none; }
+.solo-nova-menu:not(.abierto) { display: none; }
 .solo-nova-mas { display: contents; }
 @keyframes menu-baja { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .solo-nova-menu, .solo-nova-mas { animation: none !important; } }
@@ -1899,3 +1900,13 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 .acct-punto { width: 8px; height: 8px; border-radius: 99px; background: var(--signal); animation: acct-late 1.2s ease-in-out infinite; }
 @keyframes acct-late { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .acct-punto { animation: none; } }
+
+/* Menú integrado a la columna (computadora, solo NOVA): ya no es un botón que abre una lista flotante. Las opciones
+   son la navegación de la columna, siempre a la vista bajo el logotipo; «Más herramientas» abre el resto ahí mismo. */
+@media (min-width: 1280px) {
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn[aria-haspopup="menu"] { display: none; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-velo { display: none; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu, .app.solo-nova:not(.sin-barra) .solo-nova-menu:not(.abierto) { display: grid; animation: none; padding-left: 0; max-height: calc(100vh - 100px - 236px - var(--menu-baja, 0px)); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra { top: calc(88px + var(--menu-baja, 0px)); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button.active::before { left: -12px; }
+}
