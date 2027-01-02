@@ -27,6 +27,7 @@ import { TRANSICIONES, esDuracionTransicion, esTransicion, nombreTransicion, typ
 export const MAX_ACCIONES = 20;
 export { MAX_ORDEN } from "./orden";
 import { MAX_ORDEN } from "./orden";
+import { FILTROS, type IdFiltro } from "./filtros-video";
 import { ESTILOS_MONTAJE, aplicarEstilo, type IdEstilo } from "./estilos-montaje";
 // Al armar un video cada foto dura de 7 a 10 s: pocas imágenes, bien aprovechadas (se gasta menos)
 export const FOTO_DIRECTOR = 8;
@@ -63,6 +64,7 @@ export type Accion =
   | { tipo: "guion"; texto: string }
   | { tipo: "voz"; genero?: "mujer" | "hombre"; voz?: string; generar?: boolean; quitar?: boolean }
   | { tipo: "subtitulos"; activar: boolean }
+  | { tipo: "filtro"; valor: IdFiltro }
   | { tipo: "musica"; activar?: boolean; estilo?: string; volumen?: number | "subir" | "bajar" }
   | { tipo: "estilo_montaje"; valor: IdEstilo } // transiciones de un toque para todo el video
   | { tipo: "al_ritmo" } // las fotos cambian al ritmo de la música
@@ -88,6 +90,7 @@ export const TIPOS_DE_ACCION: Accion["tipo"][] = [
   "guion",
   "voz",
   "subtitulos",
+  "filtro",
   "musica",
   "estilo_montaje",
   "al_ritmo",
@@ -244,6 +247,8 @@ function validarUna(a: Cruda, cat: Catalogo): Accion | null {
       if (bool(a.quitar)) r.quitar = true;
       return Object.keys(r).length > 1 ? r : null;
     }
+    case "filtro":
+      return FILTROS.some((f) => f.id === a.valor) ? { tipo: "filtro", valor: a.valor as IdFiltro } : null;
     case "subtitulos": {
       const activar = bool(a.activar);
       return activar === null ? null : { tipo: "subtitulos", activar };
@@ -305,6 +310,7 @@ export type Ajustes = {
   vozId: string;
   hayVoz: boolean; // ya hay una voz generada
   subtitulos: boolean;
+  filtro?: IdFiltro; // filtro de color de todo el video
   musica: boolean;
   estilo: string;
   volumen: number; // 0 a 1
@@ -562,6 +568,10 @@ export function aplicarAcciones(estado: Estado, acciones: Accion[], cat: Catalog
         }
         break;
       }
+      case "filtro":
+        aj.filtro = a.valor;
+        hecho.push(a.valor === "ninguno" ? "Quité el filtro de color" : `Puse el filtro de color ${FILTROS.find((f) => f.id === a.valor)?.nombre ?? a.valor}`);
+        break;
       case "subtitulos":
         aj.subtitulos = a.activar;
         hecho.push(a.activar ? "Activé los subtítulos" : "Quité los subtítulos");
@@ -734,6 +744,7 @@ export function resumenProyecto(estado: Estado): Record<string, unknown> {
     voz: a.vozId,
     voz_generada: a.hayVoz,
     subtitulos: a.subtitulos,
+    filtro: a.filtro ?? "ninguno",
     musica: { activa: a.musica, estilo: a.estilo, volumen: Math.round(a.volumen * 100) },
   };
 }
@@ -771,6 +782,7 @@ export function instruccionesDirector(o: {
     '- {"tipo": "guion", "texto": "..."}: lo que dice la voz en off.',
     '- {"tipo": "voz", "genero": "mujer" | "hombre", "voz": "id", "generar": true, "quitar": true}: elige la voz, la genera o la quita (pon solo los campos que hagan falta).',
     '- {"tipo": "subtitulos", "activar": true | false}',
+    '- {"tipo": "filtro", "valor": "cine" | "calido" | "frio" | "bn" | "retro" | "drama" | "ninguno"}: filtro de color de todo el video (cinematográfico, cálido, frío, blanco y negro, retro, dramático, o quitarlo).',
     '- {"tipo": "musica", "activar": true | false, "estilo": "id", "volumen": 0 a 100 | "subir" | "bajar"}',
     '- {"tipo": "estilo_montaje", "valor": "rapido" | "suave" | "dinamico"}: un estilo de transiciones para todo el video (rápido: cortes secos; suave: fundidos lentos; dinámico: movimiento variado). Úsala cuando pidan un estilo o ritmo de montaje, no una transición concreta.',
     '- {"tipo": "al_ritmo"}: las fotos cambian al ritmo de la música (el video necesita música).',
@@ -790,6 +802,7 @@ export function instruccionesDirector(o: {
     "  · En cada descripción di: el sujeto y qué hace, el tamaño del plano, el ángulo de cámara (eye level, low angle, high angle, top-down, over the shoulder), la luz con su dirección y calidad (golden hour side light, soft window light, rim light, moody low-key, bright high-key), la profundidad de campo (shallow depth of field o deep focus) y la composición (rule of thirds, leading lines, symmetry).",
     "  · Un mismo look en todo el video: la misma paleta de color, la misma hora del día y el mismo estilo (por ejemplo: warm cinematic color grade, 35mm film look), para que los clips parezcan del mismo rodaje.",
     "  · Deja aire limpio (negative space) donde va el texto en pantalla, y termina cada descripción con: cinematic still, photorealistic, professional commercial cinematography.",
+    '- Eres también quien decide el acabado. Al armar un video nuevo agrega, además de "armar", un "estilo_montaje" que vaya con el tema (rápido: promociones, deporte, música movida; suave: historias, bienestar, lujo; dinámico: noticias, tecnología, viajes) y, solo cuando ayude de verdad, un "filtro": "calido" para comida, gente y atardeceres; "frio" para tecnología, espacio, noche y agua; "cine" para historias, documentales y marcas elegantes; "drama" para deporte intenso o suspenso; "retro" solo para historia o nostalgia; "bn" solo si lo piden. Si dudas, o si los colores reales importan (productos, ropa, platillos que deben verse tal cual), usa "ninguno". Si el resumen trae un filtro que no va con el video nuevo, cámbialo. Ni el filtro ni el estilo de montaje cuestan.',
     '- "planos": una frase corta EN ESPAÑOL por clip para el guion gráfico que la persona va a leer antes de aprobar: qué se ve, el tipo de plano y, si lleva movimiento, cuál. Máximo 14 palabras, sin palabras en inglés. Ejemplo: «Plano general del puesto al atardecer; la cámara se acerca».',
     '- "movimientos" (solo con "con_ia": true): un movimiento de cámara EN INGLÉS por clip, el que le va a ese plano: empuje lento hacia el sujeto en un plano medio (smooth dolly-in), revelar alejándose en un plano general (dolly-out reveal), girar alrededor del producto (orbit with parallax), grúa que sube o baja (crane up, crane down), paneo que sigue la acción (pan following the action), acercamiento a la textura en un detalle (macro push-in). Uno solo por clip, decidido y fluido, sin «slowly»; varía de un clip al siguiente.',
     '- "guion": natural y entusiasta, a unas 2.3 palabras por segundo de video, para que la voz quepa sin alargarlo.',
