@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import { ErrorDrive, guardarEnDrive } from "@/lib/drive";
 import { AVISO_CARGA, AVISO_VENTANA, enNavegadorDeApp, olvidarToken, pedirToken, precargarGoogle } from "@/lib/google-token";
-import { anotar, CLAVE_RESPALDO, leerAnotados, nombreDeRespaldo, pendientes, avanceGeneral, textoAvance } from "@/lib/respaldo-drive";
+import { anotar, CLAVE_RESPALDO, leerAnotados, nombreDeRespaldo, pendientes, avanceGeneral, textoAvance, tomasParaRespaldo } from "@/lib/respaldo-drive";
+import { misTomas } from "@/lib/video-ia-cliente";
 import { tr } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 
@@ -40,7 +41,7 @@ function mensajeDe(e: unknown): string {
   return "No se pudo guardar en Google Drive.";
 }
 
-// «Respaldar todo en Drive»: un toque sube al Google Drive de la persona todo lo de la Galería que aún no ha
+// «Respaldar todo en Drive»: un toque sube al Google Drive de la persona todo lo de la Galería (y sus tomas con IA) que aún no ha
 // respaldado desde este aparato, uno por uno. Va directo del aparato a su Drive (no pasa por nuestro servidor
 // ni cuenta del espacio de Studio). Lo ya subido queda anotado para no repetirlo. Se puede cancelar.
 export default function RespaldoDrive({ items, alSubir }: { items: Item[]; alSubir?: (activo: boolean) => void }) {
@@ -63,8 +64,24 @@ export default function RespaldoDrive({ items, alSubir }: { items: Item[]; alSub
     return () => cancelar.current?.abort();
   }, []);
 
-  const faltan = useMemo(() => pendientes(items, anotados), [items, anotados]);
-  if (!ID_GOOGLE || items.length === 0) return null;
+  // Las tomas con IA sueltas de la cuenta (están en la nube de Studio, no en la Galería): también se respaldan.
+  // Sin cuenta o sin tomas, la lista queda vacía y el respaldo es solo el de la Galería.
+  const [tomas, setTomas] = useState<ReturnType<typeof tomasParaRespaldo>>([]);
+  useEffect(() => {
+    if (!ID_GOOGLE) return;
+    let vivo = true;
+    misTomas().then(
+      (r) => vivo && setTomas(tomasParaRespaldo(r.tomas)),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  type Pieza = { id?: string; kind: Item["kind"] | "toma"; date: string; mime?: string; blob?: Blob; url: string };
+  const todo = useMemo<Pieza[]>(() => [...items, ...tomas], [items, tomas]);
+  const faltan = useMemo(() => pendientes(todo, anotados), [todo, anotados]);
+  if (!ID_GOOGLE || todo.length === 0) return null;
   const subiendo = estado.fase === "subiendo";
 
   async function respaldar() {
