@@ -17,7 +17,7 @@ import { useGallery, type EstadoNube } from "@/lib/use-gallery";
 import { estadoEnNube, textoDeUso } from "@/lib/galeria-sync";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
-import { Cloud, CloudOff, CloudUpload, PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { ChevronDown, Cloud, CloudOff, CloudUpload, PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -505,6 +505,7 @@ export default function Home() {
         {soloNova ? (
           <button className="btn ghost small" onClick={() => setMenuNova(!menuNova)} aria-expanded={menuNova} aria-haspopup="menu" title="Todas las secciones de Studio">
             <Menu size={18} aria-hidden /> Menú
+            <ChevronDown size={16} className="solo-nova-flecha" aria-hidden />
           </button>
         ) : (
           <button className="btn ghost small" onClick={() => setSoloNova(true)} title="Dejar solo a NOVA en pantalla">
@@ -542,9 +543,10 @@ export default function Home() {
               <button role="menuitem" aria-expanded={masMenu} onClick={() => setMasMenu(!masMenu)}>
                 <LayoutGrid size={18} strokeWidth={1.9} aria-hidden />
                 Más herramientas
+                <ChevronDown size={16} className="solo-nova-flecha" aria-hidden />
               </button>
               {masMenu && (
-                <>
+                <div className="solo-nova-mas">
                   {NAV.filter(([id]) => !MENU_PRINCIPAL.includes(id)).map(([id, Icon, label]) => (
                     <button key={id} role="menuitem" className={tab === id && !enCasa ? "active" : ""} onClick={() => (setMenuNova(false), go(id))}>
                       <Icon size={18} strokeWidth={1.9} aria-hidden />
@@ -567,7 +569,7 @@ export default function Home() {
                     <PanelLeftOpen size={18} aria-hidden />
                     Ver las pestañas siempre
                   </button>
-                </>
+                </div>
               )}
             </div>
           </>
