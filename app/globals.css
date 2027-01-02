@@ -1842,10 +1842,10 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
   /* deja libre el pie de la columna (Mi cuenta, Planes, idioma, ayuda) */
   .app.solo-nova:not(.sin-barra) .solo-nova-menu { max-height: calc(100vh - 146px - 236px - var(--menu-baja, 0px)); overflow-y: auto; }
   /* El pie (términos, privacidad) queda en un renglón bajo la tarjeta, dentro de la pantalla: 4 + 28 + 12 px */
-  .app.solo-nova .shell:has(.nova-dos > .chat-card) { padding-top: 24px; padding-bottom: 12px; }
-  .app.solo-nova .shell:has(.nova-dos > .chat-card) footer { margin-top: 4px; height: 28px; overflow: hidden; }
-  .app.solo-nova .nova-dos > .chat-card { height: calc(100vh - var(--chat-arriba, 24px) - 44px); height: calc(100dvh - var(--chat-arriba, 24px) - 44px); min-height: 420px; margin: 0; }
-  .app.solo-nova .nova-dos > .chat-card .chat-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .app.solo-nova .shell:has(.nova-en-casa > .nova-dos > .chat-card) { padding-top: 24px; padding-bottom: 12px; }
+  .app.solo-nova .shell:has(.nova-en-casa > .nova-dos > .chat-card) footer { margin-top: 4px; height: 28px; overflow: hidden; }
+  .app.solo-nova .nova-en-casa > .nova-dos > .chat-card { height: calc(100vh - var(--chat-arriba, 24px) - 44px); height: calc(100dvh - var(--chat-arriba, 24px) - 44px); min-height: 420px; margin: 0; }
+  .app.solo-nova .nova-en-casa > .nova-dos > .chat-card .chat-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 }
 
 .solo-nova-flecha { display: none; }
@@ -1887,7 +1887,7 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 .conv-pie .btn { margin-top: 0; }
 .conv-confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .conv-nota { margin: 0; }
-@media (min-width: 1280px) { .app.solo-nova .nova-dos > .chat-card .conv-lista { max-height: none; } }
+@media (min-width: 1280px) { .app.solo-nova .nova-en-casa > .nova-dos > .chat-card .conv-lista { max-height: none; } }
 
 /* «Confirma tu correo» (app/account-screens.tsx): el paso de confirmar, dentro de Studio */
 .acct-confirmar { text-align: center; }
@@ -1909,4 +1909,12 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
   .app.solo-nova:not(.sin-barra) .solo-nova-menu, .app.solo-nova:not(.sin-barra) .solo-nova-menu:not(.abierto) { display: grid; animation: none; padding-left: 0; max-height: calc(100vh - 100px - 236px - var(--menu-baja, 0px)); }
   .app.solo-nova:not(.sin-barra) .solo-nova-barra { top: calc(88px + var(--menu-baja, 0px)); }
   .app.solo-nova:not(.sin-barra) .solo-nova-menu button.active::before { left: -12px; }
+}
+
+/* Solo NOVA en computadora: en las demás secciones (Galería, Videos, Textos…) la pantalla va limpia, sin la tarjeta
+   del chat de NOVA encima. El panel de voz y «Tus videos» siguen a la derecha, y a NOVA se vuelve desde la columna. */
+@media (min-width: 1280px) {
+  .app.solo-nova:not(.sin-barra) .nova-arriba > .nova-dos > .chat-card { display: none; }
+  .app.solo-nova:not(.sin-barra) .nova-arriba, .app.solo-nova:not(.sin-barra) .nova-arriba > .nova-dos { margin: 0; gap: 0; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:not([aria-haspopup="menu"]) { display: none; }
 }

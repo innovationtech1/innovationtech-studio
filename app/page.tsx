@@ -654,7 +654,7 @@ export default function Home() {
         <Soporte seccion={tab} app={marcadaAppPlay() ? "play" : "web"} gallery={gallery} onCerrar={() => setSoporteAbierto(false)} onLeido={() => setSinLeerSoporte(0)} />
       )}
       <div
-        className={nova.chat === "panel" ? "nova-panel" : nova.chat === "arriba" ? `nova-arriba${novaEncogida ? " encogida" : ""}` : undefined}
+        className={nova.chat === "panel" ? "nova-panel" : nova.chat === "arriba" ? `nova-arriba${novaEncogida ? " encogida" : ""}` : "nova-en-casa"}
         hidden={nova.chat === "oculto"}
         role={nova.chat === "panel" ? "dialog" : undefined}
         aria-label={nova.chat === "panel" ? "NOVA" : undefined}
