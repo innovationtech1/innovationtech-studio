@@ -5,6 +5,7 @@
 // lib/video-guiado.ts; aquí solo se pinta. Al armar, las fotos entran al editor por el mismo camino que
 // «Secuencia de fotos», y ahí NOVA escribe el guion y graba la voz (tarjeta «Video de NOVA»).
 
+import { confirmar } from "@/lib/confirmar";
 import { PLANTILLAS_VIDEO, plantillaDe } from "@/lib/plantillas-video";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import MiniaturaToma from "./miniatura-toma";
@@ -309,9 +310,9 @@ export default function VideoGuiado({
     cambiar((e) => ({ ...e, paso: 4 })); // las fotos se conservan aquí por si el editor no las tomó
   }
 
-  function empezarDeNuevo() {
+  async function empezarDeNuevo() {
     const hay = estado.fotos.length > 0 || !!estado.tema.trim();
-    if (hay && !confirm(tr("¿Empezar de nuevo? Se quitan las fotos y lo que escribiste."))) return;
+    if (hay && !(await confirmar(tr("¿Empezar de nuevo? Se quitan las fotos y lo que escribiste.")))) return;
     escribirlasYo();
     setResto(RESTO_VACIO);
     setTexto({ tema: "", formato: estado.formato, giro: "" });

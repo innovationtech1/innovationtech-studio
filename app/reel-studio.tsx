@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import { CLAVE_GUIONES, MAX_SEGUNDOS_GUION, MIN_SEGUNDOS_GUION, guionesAEvitar, recordarGuion } from "@/lib/guion-video";
 import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
@@ -595,9 +596,9 @@ export default function ReelStudio({
     [onSubiendoDrive],
   );
   // true = se puede quitar el resultado (no hay subida, o la persona aceptó cancelarla)
-  function soltarResultado(): boolean {
+  async function soltarResultado(): Promise<boolean> {
     if (subidasDrive.current <= 0) return true;
-    if (!confirm(tr("La subida a Drive sigue en curso. ¿Cancelarla?"))) return false;
+    if (!(await confirmar(tr("La subida a Drive sigue en curso. ¿Cancelarla?")))) return false;
     setAvisoDrive("Se canceló la subida a Drive.");
     return true;
   }
@@ -1258,7 +1259,7 @@ export default function ReelStudio({
   async function grabar(lista: Clip[]) {
     const problema = validar(lista);
     if (problema) throw new Error(problema);
-    if (!soltarResultado()) throw new Error("Espera a que termine la subida a Drive y vuelve a intentarlo.");
+    if (!(await soltarResultado())) throw new Error("Espera a que termine la subida a Drive y vuelve a intentarlo.");
     detenerPrevia();
     setResult(null);
     setAvisosVideo([]);
@@ -1926,8 +1927,8 @@ export default function ReelStudio({
   }
 
   // Pone las fotos en orden (una por clip), el tema y el formato; música encendida; NOVA escribe el guion
-  function cargarSecuencia(s: SecuenciaEntrante) {
-    if (!soltarResultado()) return setError("Espera a que termine la subida a Drive y vuelve a tocar «Hacer el video con NOVA».");
+  async function cargarSecuencia(s: SecuenciaEntrante) {
+    if (!(await soltarResultado())) return setError("Espera a que termine la subida a Drive y vuelve a tocar «Hacer el video con NOVA».");
     detenerPrevia();
     stopListen();
     const viejos = clipsRef.current;
@@ -2329,11 +2330,11 @@ export default function ReelStudio({
     setPicking(null);
   };
   // Antes de tirar una toma con IA ya generada se pregunta (una sola vez: después ya no hay toma que perder)
-  const seguroDe = (clip: Clip | undefined, cambios: Partial<Clip>) =>
+  const seguroDe = async (clip: Clip | undefined, cambios: Partial<Clip>) =>
     !descartaToma(clip, cambios) ||
-    confirm("Este clip ya tiene su toma con IA. Con este cambio se quita y habrá que animarlo otra vez. ¿Continuar?");
-  const alCambiar = (i: number, cambios: Partial<Clip>) => {
-    if (!seguroDe(clipsRef.current[i], cambios)) return;
+    (await confirmar("Este clip ya tiene su toma con IA. Con este cambio se quita y habrá que animarlo otra vez. ¿Continuar?"));
+  const alCambiar = async (i: number, cambios: Partial<Clip>) => {
+    if (!(await seguroDe(clipsRef.current[i], cambios))) return;
     const actual = clipsRef.current[i];
     if (ritmoIman && typeof cambios.segundos === "number" && actual?.tipo === "foto" && presente(actual)) {
       const inicio = inicioDeClip(clipsRef.current.map(duracionClip), i);
@@ -2446,7 +2447,7 @@ export default function ReelStudio({
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
-                if (f && seguroDe(sc, { image: "" })) run("Cargando foto…", async () => editar(porId(sc.id, { image: await fileToResizedDataUrl(f, 1280), deIA: undefined })));
+                if (f && (await seguroDe(sc, { image: "" }))) run("Cargando foto…", async () => editar(porId(sc.id, { image: await fileToResizedDataUrl(f, 1280), deIA: undefined })));
               }}
             />
           </label>
@@ -2456,7 +2457,7 @@ export default function ReelStudio({
           <button
             className="btn ghost small"
             disabled={!!busy || sc.loading}
-            onClick={() => seguroDe(sc, { image: "" }) && run("Creando imagen…", () => makeImage(sc.id, sc.prompt || `${topic}, ${sc.caption}, advertising photography`))}
+            onClick={async () => (await seguroDe(sc, { image: "" })) && run("Creando imagen…", () => makeImage(sc.id, sc.prompt || `${topic}, ${sc.caption}, advertising photography`))}
           >
             Crear con IA
           </button>
@@ -2468,8 +2469,8 @@ export default function ReelStudio({
           {sc.image && (
             <button
               className="btn ghost small"
-              onClick={() => {
-                if (!seguroDe(sc, { image: "" })) return;
+              onClick={async () => {
+                if (!(await seguroDe(sc, { image: "" }))) return;
                 editar(porId(sc.id, { image: "", imageId: undefined, deIA: undefined }));
                 olvidarFoto(sc.imageId);
               }}
@@ -2511,9 +2512,9 @@ export default function ReelStudio({
         <button
           className="btn ghost small"
           disabled={!!busy || animando.length > 0}
-          onClick={() => {
-            if (!confirm("¿Empezar un reel nuevo? Se borrarán el tema, las escenas y el guion actuales.")) return;
-            if (!soltarResultado()) return;
+          onClick={async () => {
+            if (!(await confirmar("¿Empezar un reel nuevo? Se borrarán el tema, las escenas y el guion actuales."))) return;
+            if (!(await soltarResultado())) return;
             clearDrafts("reel:");
             setTopic("");
             detenerPrevia();

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import Soporte from "./soporte";
 import { traerSinLeer } from "@/lib/soporte-cliente";
 import { marcadaAppPlay } from "@/lib/app-play";
@@ -1666,8 +1667,8 @@ function Gallery({
   const [open, setOpen] = useState<Item | null>(null);
   // Cerrar la vista en grande cancela una subida a Drive en curso: se pregunta antes.
   const subiendoDrive = useRef(false);
-  const cerrarVista = () => {
-    if (subiendoDrive.current && !confirm(tr("La subida a Drive sigue en curso. ¿Cancelarla?"))) return false;
+  const cerrarVista = async () => {
+    if (subiendoDrive.current && !(await confirmar(tr("La subida a Drive sigue en curso. ¿Cancelarla?")))) return false;
     setOpen(null);
     return true;
   };
@@ -1793,9 +1794,9 @@ function Gallery({
                 )}
                 <button
                   title="Eliminar"
-                  onClick={() =>
+                  onClick={async () =>
                     it.id &&
-                    confirm(tr(nube.activa && nube.enNube.has(it.id) ? "¿Eliminar este elemento? Se borra de este dispositivo y de la nube." : "¿Eliminar este elemento de la galería?")) &&
+                    (await confirmar(tr(nube.activa && nube.enNube.has(it.id) ? "¿Eliminar este elemento? Se borra de este dispositivo y de la nube." : "¿Eliminar este elemento de la galería?"))) &&
                     onRemove(it.id)
                   }
                 >
@@ -1817,14 +1818,14 @@ function Gallery({
       {items.length > 0 && (
         <button
           className="btn ghost small"
-          onClick={() => confirm(tr(nube.activa ? "¿Borrar TODA la galería? Se borra de este dispositivo y de la nube. Esto no se puede deshacer." : "¿Borrar TODA la galería? Esto no se puede deshacer.")) && onClear()}
+          onClick={async () => (await confirmar(tr(nube.activa ? "¿Borrar TODA la galería? Se borra de este dispositivo y de la nube. Esto no se puede deshacer." : "¿Borrar TODA la galería? Esto no se puede deshacer."), { aceptar: "Borrar todo" })) && onClear()}
         >
           Vaciar galería
         </button>
       )}
 
       {open && (
-        <div className="lightbox" onClick={cerrarVista}>
+        <div className="lightbox" onClick={() => void cerrarVista()}>
           <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
             {open.kind === "imagen" ? <img src={open.url} alt={open.prompt} /> : open.kind === "voz" ? <audio src={open.url} controls autoPlay /> : <video src={open.url} controls autoPlay playsInline />}
             <p className="muted">{open.prompt}</p>
@@ -1834,7 +1835,7 @@ function Gallery({
                   <CornerUpRight size={15} aria-hidden /> Usar en
                 </span>
                 {destinosDe(open).map((d) => (
-                  <button key={d.id} className="btn small" title={tr(d.detalle)} onClick={() => cerrarVista() && onUsar(open, d.id)}>
+                  <button key={d.id} className="btn small" title={tr(d.detalle)} onClick={async () => (await cerrarVista()) && onUsar(open, d.id)}>
                     {d.nombre}
                   </button>
                 ))}
@@ -1853,14 +1854,14 @@ function Gallery({
               {/* En tamaño chico las miniaturas no traen acciones: borrar también se puede desde aquí */}
               <button
                 className="btn ghost small"
-                onClick={() => {
-                  if (!open.id || !confirm(tr("¿Borrar este elemento de la galería?"))) return;
-                  if (cerrarVista()) onRemove(open.id);
+                onClick={async () => {
+                  if (!open.id || !(await confirmar(tr("¿Borrar este elemento de la galería?")))) return;
+                  if (await cerrarVista()) onRemove(open.id);
                 }}
               >
                 <Trash2 size={16} aria-hidden /> Borrar
               </button>
-              <button className="btn ghost small" onClick={cerrarVista}>
+              <button className="btn ghost small" onClick={() => void cerrarVista()}>
                 Cerrar
               </button>
             </div>

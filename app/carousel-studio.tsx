@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Download, ImagePlus, Plus, Save, Share2, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { Brand, brandContext } from "@/lib/brand";
@@ -340,7 +341,7 @@ export default function CarouselStudio({
           <button
             className="btn ghost small"
             disabled={!!busy}
-            onClick={() => confirm("¿Borrar este carrusel y empezar otro?") && (setSlides([]), setCaption(""), setCoverPrompt(""), setThumbs({}), setDone(""))}
+            onClick={async () => (await confirmar("¿Borrar este carrusel y empezar otro?")) && (setSlides([]), setCaption(""), setCoverPrompt(""), setThumbs({}), setDone(""))}
           >
             Empezar nuevo
           </button>

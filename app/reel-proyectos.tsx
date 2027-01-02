@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { tr } from "@/lib/i18n";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
@@ -81,7 +82,7 @@ export default function ReelProyectos(props: Props) {
   async function conCambio(fn: () => void | boolean, secuencia?: SecuenciaEntrante): Promise<boolean> {
     if (cambiando || ocupado) return false;
     const cortaDrive = subiendoDrive.current;
-    if (cortaDrive && !confirm(tr("La subida a Drive sigue en curso. ¿Cancelarla?"))) return false;
+    if (cortaDrive && !(await confirmar(tr("La subida a Drive sigue en curso. ¿Cancelarla?")))) return false;
     setCambiando(true);
     setAviso("");
     setModo("");

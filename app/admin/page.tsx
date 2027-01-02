@@ -1,4 +1,5 @@
 "use client";
+import { confirmar } from "@/lib/confirmar";
 import type { PlanPago } from "@/lib/plans";
 
 import SoporteAdmin from "./soporte-admin";
@@ -413,7 +414,7 @@ function PrepararStripe() {
     void pedir("/api/admin/stripe", { cache: "no-store" }).then((r) => r.ok && setImpuestos(r.datos.impuestos === true));
   }, []);
   async function cambiarImpuestos(activo: boolean) {
-    if (activo && !confirm("¿Encender el cobro de impuestos? Hazlo solo si ya tienes tu permiso de impuestos y Stripe Tax configurado en tu cuenta de Stripe. Si no, los cobros nuevos pueden fallar.")) return;
+    if (activo && !(await confirmar("¿Encender el cobro de impuestos? Hazlo solo si ya tienes tu permiso de impuestos y Stripe Tax configurado en tu cuenta de Stripe. Si no, los cobros nuevos pueden fallar.", { aceptar: "Encender" }))) return;
     setOcupado(true);
     const r = await pedir("/api/admin/stripe", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo }) });
     setOcupado(false);

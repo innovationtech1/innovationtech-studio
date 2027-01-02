@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import Konva from "konva";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -704,13 +705,13 @@ export default function ImageEditor({
   const setAdjust = (patch: Partial<Adjust>) => setDocSlider((d) => ({ ...d, adjust: { ...d.adjust, ...patch } }));
 
   // Con una plantilla, la foto entra detrás del diseño; si no, se pregunta.
-  const keepOnPhoto = () =>
-    !!docRef.current.template || (!!docRef.current.layers.length && confirm("¿Mantener los textos y stickers del diseño actual?"));
+  const keepOnPhoto = async () =>
+    !!docRef.current.template || (!!docRef.current.layers.length && (await confirmar("¿Mantener los textos y stickers del diseño actual?", { aceptar: "Mantenerlos", cancelar: "Quitarlos" })));
 
   // Una foto que la persona trae: si ya hay una abierta, se le pregunta qué hacer con la nueva
   async function entraFoto(url: string) {
     if (alEntrarFoto({ hayFoto: !!docRef.current.photo }) === "preguntar") setFotoNueva(url);
-    else await openPhoto(url, keepOnPhoto());
+    else await openPhoto(url, await keepOnPhoto());
   }
 
   async function uploadPhoto(file: File | undefined) {
@@ -923,8 +924,8 @@ export default function ImageEditor({
     if ((await compartirArchivos([file])) === "descargar") descargarArchivo(file);
   };
 
-  const newDesign = () => {
-    if (!confirm("¿Empezar un diseño nuevo? Podrás deshacerlo con «Deshacer».")) return;
+  const newDesign = async () => {
+    if (!(await confirmar("¿Empezar un diseño nuevo? Podrás deshacerlo con «Deshacer»."))) return;
     setDoc(emptyDoc());
     setSelected(null);
   };
@@ -1163,7 +1164,7 @@ export default function ImageEditor({
                 onClick={() => {
                   const src = fotoNueva;
                   setFotoNueva(null);
-                  void openPhoto(src, keepOnPhoto());
+                  void keepOnPhoto().then((mantener) => openPhoto(src, mantener));
                 }}
               >
                 Cambiar la foto de fondo
