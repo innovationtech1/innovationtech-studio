@@ -18,6 +18,7 @@ import { usePersistentState } from "@/lib/persist";
 import type { ReelFormat } from "@/lib/reel";
 import { dataUrlReducida, fileToResizedDataUrl } from "@/lib/resize";
 import { MAX_FOTOS } from "@/lib/secuencia";
+import { duracionesPara } from "@/lib/secuencia-video";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import type { Item, Settings } from "@/lib/types";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
@@ -304,9 +305,14 @@ export default function VideoGuiado({
     if (alPaso3) void ver();
   }
 
-  function armar() {
+  // Cuánto dura el video: solo las duraciones que esas fotos pueden llenar (cada foto dura a lo más 15 s)
+  const [segundos, setSegundos] = usePersistentState<number>("guiado:segundos", 30);
+  const duraciones = duracionesPara(estado.fotos.length);
+  const duracion = duraciones.filter((d) => d <= segundos).pop() ?? duraciones[0];
+  // auto: NOVA escribe el guion, graba la voz y arma el video sola. Sin auto, se abre en el editor para hacerlo a mano.
+  function armar(auto = false) {
     dejarDeVer();
-    onArmar(aSecuencia(estado));
+    onArmar({ ...aSecuencia(estado), segundos: duracion, ...(auto ? { auto: true } : {}) });
     cambiar((e) => ({ ...e, paso: 4 })); // las fotos se conservan aquí por si el editor no las tomó
   }
 
@@ -564,7 +570,7 @@ export default function VideoGuiado({
             <button className="btn" onClick={onEditor}>
               <Clapperboard size={16} aria-hidden /> Ir al editor
             </button>
-            <button className="btn ghost" onClick={armar}>
+            <button className="btn ghost" onClick={() => armar()}>
               Enviar las fotos otra vez
             </button>
           </div>
@@ -576,6 +582,23 @@ export default function VideoGuiado({
         <p className="error" role="alert">
           {falta}
         </p>
+      )}
+
+      {estado.paso === 3 && (
+        <div className="guiado-duracion">
+          <label htmlFor="guiado-duracion">¿Cuánto debe durar tu video?</label>
+          <div className="seg" id="guiado-duracion" role="radiogroup" aria-label={tr("¿Cuánto debe durar tu video?")}>
+            {duraciones.map((d) => (
+              <button key={d} type="button" role="radio" aria-checked={duracion === d} className={duracion === d ? "active" : ""} onClick={() => setSegundos(d)} data-no-translate>
+                {d} s
+              </button>
+            ))}
+          </div>
+          <p className="hint" style={{ margin: 0 }}>
+            «Crear mi video»: NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola.
+            {duraciones[duraciones.length - 1] < 90 && <> Para videos más largos agrega más fotos: cada una dura 15 segundos como máximo.</>}
+          </p>
+        </div>
       )}
 
       <div className="guiado-pie">
@@ -590,8 +613,13 @@ export default function VideoGuiado({
           </button>
         )}
         {estado.paso === 3 && (
-          <button className="btn" onClick={armar}>
-            <Clapperboard size={16} aria-hidden /> Armar mi video
+          <button className="btn" onClick={() => armar(true)}>
+            <Clapperboard size={16} aria-hidden /> Crear mi video
+          </button>
+        )}
+        {estado.paso === 3 && (
+          <button className="btn ghost" onClick={() => armar()}>
+            Abrirlo en el editor
           </button>
         )}
         <button className="btn ghost small guiado-reinicio" onClick={empezarDeNuevo}>

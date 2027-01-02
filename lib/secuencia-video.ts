@@ -12,7 +12,7 @@ export type DuracionSecuencia = (typeof DURACIONES_SECUENCIA)[number];
 // `nuevo`: llega pidiendo su propio video (no reemplazar el abierto)
 // `tomas`: las fotos que en realidad son tomas con IA ya guardadas (una por foto, o null): el clip sale con esa toma
 export type TomaEntrante = { id: string; movimiento: string; clipUrl: string; cuando: number };
-export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; tomas?: (TomaEntrante | null)[]; nuevo?: boolean; plantilla?: string };
+export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; tomas?: (TomaEntrante | null)[]; nuevo?: boolean; plantilla?: string; auto?: boolean; segundos?: DuracionSecuencia };
 
 export const DURACION_DEFECTO: DuracionSecuencia = 15;
 export const MIN_POR_FOTO = 2; // segundos: menos que eso no se alcanza a ver la foto
@@ -107,6 +107,9 @@ export function limpiarEntrante(x: unknown): SecuenciaEntrante | null {
     ...(marcas ? { animar: fotos.map((_, i) => marcas[i] === true && !tomas[i]) } : {}),
     ...(tomas.some(Boolean) ? { tomas } : {}),
     ...(s.nuevo === true ? { nuevo: true as const } : {}),
+    // auto: NOVA lo hace todo sola (guion, voz y video). segundos: la duración elegida, si esas fotos la pueden llenar
+    ...(s.auto === true ? { auto: true as const } : {}),
+    ...(duracionesPara(fotos.length).includes(s.segundos as DuracionSecuencia) ? { segundos: s.segundos as DuracionSecuencia } : {}),
     ...(limpiarGiro(s.plantilla) ? { plantilla: limpiarGiro(s.plantilla) } : {}),
   };
 }

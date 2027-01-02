@@ -1299,6 +1299,7 @@ html[data-app-play="1"] .solo-play { display: block; }
 .guiado-fotos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .guiado-fotos li { position: relative; border-radius: var(--radius-inner); overflow: hidden; background: #000; border: 1px solid var(--line-soft); }
 .guiado-fotos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.guiado-duracion { display: grid; gap: 8px; margin: 14px 0 4px; }
 .guiado-es-toma { position: absolute; left: 6px; bottom: 38px; padding: 2px 7px; border-radius: 999px; background: rgba(8, 14, 30, 0.82); color: #fff; font: 600 11px/1.4 var(--body); }
 .pick-item.puesta { opacity: 0.35; cursor: default; }
 .mini-toma { display: block; width: 100%; aspect-ratio: 1; background: #000; border-radius: 6px; overflow: hidden; }

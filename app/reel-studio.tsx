@@ -1882,6 +1882,13 @@ export default function ReelStudio({
   const [secNova, setSecNova] = useState<{ tema: string; momentos: string[]; plantilla?: string } | null>(null);
   const [faseNova, setFaseNova] = useState<FaseNova>("escribiendo");
   const [segNova, setSegNova] = useState<DuracionSecuencia>(15);
+  // «Crear mi video» del camino guiado: NOVA escribe el guion, graba la voz y arma el video sin más toques
+  const autoNova = useRef(false);
+  const [autoActivo, setAutoActivo] = useState(false);
+  const soltarAuto = () => {
+    autoNova.current = false;
+    setAutoActivo(false);
+  };
   const [errorNova, setErrorNova] = useState("");
   const tarjetaNova = useRef<HTMLDivElement>(null);
   const tituloClips = useRef<HTMLHeadingElement>(null);
@@ -1936,7 +1943,9 @@ export default function ReelStudio({
     const viejos = clipsRef.current;
     antesDeSecuencia.current = tieneContenido(viejos, script) ? { clips: viejos, ajustes: ajustesActuales(), voice } : null;
     setHayVolverSecuencia(!!antesDeSecuencia.current);
-    const total = duracionParaFotos(s.fotos.length);
+    const total = s.segundos ?? duracionParaFotos(s.fotos.length);
+    autoNova.current = s.auto === true;
+    setAutoActivo(s.auto === true);
     // Las tomas guardadas que vienen elegidas: su enlace ya se conoce (si es viejo, se pide fresco al grabar)
     for (const t of s.tomas ?? []) {
       if (!t) continue;
@@ -2034,12 +2043,31 @@ export default function ReelStudio({
     }
   }
 
+  useEffect(() => {
+    if (!autoNova.current || !secNova || busy) return;
+    if (faseNova === "error_guion" || faseNova === "error_voz") return soltarAuto(); // se queda la tarjeta con su «Intentar otra vez»
+    if (faseNova === "guion") {
+      if (!script.trim()) return;
+      if (puedeVoz && quedanVoces !== 0) void generarVozNova();
+      else setFaseNova("omitida"); // sin voz en el plan (o sin voces): el video sale sin narración
+      return;
+    }
+    if (faseNova !== "lista" && faseNova !== "omitida") return;
+    if (faseNova === "lista" && voice && vozSegundos === 0) return; // falta medir la voz recién generada
+    soltarAuto();
+    // Un momento para que las fotos terminen de repartirse sobre la voz; las fotos marcadas «Animar con IA» se animan primero
+    const t = setTimeout(() => void (clipsRef.current.some((c) => c.tipo === "toma" && !!c.image && !c.trabajoId) ? generarConIa() : buildReel()), 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [faseNova, busy, script, voice, vozSegundos, secNova]);
+
   const tarjetaDeNova = secNova && (
     <div ref={tarjetaNova} className="notice" role="status" aria-live="polite" style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <NovaAvatar estado={faseNova === "escribiendo" || faseNova === "voz" ? "pensando" : faseNova === "lista" ? "aviso" : "quieta"} tamano={36} />
         <strong>Video de NOVA</strong>
       </div>
+      {autoActivo && <span>Estoy haciendo tu video: escribo el guion, grabo la voz y lo armo. No tienes que hacer nada; aparece aquí abajo y en «Tus videos» cuando termine.</span>}
       <label htmlFor="nova-duracion" style={{ margin: 0 }}>Duración de la voz</label>
       <div className="seg" id="nova-duracion" role="radiogroup" aria-label="Duración de la voz">
         {duracionesPara(clips.filter((c) => c.tipo === "foto" && !!c.image).length).map((d) => (
@@ -2078,7 +2106,7 @@ export default function ReelStudio({
           </button>
         </div>
       )}
-      {faseNova === "guion" && puedeVoz && quedanVoces !== 0 && (
+      {faseNova === "guion" && puedeVoz && quedanVoces !== 0 && !autoActivo && (
         <>
           <span>{textoConfirmarVoz(quedanVoces)}</span>
           <div className="actions">

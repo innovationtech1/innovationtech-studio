@@ -2309,6 +2309,12 @@ export const EN: Record<string, string> = {
   "Aceptar": "OK",
   "Continuar": "Continue",
   "Borrar todo": "Delete everything",
+  "Crear mi video": "Create my video",
+  "Abrirlo en el editor": "Open it in the editor",
+  "¿Cuánto debe durar tu video?": "How long should your video be?",
+  "«Crear mi video»: NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola.": "“Create my video”: NOVA writes the script, records the voice (uses 1 voice-over from your plan) and builds the video on her own.",
+  "Para videos más largos agrega más fotos: cada una dura 15 segundos como máximo.": "For longer videos add more photos: each one lasts 15 seconds at most.",
+  "Estoy haciendo tu video: escribo el guion, grabo la voz y lo armo. No tienes que hacer nada; aparece aquí abajo y en «Tus videos» cuando termine.": "I'm making your video: I write the script, record the voice and build it. You don't have to do anything; it appears below and in “Your videos” when it's done.",
 };
 
 // Textos con números u otras partes que cambian
