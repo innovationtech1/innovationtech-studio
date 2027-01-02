@@ -1,9 +1,10 @@
+import type { PlanPago } from "@/lib/plans";
 import "server-only";
 import Stripe from "stripe";
 import { firestoreStore, type AccountStore, type PagoManual } from "./account-store";
 import { esCorreoAdmin, type Falla } from "./account-api";
 import { validarDatosActivar, type DatosActivar } from "./admin-api";
-import { estadoEfectivo, esPaquete, PAQUETES, quedaMargenParaTarjeta, type Negocio, type PaqueteId, PRUEBA_CENTAVOS } from "./plans";
+import { estadoEfectivo, esPaquete, PAQUETES, quedaMargenParaTarjeta, type Negocio, type PaqueteId, PRUEBA_CENTAVOS, esPlanPago } from "./plans";
 import { aplicarEvento, EVENTOS_STRIPE, idDe, LOOKUP_PAQUETES, LOOKUP_PLANES, referenciasDeEvento, SUSCRIPCION_VIVA } from "./stripe-events";
 import { SIN_CONFIGURAR, stripe, stripeConfigurado, stripeModoLive } from "./stripe-server";
 
@@ -35,7 +36,7 @@ export type ClienteStripe = {
 // stripeLive: modo de las claves (true = reales). Si no se pasa, se mira STRIPE_SECRET_KEY.
 export type DepsStripe = { store?: AccountStore; stripe?: ClienteStripe; now?: number; stripeLive?: boolean };
 
-type PlanPagado = "basico" | "pro";
+type PlanPagado = PlanPago;
 
 const falla = (status: number, error: string, codigo?: string): Falla =>
   codigo ? { ok: false, status, error, codigo } : { ok: false, status, error };
@@ -55,9 +56,9 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /* ---------------- Preparar Stripe (administrador) ---------------- */
 
 const LOOKUP = LOOKUP_PLANES;
-const PRODUCTO: Record<PlanPagado, string> = { basico: "Studio Básico", pro: "Studio Pro" };
-const CENTAVOS: Record<PlanPagado, number> = { basico: 1900, pro: 3900 };
-const PLANES: PlanPagado[] = ["basico", "pro"];
+const PRODUCTO: Record<PlanPagado, string> = { basico: "Studio Básico", pro: "Studio Pro", premium: "Studio Premium" };
+const CENTAVOS: Record<PlanPagado, number> = { basico: 1900, pro: 3900, premium: 7900 };
+const PLANES: PlanPagado[] = ["basico", "pro", "premium"];
 const PRODUCTO_PAQUETE: Record<PaqueteId, string> = { creativo: "Studio Paquete Creativo", voz: "Studio Paquete Voz", video: "Studio Paquete Video" };
 const CENTAVOS_PAQUETE: Record<PaqueteId, number> = { creativo: 500, voz: 900, video: 1500 };
 
@@ -142,6 +143,7 @@ export async function prepararStripe(
       precios: {
         basico: { monto: CENTAVOS.basico / 100, stripePriceId: ids.basico },
         pro: { monto: CENTAVOS.pro / 100, stripePriceId: ids.pro },
+        premium: { monto: CENTAVOS.premium / 100, stripePriceId: ids.premium },
       },
       paquetes: {
         creativo: { stripePriceId: idsPaquetes.creativo },
@@ -430,7 +432,7 @@ export async function pagarPlan(
   const live = deps.stripeLive ?? stripeModoLive();
   const guardado = await negocioDelDueno(store, uid);
   if (esFalla(guardado)) return guardado;
-  if (plan !== "basico" && plan !== "pro") return falla(400, "Elige Básico o Pro.");
+  if (!esPlanPago(plan)) return falla(400, "Elige Básico, Pro o Premium.");
   // Lo de Stripe del otro modo no se usa (ni su cliente ni su suscripción)
   let negocio = vistaDelModo(guardado, live);
   const cliente = clienteDe(deps);
@@ -524,7 +526,7 @@ export async function comprarPaquete(
   const cliente = clienteDe(deps);
   if (!cliente) return NO_CONFIGURADO();
   const efectivo = estadoEfectivo(guardado, ahora, { stripeLive: live });
-  if (efectivo.estado !== "activo" || (efectivo.plan !== "basico" && efectivo.plan !== "pro")) {
+  if (efectivo.estado !== "activo" || !esPlanPago(efectivo.plan)) {
     return falla(400, "Necesitas un plan activo para comprar paquetes.");
   }
   const cfg = await store.getConfig();

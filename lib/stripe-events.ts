@@ -1,5 +1,6 @@
+import type { PlanPago } from "@/lib/plans";
 import type Stripe from "stripe";
-import { esPaquete, PRUEBA_CENTAVOS, sumarSaldo, SUSCRIPCION_VIVA, type CambiosNegocio, type Negocio, type PaqueteId, type PlanesConfig } from "./plans";
+import { esPaquete, esPlanPago, mesChicago, nivelDePlan, PRUEBA_CENTAVOS, sumarSaldo, SUSCRIPCION_VIVA, type CambiosNegocio, type Negocio, type PaqueteId, type PlanesConfig } from "./plans";
 
 // Qué le pasa a un negocio cuando llega un aviso (evento) de Stripe.
 // Todo aquí es "puro": no lee ni guarda nada, solo calcula. Así se puede probar sin Stripe.
@@ -32,9 +33,10 @@ type ConId = string | { id: string } | null | undefined;
 export const idDe = (v: ConId): string | undefined => (typeof v === "string" ? v : v?.id) || undefined;
 
 // Nombres fijos (lookup_key) que «Preparar Stripe» pone a nuestros precios.
-export const LOOKUP_PLANES: Record<"basico" | "pro", string> = {
+export const LOOKUP_PLANES: Record<PlanPago, string> = {
   basico: "studio_basico_mensual",
   pro: "studio_pro_mensual",
+  premium: "studio_premium_mensual",
 };
 
 // Nombres fijos (lookup_key) que «Preparar Stripe» pone a los precios de los paquetes.
@@ -50,12 +52,14 @@ export function planDePrecio(
   priceId: string | undefined,
   cfg: PlanesConfig,
   lookupKey?: string | null,
-): "basico" | "pro" | null {
+): PlanPago | null {
   if (lookupKey === LOOKUP_PLANES.basico) return "basico";
   if (lookupKey === LOOKUP_PLANES.pro) return "pro";
+  if (lookupKey === LOOKUP_PLANES.premium) return "premium";
   if (!priceId) return null;
   if (priceId === cfg.precios.basico.stripePriceId) return "basico";
   if (priceId === cfg.precios.pro.stripePriceId) return "pro";
+  if (priceId === cfg.precios.premium.stripePriceId) return "premium";
   return null;
 }
 
@@ -290,12 +294,20 @@ export function aplicarEvento(evento: Stripe.Event, negocio: Negocio, cfg: Plane
         );
         plan = negocio.plan;
       }
+      // Subir de plan no quita nada (1 ene 2027, decisión de Hector): a lo del plan nuevo se le suma todo lo que
+      // traía el plan anterior ese mes, como saldo que no vence. Una vez por mes, para que bajar y subir no lo repita.
+      const mes = mesChicago(cuando);
+      const sube =
+        AL_DIA.has(status) && negocio.origen === "stripe" && negocio.estado === "activo" && AL_DIA.has(previo.status ?? "") &&
+        esPlanPago(negocio.plan) && nivelDePlan(plan) > nivelDePlan(negocio.plan) && negocio.subioDePlan !== mes;
+      const alSubir = sube && esPlanPago(negocio.plan) ? { paquetes: sumarSaldo(negocio.paquetes, cfg.limitesMes[negocio.plan], 1), subioDePlan: mes } : {};
       return {
         stripe,
         origen: "stripe",
         plan,
         estado: AL_DIA.has(status) ? "activo" : "pausado",
         ...borrarSiguiente,
+        ...alSubir,
       };
     }
 

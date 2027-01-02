@@ -1,3 +1,4 @@
+import type { PlanPago } from "@/lib/plans";
 // Minutos de NOVA en vivo: la plática de voz en tiempo real cuesta por minuto (micrófono y cámara), así que
 // cada plan trae una cantidad al mes. Aquí va la cuenta; el cobro lo hace /api/nova-live/minuto.
 
@@ -11,7 +12,7 @@ export function minutosPorCobrar(activoMs: number, cobrados: number): number {
 }
 
 // «Se acabaron tus minutos…»: lo que se le dice a la persona cuando ya no le quedan, según su plan
-export function avisoSinMinutos(plan: "prueba" | "gratis" | "basico" | "pro", tope: number, fecha: string, esDueno: boolean): string {
+export function avisoSinMinutos(plan: "prueba" | "gratis" | PlanPago, tope: number, fecha: string, esDueno: boolean): string {
   if (plan === "prueba") return `Se acabaron los ${tope} minutos de NOVA en vivo de tu prueba. Elige un plan para seguir hablando con ella; mientras, puedes escribirle.`;
   // En Gratis escribirle a NOVA pide la cuenta de Cloudflare del cliente: no se promete que «puede seguir escribiendo»
   if (plan === "gratis") return `Se acabaron tus ${tope} minutos gratis de NOVA en vivo. ${esDueno ? "Prueba Studio completo o elige un plan para seguir hablando con ella." : "Con un plan de pago hay más."}`;

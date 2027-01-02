@@ -1,4 +1,5 @@
 "use client";
+import type { PlanPago } from "@/lib/plans";
 
 import SoporteAdmin from "./soporte-admin";
 import IdeasAdmin from "./ideas-admin";
@@ -16,7 +17,7 @@ import { DIAS_PRUEBA } from "@/lib/prueba-gratis";
 const ESTADOS: Record<string, string> = { prueba: "Prueba", activo: "Activo", pausado: "En pausa", gratis: "Gratis", sin_plan: "Sin plan" };
 const PLANES: Record<string, string> = { basico: "Básico", pro: "Pro", prueba: "Prueba", gratis: "Gratis" };
 const METODOS: Record<PagoManual["metodo"], string> = { efectivo: "Efectivo", zelle: "Zelle", cashapp: "Cash App", otro: "Otro" };
-const PRECIOS = { basico: 19, pro: 39 };
+const PRECIOS = { basico: 19, pro: 39, premium: 79 };
 
 const fechaCorta = (ms: number) =>
   new Intl.DateTimeFormat("es-MX", { timeZone: "America/Chicago", day: "numeric", month: "short", year: "numeric" }).format(ms);
@@ -633,7 +634,7 @@ function Fila({ fila, onCambio }: { fila: FilaNegocio; onCambio: () => Promise<v
         <FormActivar
           titulo="Pasar a pago a mano"
           ayuda={negocio.stripe?.finPeriodo !== undefined ? `El mes con tarjeta termina el ${fechaDia(negocio.stripe.finPeriodo)}` : undefined}
-          planInicial={negocio.plan === "pro" ? "pro" : "basico"}
+          planInicial={negocio.plan === "premium" ? "premium" : negocio.plan === "pro" ? "pro" : "basico"}
           fechaInicial={negocio.stripe?.finPeriodo !== undefined ? dentroDeUnMes(negocio.stripe.finPeriodo) : undefined}
           boton="Guardar pago a mano"
           ocupado={ocupado}
@@ -691,14 +692,14 @@ function FormActivar({
 }: {
   titulo?: string;
   ayuda?: string;
-  planInicial?: "basico" | "pro";
+  planInicial?: PlanPago;
   fechaInicial?: string; // AAAA-MM-DD; si falta, dentro de un mes
   boton?: string;
   ocupado: boolean;
   onCancelar: () => void;
   onEnviar: (c: Record<string, unknown>) => Promise<void>;
 }) {
-  const [plan, setPlan] = useState<"basico" | "pro">(planInicial);
+  const [plan, setPlan] = useState<PlanPago>(planInicial);
   const [fecha, setFecha] = useState(() => fechaInicial ?? dentroDeUnMes());
   const [monto, setMonto] = useState(String(PRECIOS[planInicial]));
   const [metodo, setMetodo] = useState<PagoManual["metodo"]>("efectivo");
@@ -718,13 +719,14 @@ function FormActivar({
         <select
           value={plan}
           onChange={(e) => {
-            const p = e.target.value as "basico" | "pro";
+            const p = e.target.value as PlanPago;
             setPlan(p);
             setMonto(String(PRECIOS[p])); // el monto sigue al precio del plan
           }}
         >
           <option value="basico">Básico</option>
           <option value="pro">Pro</option>
+          <option value="premium">Premium</option>
         </select>
       </label>
       <label>Pagado hasta

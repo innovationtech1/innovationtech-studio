@@ -1,4 +1,5 @@
-import type { Efectivo, Negocio } from "./plans";
+import type { PlanPago } from "@/lib/plans";
+import { nivelDePlan, type Efectivo, type Negocio } from "./plans";
 
 // ¿Hay que confirmar antes de cambiar de plan? Solo cuando ya paga con tarjeta una suscripción
 // viva en este modo de Stripe: el cambio se cobra (o se acredita) al momento, sin pasar por la
@@ -13,12 +14,12 @@ export type DatosCambio = {
     manualSiguiente?: Negocio["manualSiguiente"];
   };
   efectivo: Pick<Efectivo, "estado" | "plan">;
-  precios: { basico: number; pro: number };
+  precios: { basico: number; pro: number; premium: number };
 };
 
 export function confirmacionCambio(
   cuenta: DatosCambio,
-  planNuevo: "basico" | "pro",
+  planNuevo: PlanPago,
   ahora = Date.now(),
 ): { mensaje: string; boton: string } | null {
   const { negocio, efectivo, precios } = cuenta;
@@ -32,15 +33,18 @@ export function confirmacionCambio(
   const enPruebaPagada = negocio.stripe?.status === "trialing" && negocio.pagadoHasta !== undefined && negocio.pagadoHasta > ahora;
   if (enPruebaPagada || negocio.manualSiguiente) return null;
 
-  if (planNuevo === "pro") {
+  const NOMBRE = { basico: "Básico", pro: "Pro", premium: "Premium" } as const;
+  const nuevo = NOMBRE[planNuevo];
+  const actual = efectivo.plan === "basico" || efectivo.plan === "pro" || efectivo.plan === "premium" ? NOMBRE[efectivo.plan] : "tu plan";
+  if (nivelDePlan(planNuevo) > nivelDePlan(efectivo.plan)) {
     return {
-      mensaje: `Vas a pasar al plan Pro ($${precios.pro} al mes). Hoy se cobra solo la diferencia por los días que quedan de este mes, con tu tarjeta guardada. ¿Confirmas?`,
-      boton: "Sí, cambiar a Pro",
+      mensaje: `Vas a pasar al plan ${nuevo} ($${precios[planNuevo]} al mes). Hoy se cobra solo la diferencia por los días que quedan de este mes, con tu tarjeta guardada. No pierdes nada: lo que incluye tu plan ${actual} este mes se te suma a lo de ${nuevo}. ¿Confirmas?`,
+      boton: `Sí, cambiar a ${nuevo}`,
     };
   }
   return {
-    mensaje: `Vas a pasar al plan Básico ($${precios.basico} al mes). Lo que ya pagaste de Pro este mes queda como crédito para tus próximos cobros. Tu equipo dejará de poder usar Studio. ¿Confirmas?`,
-    boton: "Sí, cambiar a Básico",
+    mensaje: `Vas a pasar al plan ${nuevo} ($${precios[planNuevo]} al mes). Lo que ya pagaste de ${actual} este mes queda como crédito para tus próximos cobros.${planNuevo === "basico" ? " Tu equipo dejará de poder usar Studio." : ""} ¿Confirmas?`,
+    boton: `Sí, cambiar a ${nuevo}`,
   };
 }
 

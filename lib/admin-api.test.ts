@@ -100,7 +100,7 @@ test("activarManual: validaciones", async () => {
   const store = nuevo();
   const deps = { store, now: AHORA };
   const casos: Array<[Record<string, unknown>, string]> = [
-    [{ plan: "premium" }, "Elige Básico o Pro."],
+    [{ plan: "platino" }, "Elige Básico, Pro o Premium."],
     [{ hasta: AHORA - 1 }, "La fecha de pago debe ser futura."],
     [{ hasta: AHORA }, "La fecha de pago debe ser futura."],
     [{ hasta: "mañana" }, "La fecha de pago debe ser futura."],

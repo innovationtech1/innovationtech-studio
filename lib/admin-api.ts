@@ -1,3 +1,4 @@
+import type { PlanPago } from "@/lib/plans";
 import "server-only";
 import { firestoreStore, type AccountStore, type CuentaBorrada, type MovimientoPaquete, type PagoManual } from "./account-store";
 import { esCorreoAdmin, type Falla } from "./account-api";
@@ -11,8 +12,7 @@ import {
   type Efectivo,
   type Negocio,
   type PaqueteId,
-  type Saldo,
-} from "./plans";
+  type Saldo, esPlanPago } from "./plans";
 import { SUSCRIPCION_VIVA } from "./stripe-events";
 import { stripeModoLive } from "./stripe-server";
 
@@ -39,7 +39,7 @@ export type FilaNegocio = {
 };
 
 export type DatosActivar = {
-  plan: "basico" | "pro";
+  plan: PlanPago;
   hasta: number; // milisegundos
   monto: number;
   metodo: PagoManual["metodo"];
@@ -107,7 +107,7 @@ export async function obtenerNegocio(
 // Revisa los datos de un pago a mano (plan, fecha futura, monto y forma de pago). null = están bien.
 // También la usa pasarAManual (lib/stripe-api.ts).
 export function validarDatosActivar(datos: DatosActivar, ahora: number): Falla | null {
-  if (datos.plan !== "basico" && datos.plan !== "pro") return falla(400, "Elige Básico o Pro.");
+  if (!esPlanPago(datos.plan)) return falla(400, "Elige Básico, Pro o Premium.");
   if (typeof datos.hasta !== "number" || !Number.isFinite(datos.hasta) || datos.hasta <= ahora) {
     return falla(400, "La fecha de pago debe ser futura.");
   }

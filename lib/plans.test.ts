@@ -229,14 +229,18 @@ test("DEFAULT_CONFIG: topes mensuales y paquetes", () => {
   assert.deepEqual(DEFAULT_CONFIG.limitesMes.pro, { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20, minutos_nova: 300 });
   assert.deepEqual(DEFAULT_CONFIG.paquetes.creativo.contenido, { textos: 500, imagenes: 150 });
   assert.equal(DEFAULT_CONFIG.paquetes.creativo.monto, 5);
-  assert.deepEqual(DEFAULT_CONFIG.paquetes.creativo.planes, ["basico", "pro"]);
+  assert.deepEqual(DEFAULT_CONFIG.paquetes.creativo.planes, ["basico", "pro", "premium"]);
+  assert.deepEqual(DEFAULT_CONFIG.limitesMes.premium, { textos: 6000, imagenes: 2000, voces: 500, subtitulos: 500, tomas_ia: 150, minutos_nova: 600 });
+  assert.equal(DEFAULT_CONFIG.precios.premium.monto, 79);
   assert.deepEqual(DEFAULT_CONFIG.paquetes.voz.contenido, { voces: 100, subtitulos: 100 });
 });
 test("mezclarConfig ignora los límites diarios viejos", () => {
   const cfg = mezclarConfig({ limites: { basico: { textos: 60 } } } as never);
   assert.equal(cfg.limitesMes.basico.textos, 1000);
   assert.equal(cfg.paquetes.voz.monto, 9);
-  assert.deepEqual(cfg.paquetes.voz.planes, ["pro"]);
+  assert.deepEqual(cfg.paquetes.voz.planes, ["pro", "premium"]);
+  // Una configuración guardada antes de Premium: Premium compra lo mismo que Pro
+  assert.deepEqual(mezclarConfig({ paquetes: { voz: { planes: ["pro"] } } } as never).paquetes.voz.planes, ["pro", "premium"]);
 });
 
 /* ---------- Pasar de pago a mano a tarjeta ---------- */
@@ -311,7 +315,7 @@ test("tomas con IA: valores por defecto del contador, el paquete y la herramient
   assert.equal(limiteMes(DEFAULT_CONFIG, "prueba", "tomas_ia"), 2);
   assert.equal(limiteMes(DEFAULT_CONFIG, "basico", "tomas_ia"), 0);
   assert.equal(limiteMes(DEFAULT_CONFIG, "pro", "tomas_ia"), 20);
-  assert.deepEqual(DEFAULT_CONFIG.paquetes.video, { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro"] });
+  assert.deepEqual(DEFAULT_CONFIG.paquetes.video, { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro", "premium"] });
   for (const plan of ["prueba", "basico", "pro"] as const) assert.equal(puedeUsar(DEFAULT_CONFIG, plan, "video_ia"), true);
   assert.equal(esPaquete("video"), true);
 });

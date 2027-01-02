@@ -389,8 +389,8 @@ export default function AccountGate({ children }: { children: React.ReactNode })
           <ElegirPlan
             precios={conNegocio.precios}
             cuenta={conNegocio}
-            titulo={conNegocio.efectivo.plan === "basico" ? "Mejora a Pro" : "Elige tu plan"}
-            texto="Elige el plan que mejor le queda a tu negocio."
+            titulo={conNegocio.efectivo.plan === "basico" || conNegocio.efectivo.plan === "pro" ? "Mejora tu plan" : "Elige tu plan"}
+            texto="Puedes cambiar de plan cuando quieras. Al subir de plan no pierdes nada: lo de tu plan actual se suma al nuevo."
             prueba={puedeProbar}
             onCerrar={() => setModal(null)}
           />

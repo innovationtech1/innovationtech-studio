@@ -184,6 +184,7 @@ export function memoryStore(seed: SemillaMemoria = {}): MemoryStore {
         precios: {
           basico: { ...config.precios.basico, ...p.precios?.basico },
           pro: { ...config.precios.pro, ...p.precios?.pro },
+          premium: { ...config.precios.premium, ...p.precios?.premium },
         },
         // Como merge:true de Firestore: un paquete parcial (p. ej. solo stripePriceId) no borra el resto
         paquetes: {

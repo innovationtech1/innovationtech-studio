@@ -1,3 +1,4 @@
+import type { PlanPago } from "@/lib/plans";
 import "server-only";
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { colecciones } from "./colecciones";
@@ -167,14 +168,14 @@ export type ResultadoModificar = "ok" | "duplicado" | "no_existe";
 
 // Configuración parcial para guardarConfig: cada precio puede venir incompleto.
 export type ConfigParcial = Omit<Partial<PlanesConfig>, "precios" | "paquetes"> & {
-  precios?: Partial<Record<"basico" | "pro", Partial<PlanesConfig["precios"]["basico"]>>>;
+  precios?: Partial<Record<PlanPago, Partial<PlanesConfig["precios"]["basico"]>>>;
   paquetes?: Partial<Record<PaqueteId, Partial<PaqueteConfig>>>;
 };
 
 export type PagoManual = {
   id: string;
   negocioId: string;
-  plan: "basico" | "pro";
+  plan: PlanPago;
   monto: number;
   metodo: "efectivo" | "zelle" | "cashapp" | "otro";
   hasta: number; // hasta cuándo quedó pagado (ms)

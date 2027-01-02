@@ -1,4 +1,5 @@
 "use client";
+import { esProOMas } from "@/lib/plans";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
@@ -73,7 +74,7 @@ export function refrescarCuenta(): Promise<void> {
 export function usePuede(h: Herramienta, soloPro = false): boolean {
   const { activo, cuenta } = useCuenta();
   if (!activo || !cuenta || !cuenta.usuario) return true;
-  if (soloPro && cuenta.efectivo?.plan !== "pro") return false;
+  if (soloPro && !esProOMas(cuenta.efectivo?.plan)) return false;
   // Con saldo del paquete Video, el Creador de Reels es suyo aunque el plan sea Básico
   if (h === "reels" && (cuenta.saldo.tomas_ia ?? 0) > 0) return true;
   return cuenta.herramientas.includes(h);
