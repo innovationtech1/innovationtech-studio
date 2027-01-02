@@ -790,8 +790,10 @@ export default function Home() {
               settings={settings}
               brand={brand}
               onImages={addToGallery}
+              onEditor={() => setVideoMode("video")}
               onHacerVideo={(s) => {
-                setSecuenciaVideo((v) => ({ ...s, n: (v?.n || 0) + 1 }));
+                setSecuenciaVideo((v) => ({ ...s, n: (v?.n || 0) + 1, ...(s.auto ? { aqui: true } : {}) }));
+                if (s.auto) setEditorPedido(true); // el editor se monta (oculto) para hacer el video; la secuencia se queda a la vista
                 go("video");
               }}
             />
