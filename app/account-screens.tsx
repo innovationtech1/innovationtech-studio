@@ -721,7 +721,7 @@ function PlanCard({
 
 // La tabla sale de la configuración de planes (lib/planes-tabla.ts): es la misma que conoce NOVA
 function TablaDePlan({ titulo, filas, plan }: { titulo: string; filas: FilaPlan[]; plan: string | null }) {
-  const columnas: ["prueba" | "gratis" | PlanPago, string][] = [["prueba", "Prueba"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"], ["premium", "Premium"]];
+  const columnas: ["prueba" | "gratis" | PlanPago, string][] = [["gratis", "Gratis"], ["prueba", "Prueba"], ["basico", "Básico"], ["pro", "Pro"], ["premium", "Premium"]];
   return (
     <div className="planes-tabla-caja">
       <table className="planes-tabla">
@@ -766,10 +766,10 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
         <p className="muted acct-pitch">Esto es lo que incluye cada plan. Tu plan actual va resaltado.</p>
         <div className="planes-precios solo-web">
           <p>
-            <span>Prueba</span> <b data-no-translate>${PRUEBA_PRECIO}</b> <span>un solo pago</span>
+            <span>Gratis</span> <b data-no-translate>$0</b>
           </p>
           <p>
-            <span>Gratis</span> <b data-no-translate>$0</b>
+            <span>Prueba</span> <b data-no-translate>${PRUEBA_PRECIO}</b> <span>un solo pago</span>
           </p>
           <p>
             <span>Básico</span> <b data-no-translate>${tablas.precios.basico}</b> <span>al mes</span>

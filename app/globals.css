@@ -1092,8 +1092,8 @@ body.acct-con-aviso .rail { top: var(--acct-espacio, var(--acct-aviso)); }
 /* «Mi cuenta» y «Planes», juntos al pie de la barra */
 .rail-cuenta { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Pantalla «Planes»: tablas de lo que incluye cada plan */
-.planes-precios { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
-.planes-precios p { margin: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--ink); font-weight: 600; font-size: 13px; }
+.planes-precios { display: flex; flex-wrap: nowrap; gap: 6px; margin: 10px 0 0; overflow-x: auto; padding-bottom: 2px; }
+.planes-precios p { flex: 0 0 auto; white-space: nowrap; margin: 0; padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--ink); font-weight: 600; font-size: 12px; }
 .planes-precios b { color: var(--signal); }
 .planes-tabla-caja { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius-inner); }
 .planes-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
