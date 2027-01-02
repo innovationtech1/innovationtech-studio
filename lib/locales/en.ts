@@ -2391,6 +2391,8 @@ export const EN: Record<string, string> = {
   "Latigazo →": "Whip pan →",
   "Latigazo ↑": "Whip pan ↑",
   "Quemado de película": "Film burn",
+  "En el celular la página no puede grabar la pantalla. Grábala con la grabadora que ya trae tu teléfono (Android: baja la barra de arriba dos veces y toca «Grabar pantalla»; iPhone: abre el Centro de control y toca el botón redondo) y después súbela con este botón.": "On a phone the page can't record the screen. Record it with the recorder your phone already has (Android: swipe down twice from the top and tap “Screen record”; iPhone: open Control Center and tap the round button), then upload it with this button.",
+  "Grábala con la grabadora que ya trae tu teléfono (Android: baja la barra de arriba dos veces y toca «Grabar pantalla»; iPhone: Centro de control, botón redondo) y súbela con el botón «Subir grabación» que aparece aquí abajo.": "Record it with the recorder your phone already has (Android: swipe down twice from the top and tap “Screen record”; iPhone: Control Center, round button) and upload it with the “Upload recording” button that appears below.",
 };
 
 // Textos con números u otras partes que cambian

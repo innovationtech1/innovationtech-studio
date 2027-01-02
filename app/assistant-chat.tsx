@@ -1392,6 +1392,8 @@ export default function AssistantChat({
       camara: await permiso("camera"),
       grabaPantalla: puedeGrabarPantalla(),
     });
+    // En el teléfono aparece de una vez el botón «Subir grabación», para que se vea de cuál botón se habla
+    if (!puedeGrabarPantalla()) setPideGrabar("pantalla");
     return resumenDeRevision(hallazgos);
   };
   const autoanalisisRef = useRef(autoanalisis);
@@ -2233,7 +2235,7 @@ export default function AssistantChat({
             {pideGrabar === "voz"
               ? "NOVA está lista para grabar tu voz."
               : sinPantalla
-                ? "En el teléfono, graba la pantalla con la grabadora de tu teléfono y sube aquí ese video."
+                ? "En el celular la página no puede grabar la pantalla. Grábala con la grabadora que ya trae tu teléfono (Android: baja la barra de arriba dos veces y toca «Grabar pantalla»; iPhone: abre el Centro de control y toca el botón redondo) y después súbela con este botón."
                 : "NOVA está lista para grabar tu pantalla."}
           </span>
           {!sinPantalla && (

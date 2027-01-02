@@ -36,7 +36,7 @@ export function revisarNova(d: DatosRevision): Hallazgo[] {
       : bien(d.gemini === "bien" ? "Mi cerebro en vivo está respondiendo." : "Mi cerebro en vivo está listo (todavía no lo usas en esta visita)."),
   );
   h.push(dePermiso("micrófono", d.microfono), dePermiso("cámara", d.camara));
-  h.push(d.grabaPantalla ? bien("Puedo grabar tu pantalla desde aquí.") : aviso("En este aparato no puedo grabar la pantalla desde la página.", "Grábala con la grabadora de tu teléfono y usa «Grabar pantalla» → «Subir grabación»."));
+  h.push(d.grabaPantalla ? bien("Puedo grabar tu pantalla desde aquí.") : aviso("En este aparato no puedo grabar la pantalla desde la página.", "Grábala con la grabadora que ya trae tu teléfono (Android: baja la barra de arriba dos veces y toca «Grabar pantalla»; iPhone: Centro de control, botón redondo) y súbela con el botón «Subir grabación» que aparece aquí abajo."));
   const agotado = ([["imagenes", "imágenes"], ["voces", "voces"], ["tomas_ia", "tomas con IA"]] as const).filter(([k]) => d.quedan[k] === 0).map(([, n]) => n);
   if (agotado.length) h.push(aviso(`Ya no te quedan ${agotado.join(" ni ")} en tu plan por ahora.`, "Mira «Mi plan y mis límites» para ver cuándo se reinicia o cómo ampliar."));
   else if (Object.values(d.quedan).some((n) => n !== undefined)) h.push(bien("Tu plan todavía tiene de todo para crear."));
