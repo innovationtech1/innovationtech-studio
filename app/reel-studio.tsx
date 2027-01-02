@@ -1731,6 +1731,52 @@ export default function ReelStudio({
     setRapidosPendientes(true);
   }
 
+  // Guion nuevo para la voz, del largo del video abierto. «otro»: que diga las cosas de otra forma, no lo mismo.
+  // Gasta un texto y una voz del plan, así que pregunta antes.
+  async function guionALaMedida(otro: boolean) {
+    if (busy) return;
+    const segundos = Math.min(MAX_SEGUNDOS_GUION, Math.max(MIN_SEGUNDOS_GUION, Math.round(duracionTotal(clipsRef.current))));
+    const ok = await confirmar(
+      tr(otro ? "NOVA escribe otro guion, distinto al de ahora, y genera la voz de nuevo." : "NOVA escribe un guion que dure lo mismo que tu video y genera la voz de nuevo.") +
+        " " +
+        tr("Tu video dura unos {n} segundos. Gasta un texto y una voz de tu plan.").replace("{n}", String(segundos)),
+      { aceptar: tr("Sí, hacerlo") },
+    );
+    if (!ok) return;
+    deNova.current = false;
+    detenerPrevia();
+    const textos = clipsRef.current.map((c) => c.caption.trim()).filter(Boolean).slice(0, 12);
+    const tema = (topic.trim() || textos.join(". ") || tr("Un video de mi negocio")).slice(0, 300);
+    const base = script.trim();
+    const orden = (!otro && base ? `${tema}. Conserva las ideas de este guion, pero ajústalo a ${segundos} segundos: ${base}` : tema).slice(0, MAX_ORDEN);
+    let nuevo = "";
+    await run("Escribiendo el guion…", async () => {
+      const res = await fetch("/api/text", {
+        method: "POST",
+        headers: settings.textProvider === "cloudflare" ? { "content-type": "application/json", ...cfHeaders } : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
+        body: JSON.stringify({
+          mode: "guion_video",
+          prompt: orden,
+          segundos,
+          momentos: textos,
+          ...(otro && base ? { texto: base.slice(0, 600) } : {}),
+          brand: brandContext(brand),
+          provider: settings.textProvider,
+          model: settings.textProvider === "cloudflare" ? settings.cfTextModel : settings.textModel,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data.guion !== "string" || !data.guion.trim()) throw new Error(data.error || "NOVA no pudo escribir el guion. Intenta de nuevo.");
+      nuevo = recortarGuion(data.guion.trim(), segundos);
+      void refrescarCuenta();
+    });
+    if (!nuevo) return;
+    const sobre = clipsRef.current;
+    const r = aplicarAcciones({ clips: sobre, ajustes: ajustesActuales() }, [{ tipo: "guion", texto: nuevo }, { tipo: "voz", generar: true }], catalogo, { voz: puedeVoz, ia: conCuenta });
+    confirmarOrden({ r, mensaje: tr(otro ? "Escribí otro guion para tu video." : "Escribí un guion del largo de tu video."), sobre });
+    setRapidosPendientes(true);
+  }
+
   function confirmarOrden(p: { r: Resultado; mensaje: string; sobre: Clip[] }) {
     setPropuesta(null);
     if (clipsRef.current !== p.sobre) return setError("Tu video cambió mientras esperaba tu respuesta. Envía la orden otra vez.");
@@ -2709,6 +2755,17 @@ export default function ReelStudio({
               </div>
             </div>
           ))}
+          <div className="rapidos-grupo">
+            <span className="rapidos-nombre">Guion de la voz</span>
+            <div className="guiado-chips">
+              <button type="button" disabled={!!busy || !!propuesta} onClick={() => void guionALaMedida(false)}>
+                Guion del largo del video <span className="muted">(gasta una voz)</span>
+              </button>
+              <button type="button" disabled={!!busy || !!propuesta || !script.trim()} onClick={() => void guionALaMedida(true)}>
+                Cambiar el guion por otro <span className="muted">(gasta una voz)</span>
+              </button>
+            </div>
+          </div>
           {(rapidosPendientes || filtroCambiado) && (
             <p className="notice" role="status" style={{ margin: 0 }}>
               Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».
