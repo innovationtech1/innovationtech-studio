@@ -38,7 +38,7 @@ export function marcaDeFalloGaleria(
 }
 
 // No se pudo copiar al aparato algo que ya está en la nube: no se perdió nada, y se dice así.
-export const AVISO_NO_SE_COPIO = "Algunos archivos de tu nube no se pudieron copiar a este dispositivo. No se perdió nada: siguen a salvo en la nube.";
+export const AVISO_NO_SE_COPIO = "Algunos archivos de tu nube no se pudieron copiar a este dispositivo. No se perdió nada: siguen a salvo en la nube. Si al disco le sobra espacio, es un ajuste del navegador: pregúntale a NOVA cómo arreglarlo.";
 
 // Por qué no se pudo guardar, dicho con verdad. `uso`: lo que Studio ocupa y lo que el navegador le deja.
 // Si a Studio le sobra lugar y aun así no hay espacio, el lleno es el disco del aparato: borrar cosas de
@@ -48,7 +48,7 @@ export function avisoDeGaleria(error: unknown, uso: { used: number; quota: numbe
     return "No se pudo guardar en la galería en este momento. Descarga lo que quieras conservar y vuelve a intentarlo.";
   }
   if (uso && uso.quota > 0 && uso.used < uso.quota * 0.8) {
-    return "No se pudo guardar en la galería: el navegador no dejó guardar más en este dispositivo. Pasa en una ventana de incógnito o cuando al disco le queda poco espacio. Descarga lo que quieras conservar.";
+    return "No se pudo guardar en la galería: el navegador no dejó guardar más en este dispositivo. Pasa en una ventana de incógnito, cuando al disco le queda poco espacio o por un ajuste del navegador que borra los datos al cerrarlo: pregúntale a NOVA cómo arreglarlo. Descarga lo que quieras conservar.";
   }
   return "No se pudo guardar en la galería: el dispositivo se quedó sin espacio. Borra algunos elementos.";
 }
