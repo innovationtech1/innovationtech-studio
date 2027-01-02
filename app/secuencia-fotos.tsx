@@ -5,6 +5,7 @@
 // Creador de Reels. Las fotos se guardan en el aparato (IndexedDB) para que no se pierdan al recargar;
 // en el borrador solo va el id de cada foto. Funciones puras en lib/secuencia-pantalla.ts.
 
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Clapperboard, Download, Images, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Brand, brandContext, brandVisual } from "@/lib/brand";
@@ -123,7 +124,7 @@ export default function SecuenciaFotos({
     setError("");
     setAviso("");
     if (!tema.trim()) return setError("Escribe de qué trata la historia.");
-    if (conFoto > 0 && !confirm(tr("¿Crear ideas nuevas? Se reemplazan las ideas y las fotos de aquí (las de la Galería se quedan)."))) return;
+    if (conFoto > 0 && !(await confirmar(tr("¿Crear ideas nuevas? Se reemplazan las ideas y las fotos de aquí (las de la Galería se quedan).")))) return;
     setOcupado("Creando las ideas…");
     try {
       const res = await fetch("/api/text", {
@@ -217,7 +218,7 @@ export default function SecuenciaFotos({
     const faltan = ideas.filter((x) => !x.foto);
     if (!faltan.length) return setAviso("Todas las fotos ya están creadas.");
     if (faltan.some((x) => !promptDeFoto(x, tema, estilo))) return setError("Escribe el momento o la descripción de esta foto.");
-    if (!confirm(tr(textoConfirmarFotos(faltan.length, quedan)))) return;
+    if (!(await confirmar(tr(textoConfirmarFotos(faltan.length, quedan))))) return;
     let fallas = 0;
     try {
       // Una por una: cada foto aparece en cuanto llega
@@ -237,7 +238,7 @@ export default function SecuenciaFotos({
     setError("");
     setAviso("");
     if (!promptDeFoto(idea, tema, estilo)) return setError("Escribe el momento o la descripción de esta foto.");
-    if (!confirm(tr(textoConfirmarFotos(1, quedan)))) return;
+    if (!(await confirmar(tr(textoConfirmarFotos(1, quedan))))) return;
     setOcupado(textoProgreso(1, 1));
     try {
       await hacerFoto(idea);
@@ -254,8 +255,8 @@ export default function SecuenciaFotos({
     cambiar({ ideas: nuevas });
   }
 
-  function nueva() {
-    if (conFoto > 0 && !confirm(tr("¿Empezar una secuencia nueva? Se borran la historia, las ideas y las fotos de aquí (las de la Galería se quedan)."))) return;
+  async function nueva() {
+    if (conFoto > 0 && !(await confirmar(tr("¿Empezar una secuencia nueva? Se borran la historia, las ideas y las fotos de aquí (las de la Galería se quedan).")))) return;
     ideas.forEach((x) => olvidar(x.foto));
     setActual(VACIA);
     setError("");

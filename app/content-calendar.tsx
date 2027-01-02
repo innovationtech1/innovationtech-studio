@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmar } from "@/lib/confirmar";
 import { useMemo, useState } from "react";
 import { Brand, brandContext } from "@/lib/brand";
 import { friendlyError } from "@/lib/errors";
@@ -174,7 +175,7 @@ export default function ContentCalendar({
             <button className="btn ghost small" onClick={downloadCsv}>
               Descargar (Excel)
             </button>
-            <button className="btn ghost small" disabled={!!busy} onClick={() => confirm("¿Borrar el calendario actual?") && (setPlan([]), setOpen(null))}>
+            <button className="btn ghost small" disabled={!!busy} onClick={async () => (await confirmar("¿Borrar el calendario actual?")) && (setPlan([]), setOpen(null))}>
               Empezar nuevo
             </button>
           </div>

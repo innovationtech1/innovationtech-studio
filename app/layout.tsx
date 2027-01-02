@@ -4,6 +4,7 @@ import "@fontsource-variable/instrument-sans/index.css";
 import "./globals.css";
 import PwaSetup from "./pwa-setup";
 import EnlaceFijo from "./enlace-fijo";
+import ConfirmarHost from "./confirmar-host";
 import { GUION_APP_PLAY } from "@/lib/app-play";
 import { CuentasRaiz } from "./account-context";
 
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: GUION_APP_PLAY }} />
         {CUENTAS ? <CuentasRaiz>{children}</CuentasRaiz> : children}
         <EnlaceFijo />
+        <ConfirmarHost />
         <PwaSetup />
       </body>
     </html>

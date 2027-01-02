@@ -480,6 +480,16 @@ label.check input { width: auto; }
 .gallery-meta { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 10px; }
 .gallery-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 .gallery-actions button, .gallery-actions a { background: transparent; border: 0; cursor: pointer; padding: 6px; font-size: 16px; text-decoration: none; }
+.confirmar-fondo { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(5, 9, 22, 0.72); backdrop-filter: blur(5px); animation: confirmar-entra 0.14s ease-out; }
+.confirmar-caja { width: min(440px, 100%); padding: 22px 22px 18px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(180deg, var(--deck), var(--ink)); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+.confirmar-caja p { margin: 0 0 18px; color: var(--paper); font: 500 16px/1.5 var(--body); }
+.confirmar-botones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.confirmar-botones .btn { margin: 0; min-width: 110px; }
+.btn.confirmar-peligro { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.confirmar-peligro:hover { background: var(--signal-deep); border-color: var(--signal-deep); }
+@keyframes confirmar-entra { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 480px) { .confirmar-botones .btn { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .confirmar-fondo { animation: none; } }
 .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(3,6,15,0.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lightbox-inner { max-width: min(900px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .lightbox-inner img, .lightbox-inner video { max-width: 100%; max-height: 75vh; border-radius: 10px; }
