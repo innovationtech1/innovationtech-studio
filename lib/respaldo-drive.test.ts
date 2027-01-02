@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anotar, leerAnotados, MAX_ANOTADOS, nombreDeRespaldo, pendientes, textoAvance } from "./respaldo-drive";
+import { anotar, leerAnotados, MAX_ANOTADOS, nombreDeRespaldo, pendientes, textoAvance, avanceGeneral } from "./respaldo-drive";
 
 test("leerAnotados tolera basura y anotar no repite ni crece sin fin", () => {
   assert.deepEqual(leerAnotados(null), []);
@@ -37,6 +37,11 @@ test("nombreDeRespaldo: tipo, fecha y la extensión que toca", () => {
 });
 
 test("textoAvance", () => {
-  assert.equal(textoAvance(0, 12, 40.4), "1 / 12 · 40%");
+  // El porcentaje es de todo el respaldo: sube con cada archivo terminado y con lo que lleva el actual
+  assert.equal(textoAvance(0, 12, 40.4), "1 / 12 · 3%");
+  assert.equal(textoAvance(6, 12, 0), "7 / 12 · 50%");
+  assert.equal(textoAvance(6, 12, 50), "7 / 12 · 54%");
+  assert.equal(textoAvance(49, 155, 0), "50 / 155 · 31%");
   assert.equal(textoAvance(12, 12, 140), "12 / 12 · 100%");
+  assert.equal(avanceGeneral(0, 0, 50), 0);
 });

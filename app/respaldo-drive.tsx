@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import { ErrorDrive, guardarEnDrive } from "@/lib/drive";
 import { AVISO_CARGA, AVISO_VENTANA, enNavegadorDeApp, olvidarToken, pedirToken, precargarGoogle } from "@/lib/google-token";
-import { anotar, CLAVE_RESPALDO, leerAnotados, nombreDeRespaldo, pendientes, textoAvance } from "@/lib/respaldo-drive";
+import { anotar, CLAVE_RESPALDO, leerAnotados, nombreDeRespaldo, pendientes, avanceGeneral, textoAvance } from "@/lib/respaldo-drive";
 import { tr } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 
@@ -136,6 +136,12 @@ export default function RespaldoDrive({ items, alSubir }: { items: Item[]; alSub
       <button type="button" className="btn ghost small" disabled={subiendo || !faltan.length || google === "cargando"} onClick={respaldar}>
         <CloudUpload size={16} aria-hidden />{" "}
         {subiendo ? `${tr("Subiendo a Drive")} ${textoAvance(estado.hechos, estado.total, estado.pct)}` : faltan.length ? `${tr("Respaldar todo en Drive")} (${faltan.length})` : tr("Todo respaldado en Drive")}
+        {/* La barrita de carga va en el mismo botón: se llena con el avance de todo el respaldo */}
+        {subiendo && (
+          <span className="respaldo-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avanceGeneral(estado.hechos, estado.total, estado.pct)}>
+            <span style={{ width: `${avanceGeneral(estado.hechos, estado.total, estado.pct)}%` }} />
+          </span>
+        )}
       </button>
       {subiendo && (
         <button type="button" className="btn ghost small" onClick={() => cancelar.current?.abort()}>
