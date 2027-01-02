@@ -22,6 +22,17 @@ const CARAS: [string, string, number, number][] = [
   ["#1f7fa6", "M330 522 L534 352 L348 532 Z", 0, 0],
 ];
 
+// El emblema de NOVA quieto y chico (plateado), para usarlo como icono (p. ej. en el menú)
+export function NovaEmblema({ size = 18, className }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="20 40 720 780" width={size} height={size} className={className} aria-hidden>
+      {CARAS.map(([color, d], i) => (
+        <path key={i} d={d} fill={color} />
+      ))}
+    </svg>
+  );
+}
+
 export default function NovaOnda({
   leer,
   hablando = false,
