@@ -38,8 +38,8 @@ export function huerfanos(guardados: string[], enUso: string[]): string[] {
 // Lee cuánto dura un video y saca su cuadro de portada (JPG de hasta 720 px de lado).
 export async function leerVideo(archivo: Blob): Promise<{ duracion: number; portada: string }> {
   const url = URL.createObjectURL(archivo);
+  const v = document.createElement("video");
   try {
-    const v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
@@ -72,6 +72,13 @@ export async function leerVideo(archivo: Blob): Promise<{ duracion: number; port
     });
     return { duracion: Math.round(duracion * 100) / 100, portada: cuadroDe(v) };
   } finally {
+    // El video se suelta al terminar: el navegador solo deja tener abiertos unos cuantos a la vez
+    try {
+      v.removeAttribute("src");
+      v.load();
+    } catch {
+      /* ya estaba suelto */
+    }
     URL.revokeObjectURL(url);
   }
 }
