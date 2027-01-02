@@ -1190,7 +1190,7 @@ export default function AssistantChat({
       if (sinPlan) return sinPlan;
       videoEnCurso.current = 2;
       // Manda lo que la persona dijo: si pidió sus tomas o imágenes guardadas, así va aunque NOVA lo haya resumido distinto
-      const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000).map((d) => d.texto).join(" ");
+      const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 600_000).map((d) => d.texto).join(" ");
       const tomada = ordenarAlDirector(pedidoConDuracion(pedidoConTomas(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado), dicho), dicho));
       if (tomada) dichoPorPersona.current = [];
       if (tomada) estadoVideo.current = "pedido";
@@ -1292,7 +1292,7 @@ export default function AssistantChat({
     },
     alDecir: (quien, texto) => {
       // Lo que la persona dijo en los últimos minutos, con sus propias palabras (para no depender de cómo lo resuma NOVA)
-      if (quien === "persona") dichoPorPersona.current = [...dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000), { t: Date.now(), texto }];
+      if (quien === "persona") dichoPorPersona.current = [...dichoPorPersona.current.filter((d) => Date.now() - d.t < 600_000), { t: Date.now(), texto }];
       void anotarLive({ role: quien === "persona" ? "user" : "assistant", content: texto });
     },
     herramienta: herramientaLive,
