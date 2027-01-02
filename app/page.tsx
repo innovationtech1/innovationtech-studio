@@ -513,10 +513,12 @@ export default function Home() {
             <LayoutGrid size={16} aria-hidden /> Solo NOVA
           </button>
         )}
-        {soloNova && menuNova && (
+        {/* La lista siempre está en la página: en computadora es parte de la columna (siempre a la vista, sin botón);
+            en pantallas chicas se abre con el botón «Menú» (app/globals.css). */}
+        {soloNova && (
           <>
-            <div className="solo-nova-velo" onClick={() => setMenuNova(false)} aria-hidden />
-            <div className="solo-nova-menu" role="menu" aria-label="Secciones">
+            {menuNova && <div className="solo-nova-velo" onClick={() => setMenuNova(false)} aria-hidden />}
+            <div className={`solo-nova-menu${menuNova ? " abierto" : ""}`} role="menu" aria-label="Secciones">
               {/* Lo principal a la vista: NOVA, los videos y la galería. Lo demás va en «Más herramientas»
                   (NOVA las usa por debajo y siguen sirviendo cuando se acaban los minutos de NOVA en vivo). */}
               <button role="menuitem" className={enCasa ? "active" : ""} onClick={() => (setMenuNova(false), aNova())}>
