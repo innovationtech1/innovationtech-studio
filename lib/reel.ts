@@ -388,7 +388,8 @@ async function montarCon(o: ReelOptions, abiertos: Abiertos): Promise<Montaje> {
     if (!archivos.has(src))
       archivos.set(
         src,
-        fetch(src)
+        // Sin caché: si ese enlace ya se mostró como miniatura, la copia que guardó el navegador no sirve para leerlo
+        fetch(src, { cache: "no-store" })
           .then(async (res) => {
             if (!res.ok) return null;
             const url = URL.createObjectURL(await res.blob());
