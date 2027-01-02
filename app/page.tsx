@@ -767,7 +767,7 @@ export default function Home() {
           </button>
           {/* El editor a mano ya no es una pestaña: queda al final, chico, para quien quiera ajustar algo fino */}
           <button role="tab" aria-selected={videoMode === "video"} className={`modo-chico${videoMode === "video" ? " active" : ""}`} onClick={() => setVideoMode("video")}>
-            <Clapperboard size={15} aria-hidden /> Editar a mano
+            <Clapperboard size={15} aria-hidden /> Mejorar mi video
           </button>
         </div>
         <div hidden={videoMode !== "guiado"}>

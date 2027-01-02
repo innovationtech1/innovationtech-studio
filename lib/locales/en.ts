@@ -2346,6 +2346,13 @@ export const EN: Record<string, string> = {
   "Verlo en el editor": "See it in the editor",
   "Editar a mano": "Edit by hand",
   "Ya tienes el máximo de videos guardados. Abre «Editar a mano», borra uno que ya no uses y vuelve a intentarlo.": "You already have the maximum number of saved videos. Open “Edit by hand”, delete one you no longer use and try again.",
+  "Mejorar mi video": "Improve my video",
+  "Mejorar este video": "Improve this video",
+  "Abrirlo en «Mejorar mi video»": "Open it in “Improve my video”",
+  "Mejora tu video con un toque": "Improve your video with one tap",
+  "Son gratis, salvo donde dice. Al final toca «Actualizar mi video».": "They're free, except where noted. When you're done, tap “Update my video”.",
+  "Actualizar mi video": "Update my video",
+  "Ya tienes el máximo de videos guardados. Abre «Mejorar mi video», borra uno que ya no uses y vuelve a intentarlo.": "You already have the maximum number of saved videos. Open “Improve my video”, delete one you no longer use and try again.",
 };
 
 // Textos con números u otras partes que cambian

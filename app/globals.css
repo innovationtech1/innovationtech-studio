@@ -1970,3 +1970,11 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 /* Videos: «Editar a mano» ya no es pestaña grande */
 .mode-switch .modo-chico { flex: 0 0 auto; padding-inline: 14px; font-size: 13px; opacity: 0.8; }
 .mode-switch .modo-chico.active, .mode-switch .modo-chico:hover { opacity: 1; }
+
+/* Cambios rápidos del editor */
+.rapidos { display: grid; gap: 12px; margin: 14px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-inner); background: var(--ink); }
+.rapidos-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rapidos-grupo { display: grid; gap: 6px; }
+.rapidos-nombre { font: 600 13px/1.2 var(--body); color: var(--fog); text-transform: uppercase; letter-spacing: 0.04em; }
+.rapidos .guiado-chips button:disabled { opacity: 0.5; cursor: default; }
+.rapidos .actions .btn { margin-top: 0; }

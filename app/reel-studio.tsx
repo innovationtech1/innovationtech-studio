@@ -6,6 +6,7 @@ import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import MiniaturaToma from "./miniatura-toma";
+import { CAMBIOS_RAPIDOS, type CambioRapido } from "@/lib/cambios-rapidos";
 import { avisarGuiado } from "@/lib/puente-guiado";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1689,6 +1690,21 @@ export default function ReelStudio({
     setTimeout(() => aLaVista(tarjetaRevision.current), 50);
   };
 
+  // Un cambio rápido: la orden ya viene hecha, así que se aplica sin pasar por la IA. Si gasta algo (una voz), pregunta antes.
+  function aplicarRapido(c: CambioRapido) {
+    if (busy) return;
+    deNova.current = false;
+    detenerPrevia();
+    setError("");
+    const sobre = clipsRef.current;
+    const r = aplicarAcciones({ clips: sobre, ajustes: ajustesActuales() }, c.acciones, catalogo, { voz: puedeVoz, ia: conCuenta });
+    const mensaje = tr(c.hecho);
+    const costo = textoCosto(costoDe(r.pendientes));
+    if (costo) setPropuesta({ r, mensaje, costo, sobre });
+    else confirmarOrden({ r, mensaje, sobre });
+    aLaVista(cajaDirector.current);
+  }
+
   function confirmarOrden(p: { r: Resultado; mensaje: string; sobre: Clip[] }) {
     setPropuesta(null);
     if (clipsRef.current !== p.sobre) return setError("Tu video cambió mientras esperaba tu respuesta. Envía la orden otra vez.");
@@ -2643,6 +2659,35 @@ export default function ReelStudio({
         onDeshacer={hayDeshacerOrden ? deshacerOrden : null}
       />
       </div>
+
+      {/* Cambios rápidos: botones ya hechos para mejorar el video abierto, sin tener que saber qué pedir */}
+      {clips.some(presente) && (
+        <div className="rapidos">
+          <div className="rapidos-titulo">
+            <Sparkles size={17} aria-hidden />
+            <strong>Mejora tu video con un toque</strong>
+            <span className="muted">Son gratis, salvo donde dice. Al final toca «Actualizar mi video».</span>
+          </div>
+          {CAMBIOS_RAPIDOS.map((g) => (
+            <div key={g.id} className="rapidos-grupo">
+              <span className="rapidos-nombre">{g.nombre}</span>
+              <div className="guiado-chips">
+                {g.cambios.map((c) => (
+                  <button key={c.id} type="button" disabled={!!busy || !!propuesta} onClick={() => aplicarRapido(c)}>
+                    {c.nombre}
+                    {c.nota ? <span className="muted"> ({c.nota})</span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="actions">
+            <button type="button" className="btn" disabled={!!busy || animando.length > 0} onClick={() => void buildReel()}>
+              <Clapperboard size={16} aria-hidden /> Actualizar mi video
+            </button>
+          </div>
+        </div>
+      )}
 
       {tarjetaDeNova}
 
