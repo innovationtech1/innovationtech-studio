@@ -113,7 +113,7 @@ export default function RespaldoDrive({ items, alSubir }: { items: Item[]; alSub
       for (const [i, it] of lista.entries()) {
         if (control.signal.aborted) break;
         // El archivo: el guardado en el aparato o, si solo hay enlace, se lee; lo que no se deja leer se salta
-        const archivo = it.blob ?? (await fetch(it.url, { signal: control.signal }).then((r) => (r.ok ? r.blob() : null)).catch(() => null));
+        const archivo = it.blob ?? (await fetch(it.url, { signal: control.signal, cache: "no-store" }).then((r) => (r.ok ? r.blob() : null)).catch(() => null));
         if (control.signal.aborted) break;
         if (!archivo) {
           fallaron++;
