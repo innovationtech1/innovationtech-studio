@@ -1,4 +1,4 @@
-// «Crear video con NOVA»: el recorrido de 4 pasos (fotos, de qué trata, qué se ve en cada foto, armar).
+// «Crear video con NOVA»: el recorrido por fases (fotos, de qué trata, qué se ve en cada foto, la voz, la música y listo).
 // Solo reglas, sin pantalla ni navegador: las usa app/video-guiado.tsx y se prueban solas.
 // Al armar, el recorrido se entrega como una secuencia de fotos (lib/secuencia-video.ts): desde ahí
 // sigue el camino que ya existe (el editor carga las fotos y NOVA escribe el guion y graba la voz).
@@ -8,7 +8,7 @@ import type { ReelFormat } from "./reel";
 import { MAX_FOTOS } from "./secuencia";
 import { MIN_FOTOS_VIDEO } from "./secuencia-pantalla";
 
-export type PasoGuiado = 1 | 2 | 3 | 4;
+export type PasoGuiado = 1 | 2 | 3 | 4 | 5 | 6;
 // Una toma con IA ya guardada en la cuenta, elegida como si fuera una foto: `src` es su portada y al armar el
 // video sale la toma (no se pide ni se cobra otra). `cuando`: cuándo se obtuvo su enlace (caduca en 1 hora).
 export type TomaGuiada = { id: string; movimiento: string; clipUrl: string; cuando: number };
@@ -25,7 +25,9 @@ export type EstadoGuiado = {
 
 export const MAX_TEMA_GUIADO = 200;
 export const MAX_LINEA_GUIADA = 80; // lo mismo que un «momento» de la secuencia
-export const PASOS_GUIADO = 4;
+export const PASOS_GUIADO = 6; // 1 fotos · 2 de qué trata · 3 qué se ve · 4 la voz · 5 la música · 6 listo
+export const PASO_LISTO: PasoGuiado = 6;
+export const ULTIMO_PASO_ANTES_DE_CREAR: PasoGuiado = 5;
 const FORMATOS: ReelFormat[] = ["9:16", "1:1", "16:9"];
 
 export const GUIADO_VACIO: EstadoGuiado = { paso: 1, fotos: [], tema: "", formato: "9:16", lineas: {}, animar: [], giro: "" };
@@ -66,7 +68,7 @@ export function faltaPara(e: EstadoGuiado): string | null {
 }
 
 export function avanzar(e: EstadoGuiado): EstadoGuiado {
-  if (e.paso >= PASOS_GUIADO || faltaPara(e)) return e;
+  if (e.paso >= ULTIMO_PASO_ANTES_DE_CREAR || faltaPara(e)) return e; // del 5 al 6 se pasa al crear el video, no con «Siguiente"
   return { ...e, paso: (e.paso + 1) as PasoGuiado };
 }
 
@@ -104,6 +106,8 @@ export function mensajeNova(e: EstadoGuiado, o: { tomasQuedan?: number; sobraron
     const base = o.vision ? DE_VISION[o.vision] : "Escribe en pocas palabras qué se ve en cada foto. Con eso escribo el guion.";
     return o.tomasQuedan === 0 ? `${base} Hoy no te quedan animaciones con IA.` : base;
   }
+  if (e.paso === 4) return "Ahora la voz: elige quién narra y cuánto dura tu video.";
+  if (e.paso === 5) return "Por último, la música. Después hago tu video.";
   return "Listo. Tu video ya está en el editor.";
 }
 
@@ -162,7 +166,7 @@ export const archivoDeFoto = (id: string) => `guiado-${id}`;
 
 // Lo que hay que guardar. null = nada que retomar (sin fotos, o el video ya se entregó al editor).
 export function avanceDe(e: EstadoGuiado): AvanceGuiado | null {
-  if (!e.fotos.length || e.paso === 4) return null;
+  if (!e.fotos.length || e.paso === PASO_LISTO) return null;
   const ids = e.fotos.map((f) => f.id);
   return {
     paso: e.paso,
@@ -186,7 +190,7 @@ export function limpiarAvance(x: unknown): AvanceGuiado | null {
   if (!fotos.length) return null;
   const crudas = (s.lineas && typeof s.lineas === "object" ? s.lineas : {}) as Record<string, unknown>;
   return {
-    paso: s.paso === 2 || s.paso === 3 ? s.paso : 1,
+    paso: s.paso === 2 || s.paso === 3 || s.paso === 4 || s.paso === 5 ? s.paso : 1,
     fotos,
     lineas: Object.fromEntries(fotos.filter((id) => typeof crudas[id] === "string" && crudas[id]).map((id) => [id, (crudas[id] as string).slice(0, MAX_LINEA_GUIADA)])),
     animar: (Array.isArray(s.animar) ? s.animar : []).filter((id): id is string => typeof id === "string" && fotos.includes(id)),

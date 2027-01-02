@@ -67,7 +67,8 @@ test("avanzar y regresar: no se saltan lo que falta, no se salen de 1 a 4 y no b
   const tres = avanzar({ ...dos, tema: "Promo" });
   assert.equal(tres.paso, 3);
   assert.equal(avanzar(tres).paso, 4);
-  assert.equal(avanzar(avanzar(tres)).paso, 4);
+  assert.equal(avanzar(avanzar(tres)).paso, 5);
+  assert.equal(avanzar(avanzar(avanzar(tres))).paso, 5); // al 6 (listo) solo se llega creando el video
   const atras = regresar({ ...tres, lineas: { f1: "torta" } });
   assert.equal(atras.paso, 2);
   assert.equal(atras.tema, "Promo");
@@ -90,7 +91,9 @@ test("mensajeNova: una instrucción corta por paso", () => {
   assert.equal(mensajeNova(con(0)), "Sube las fotos de tu video, en el orden en que quieres que salgan.");
   assert.equal(mensajeNova(con(2, { paso: 2 })), "Cuéntame en una frase de qué es el video.");
   assert.equal(mensajeNova(con(2, { paso: 3 })), "Escribe en pocas palabras qué se ve en cada foto. Con eso escribo el guion.");
-  assert.equal(mensajeNova(con(2, { paso: 4 })), "Listo. Tu video ya está en el editor.");
+  assert.equal(mensajeNova(con(2, { paso: 6 })), "Listo. Tu video ya está en el editor.");
+  assert.match(mensajeNova(con(2, { paso: 4 })), /voz/);
+  assert.match(mensajeNova(con(2, { paso: 5 })), /música/);
 });
 
 test("mensajeNova: avisa del máximo de fotos y de que no quedan animaciones", () => {
@@ -165,7 +168,8 @@ test("avanceDe: guarda el paso, el orden de las fotos, sus líneas y cuáles se 
 
 test("avanceDe: sin fotos, o con el video ya entregado al editor, no hay nada que retomar", () => {
   assert.equal(avanceDe(con(0)), null);
-  assert.equal(avanceDe(con(3, { paso: 4 })), null);
+  assert.equal(avanceDe(con(3, { paso: 6 })), null);
+  assert.equal(avanceDe(con(3, { paso: 4 }))?.paso, 4);
 });
 
 test("limpiarAvance: lo guardado que no sirve se descarta sin romperse", () => {

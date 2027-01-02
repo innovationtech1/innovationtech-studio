@@ -1560,3 +1560,27 @@ export function bufferToWav(buf: AudioBuffer): Blob {
     }
   return new Blob([view], { type: "audio/wav" });
 }
+
+// «Que NOVA elija»: el estilo de música que mejor va con lo que trata el video (por palabras del tema y de lo que se ve
+// en las fotos). Solo reglas: gratis y al instante. null = no se reconoce el tema (se queda la música que ya estaba).
+const POR_TEMA: [RegExp, MusicStyleId][] = [
+  [/\b(cohetes?|espacio|espacial|spacex|nasa|starship|satelites?|galaxia|planetas?|lanzamientos?|astronautas?|batalla|trailer|impactante)\b/, "epico"],
+  [/\b(noticias?|tecnologia|inteligencia artificial|ia|robots?|software|apps?|innovacion|futuro|ciencia|gadgets?|chips?|datos|startup)\b/, "electronica"],
+  [/\b(navidad|navideno|posadas?|ano nuevo|reyes|halloween|dia de muertos|fiestas patrias)\b/, "festivo"],
+  [/\b(boda|novios?|aniversario|san valentin|flores|regalos?|amor)\b/, "romantico"],
+  [/\b(ninos?|infantil|jugueteria|juguetes?|pinata|kinder|guarderia)\b/, "infantil"],
+  [/\b(tacos?|tortas?|comida|restaurante|antojitos|mariscos|taqueria|cocina|menu|platillos?)\b/, "latino"],
+  [/\b(cafe|cafeteria|panaderia|postres?|reposteria|te|libreria)\b/, "lofi"],
+  [/\b(gimnasio|gym|deportes?|entrenamiento|crossfit|futbol|box|taller|mecanico|autos?|motos?)\b/, "rock"],
+  [/\b(barberia|barber|tatuajes?|streetwear|tenis|urbano|ropa)\b/, "hiphop"],
+  [/\b(casas?|departamentos?|bienes raices|inmobiliaria|joyeria|joyas|lujo|spa|hotel)\b/, "elegante"],
+  [/\b(historia|mision|fundador|equipo|comunidad|sueno|logros?|gracias|agradecimiento)\b/, "inspirador"],
+  [/\b(proximamente|muy pronto|misterio|adelanto|sorpresa)\b/, "suspenso"],
+  [/\b(moda|boutique|bar|antro|evento|dj|coctel(es)?)\b/, "house"],
+  [/\b(promo(cion)?|oferta|descuentos?|2x1|rebajas?|venta|precio)\b/, "comercial"],
+  [/\b(servicios?|consultoria|contador|abogados?|seguros|dentista|clinica|agencia|negocio)\b/, "corporativo"],
+];
+export function musicaParaTema(texto: string): MusicStyleId | null {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return POR_TEMA.find(([r]) => r.test(t))?.[1] ?? null;
+}

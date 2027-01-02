@@ -129,11 +129,12 @@ test("leerSecuencia: acepta la lista sola y un estilo desconocido usa el realist
 
 // ---------- Guion ----------
 
-test("palabrasGuion: unas 2.4 palabras por segundo", () => {
-  assert.equal(palabrasGuion(10), 24);
-  assert.equal(palabrasGuion(15), 36);
-  assert.equal(palabrasGuion(20), 48);
-  assert.equal(palabrasGuion(30), 72);
+test("palabrasGuion: unas 1.9 palabras por segundo (lo que tarda la voz de verdad)", () => {
+  assert.equal(palabrasGuion(10), 19);
+  assert.equal(palabrasGuion(15), 29);
+  assert.equal(palabrasGuion(20), 38);
+  assert.equal(palabrasGuion(30), 57);
+  assert.equal(palabrasGuion(60), 114);
 });
 
 test("promptGuion: NOVA escribe la voz en off siguiendo los momentos en orden, con el largo y la llamada a la acción", () => {
@@ -141,7 +142,7 @@ test("promptGuion: NOVA escribe la voz en off siguiendo los momentos en orden, c
   assert.ok(p.includes(PERSONA_NOVA));
   assert.match(p, /Un día en mi panadería/);
   assert.match(p, /1\. La masa\n2\. Al horno\n3\. El cliente/);
-  assert.match(p, /36 palabras/);
+  assert.match(p, /29 palabras/);
   assert.match(p, /15 segundos/);
   assert.match(p, /en orden/i);
   assert.match(p, /llamada a la acción/i);
@@ -178,4 +179,16 @@ test("duraciones que se ofrecen según las fotos: con pocas fotos no se ofrece u
   assert.deepEqual(duracionesPara(8), [10, 15, 20, 30, 45, 60, 90]);
   assert.deepEqual(duracionesPara(1), [10, 15]);
   assert.deepEqual(duracionesPara(0), [10, 15, 20, 30, 45, 60, 90]);
+});
+
+test("duración recomendada según lo elegido: 8 tomas = unos 43 s → 45 s", async () => {
+  const { duracionNatural, duracionRecomendada, duracionesPara, textoDeMaterial } = await import("./secuencia-video");
+  assert.equal(duracionNatural(0, 8), 43);
+  assert.equal(duracionRecomendada(43, duracionesPara(8)), 45);
+  assert.equal(duracionNatural(2, 1), 24);
+  assert.equal(duracionRecomendada(24, duracionesPara(3)), 20);
+  assert.equal(duracionRecomendada(67, duracionesPara(8)), 60);
+  assert.equal(textoDeMaterial(2, 1), "2 fotos y 1 toma con IA");
+  assert.equal(textoDeMaterial(0, 8), "8 tomas con IA");
+  assert.equal(textoDeMaterial(1, 0), "1 foto");
 });

@@ -1884,7 +1884,21 @@ export default function ReelStudio({
   const [segNova, setSegNova] = useState<DuracionSecuencia>(15);
   // «Crear mi video» del camino guiado: NOVA escribe el guion, graba la voz y arma el video sin más toques
   const autoNova = useRef(false);
+  const vozElegida = useRef<string | false | undefined>(undefined);
   const [autoActivo, setAutoActivo] = useState(false);
+  // La música pedida por la secuencia se aplica después de los ajustes de siempre de cargarSecuencia (que la encienden)
+  const [musicaDeSecuencia, setMusicaDeSecuencia] = useState<MusicStyleId | false | undefined>(undefined);
+  useEffect(() => {
+    if (musicaDeSecuencia === undefined) return;
+    if (musicaDeSecuencia === false) setMusicOn(false);
+    else {
+      setMusicOn(true);
+      setMusicSource("generated");
+      setMusicStyle(musicaDeSecuencia);
+    }
+    setMusicaDeSecuencia(undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [musicaDeSecuencia]);
   const soltarAuto = () => {
     autoNova.current = false;
     setAutoActivo(false);
@@ -1946,6 +1960,7 @@ export default function ReelStudio({
     const total = s.segundos ?? duracionParaFotos(s.fotos.length);
     autoNova.current = s.auto === true;
     setAutoActivo(s.auto === true);
+    vozElegida.current = s.voz; // la voz elegida en el camino guiado (o false: sin narración)
     // Las tomas guardadas que vienen elegidas: su enlace ya se conoce (si es viejo, se pide fresco al grabar)
     for (const t of s.tomas ?? []) {
       if (!t) continue;
@@ -1966,6 +1981,11 @@ export default function ReelStudio({
       setSubEstilo(plantilla.subEstilo);
       setSubPos(plantilla.subPos);
     }
+    // La música elegida en el camino guiado manda sobre la de la plantilla
+    if (s.musica !== undefined) {
+      const estilo = MUSIC_STYLES.find((e) => e.id === s.musica);
+      setMusicaDeSecuencia(s.musica === false ? false : estilo ? estilo.id : undefined);
+    } else setMusicaDeSecuencia(undefined);
     // Las fotos del video anterior se quitan del aparato (si se deshace, se vuelven a guardar solas)
     for (const c of viejos) if (c.imageId && !clipsRef.current.some((x) => x.imageId === c.imageId)) olvidarFoto(c.imageId);
     setElegido(-1);
@@ -2022,7 +2042,7 @@ export default function ReelStudio({
   // La voz de NOVA (la que eligió en sus Ajustes) con su estilo, por el mismo camino que «Generar voz»
   async function generarVozNova() {
     const lang = getLang();
-    const voz = vozNova(leerAjuste("nova:voz"), lang).id;
+    const voz = vozNova(vozElegida.current || leerAjuste("nova:voz"), lang).id;
     const estilo = estiloVoz(leerAjuste("nova:estilo"));
     setVoiceId(voz);
     setEstiloGuardado(estilo);
@@ -2048,7 +2068,7 @@ export default function ReelStudio({
     if (faseNova === "error_guion" || faseNova === "error_voz") return soltarAuto(); // se queda la tarjeta con su «Intentar otra vez»
     if (faseNova === "guion") {
       if (!script.trim()) return;
-      if (puedeVoz && quedanVoces !== 0) void generarVozNova();
+      if (puedeVoz && quedanVoces !== 0 && vozElegida.current !== false) void generarVozNova();
       else setFaseNova("omitida"); // sin voz en el plan (o sin voces): el video sale sin narración
       return;
     }

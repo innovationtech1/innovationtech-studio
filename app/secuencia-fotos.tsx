@@ -35,7 +35,7 @@ import CompartirBotones from "./compartir-botones";
 type Actual = { tema: string; titulo: string; ideas: IdeaSecuencia[] };
 const VACIA: Actual = { tema: "", titulo: "", ideas: [] };
 
-export type SecuenciaParaVideo = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar?: boolean[]; tomas?: ({ id: string; movimiento: string; clipUrl: string; cuando: number } | null)[]; nuevo?: boolean; plantilla?: string; auto?: boolean; segundos?: 10 | 15 | 20 | 30 | 45 | 60 | 90 };
+export type SecuenciaParaVideo = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar?: boolean[]; tomas?: ({ id: string; movimiento: string; clipUrl: string; cuando: number } | null)[]; nuevo?: boolean; plantilla?: string; auto?: boolean; segundos?: 10 | 15 | 20 | 30 | 45 | 60 | 90; voz?: string | false; musica?: string | false };
 
 const blobToDataUrl = (b: Blob) =>
   new Promise<string>((res, rej) => {
