@@ -1291,6 +1291,11 @@ html[data-app-play="1"] .solo-play { display: block; }
 .guiado-fotos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .guiado-es-toma { position: absolute; left: 6px; bottom: 38px; padding: 2px 7px; border-radius: 999px; background: rgba(8, 14, 30, 0.82); color: #fff; font: 600 11px/1.4 var(--body); }
 .pick-item.puesta { opacity: 0.35; cursor: default; }
+.mini-toma { display: block; width: 100%; aspect-ratio: 1; background: #000; border-radius: 6px; overflow: hidden; }
+.pick-item .mini-toma { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+.mini-toma video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; border: 0; }
+.picker .varias-foto .mini-toma { border: 2px solid transparent; }
+.picker .varias-foto.elegida .mini-toma { border-color: var(--signal); opacity: 0.8; }
 .guiado-num { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; background: var(--signal); color: #fff; font: 700 12px var(--body); }
 .guiado-mover { display: flex; justify-content: space-between; gap: 2px; padding: 4px; background: var(--deck); }
 .guiado-mover .btn { margin: 0; padding: 6px 8px; min-width: 0; }

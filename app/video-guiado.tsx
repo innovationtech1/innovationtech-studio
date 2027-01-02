@@ -7,6 +7,7 @@
 
 import { PLANTILLAS_VIDEO, plantillaDe } from "@/lib/plantillas-video";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
+import MiniaturaToma from "./miniatura-toma";
 import { useLeerEnVoz } from "./leer-en-voz";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clapperboard, Eye, ImagePlus, Images, Loader2, PenLine, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react";
@@ -223,14 +224,23 @@ export default function VideoGuiado({
   async function deToma(t: TomaMia) {
     if (ocupado) return;
     setOcupado(true);
+    let paso = "bajar";
+    let detalle = "";
     try {
       const res = await fetch(t.clipUrl);
+      detalle = String(res.status);
       if (!res.ok) throw new Error("toma");
-      const src = (await leerVideo(await res.blob())).portada;
-      if (!src) throw new Error("toma");
+      const blob = await res.blob();
+      paso = "leer";
+      detalle = `${blob.type || "sin-tipo"} ${Math.round(blob.size / 1024)}k`;
+      const src = (await leerVideo(blob)).portada;
+      if (!src) throw new Error("sin portada");
       meter([{ id: idFoto(), src, toma: { id: t.id, movimiento: t.movimiento, clipUrl: t.clipUrl, cuando: t.fecha } }], 0);
-    } catch {
+    } catch (e) {
       setAviso("No pude abrir esa toma. Cierra y vuelve a abrir la lista e intenta de nuevo.");
+      // Queda anotado en qué paso falló (sin datos de la persona), para poder revisarlo
+      const m = `${detalle} ${(e as Error)?.name ?? ""} ${(e as Error)?.message ?? ""}`.replace(/[^\p{L}\p{N} .:,/-]/gu, " ").trim().slice(0, 110);
+      void fetch(`/api/status?${new URLSearchParams({ toma: paso, m, v: String(document.querySelectorAll("video").length) })}`, { cache: "no-store" }).catch(() => {});
     }
     setOcupado(false);
   }
@@ -412,7 +422,7 @@ export default function VideoGuiado({
               {tomasMias && tomasMias.length === 0 && !tomasAviso && <span className="muted">Aún no tienes tomas con IA guardadas.</span>}
               {(tomasMias ?? []).slice(0, 60).map((t) => (
                 <button key={t.id} className={`pick-item${tomasPuestas.has(t.id) ? " puesta" : ""}`} disabled={ocupado || tomasPuestas.has(t.id)} onClick={() => void deToma(t)} aria-label={tr("Usar esta toma")}>
-                  <video src={`${t.clipUrl}#t=0.1`} muted playsInline preload="metadata" title={t.descripcion || t.movimiento} />
+                  <MiniaturaToma src={t.clipUrl} titulo={t.descripcion || t.movimiento} />
                 </button>
               ))}
             </div>

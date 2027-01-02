@@ -4,6 +4,7 @@ import { CLAVE_GUIONES, MAX_SEGUNDOS_GUION, MIN_SEGUNDOS_GUION, guionesAEvitar, 
 import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
+import MiniaturaToma from "./miniatura-toma";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand, brandAccent, brandContext, brandVisual } from "@/lib/brand";
@@ -2200,7 +2201,7 @@ export default function ReelStudio({
       if (fotoAnterior && !clipsRef.current.some((x) => x.imageId === fotoAnterior)) olvidarFoto(fotoAnterior);
       setEligiendoToma(null);
     });
-  const miniaturaToma = (t: TomaMia) => <video src={`${t.clipUrl}#t=0.1`} muted playsInline preload="metadata" title={t.descripcion || t.movimiento} />;
+  const miniaturaToma = (t: TomaMia) => <MiniaturaToma src={t.clipUrl} titulo={t.descripcion || t.movimiento} />;
 
   // De dónde sale el video de un clip: grabarlo, subirlo o tomarlo de la galería
   const botonesVideo = (sc: Clip) => (
