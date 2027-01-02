@@ -375,7 +375,7 @@ export function pedidoConDuracion(pedido: string, dicho: string): string {
 // Cuánto debe durar el video al decidir cuántas tomas de 5 s caben: lo que la persona dijo o, si no dijo, lo que dura leer el guion
 export function duracionObjetivo(pedida: number | null, guion: string): number | null {
   const palabras = guion.trim() ? guion.trim().split(/\s+/).length : 0;
-  const deGuion = palabras >= 12 ? Math.min(120, Math.round(palabras / 2.3)) : 0;
+  const deGuion = palabras >= 12 ? Math.min(120, Math.round(palabras / 1.9)) : 0;
   const s = Math.max(pedida ?? 0, deGuion);
   return s > 0 ? s : null;
 }
@@ -383,7 +383,7 @@ export function duracionObjetivo(pedida: number | null, guion: string): number |
 export function conPistaDeDuracion(orden: string): string {
   const s = segundosPedidos(orden);
   if (!s) return orden;
-  return `${orden.trim()} (Duración pedida: ${s} segundos. Si armas el video usa "clips": ${clipsPara(s)} y un guion de unas ${Math.round(s * 2.3)} palabras.)`;
+  return `${orden.trim()} (Duración pedida: ${s} segundos. Si armas el video usa "clips": ${clipsPara(s)} y un guion de unas ${Math.round(s * 1.9)} palabras.)`;
 }
 // Y si aun así armó menos clips de los que hacen falta, se completan (los textos se reparten; lo demás se repite del más cercano)
 export function conDuracionPedida(acciones: Accion[], orden: string): Accion[] {

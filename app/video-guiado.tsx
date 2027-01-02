@@ -18,7 +18,10 @@ import { usePersistentState } from "@/lib/persist";
 import type { ReelFormat } from "@/lib/reel";
 import { dataUrlReducida, fileToResizedDataUrl } from "@/lib/resize";
 import { MAX_FOTOS } from "@/lib/secuencia";
-import { duracionesPara } from "@/lib/secuencia-video";
+import { MUSIC_STYLES, musicaParaTema } from "@/lib/music";
+import { vocesNova, vozNova } from "@/lib/nova-voz";
+import { getLang } from "@/lib/i18n";
+import { duracionesPara, duracionNatural, duracionRecomendada, textoDeMaterial } from "@/lib/secuencia-video";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import type { Item, Settings } from "@/lib/types";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
@@ -33,6 +36,7 @@ import {
   MAX_LINEA_GUIADA,
   MAX_TEMA_GUIADO,
   PASOS_GUIADO,
+  PASO_LISTO,
   aSecuencia,
   agregarFotos,
   alternarAnimar,
@@ -60,7 +64,7 @@ const FORMATOS: { id: ReelFormat; nombre: string }[] = [
   { id: "1:1", nombre: "Cuadrado (publicación)" },
   { id: "16:9", nombre: "Horizontal (YouTube)" },
 ];
-const TITULOS = ["Tus fotos", "De qué trata", "Qué se ve en cada foto", "Tu video"];
+const TITULOS = ["Tus fotos", "De qué trata", "Qué se ve en cada foto", "La voz", "La música", "Tu video"];
 const AVISO_LENTO = 12_000; // a partir de aquí se ofrece volver a intentar o escribirlas a mano
 
 let cuenta = 0;
@@ -305,15 +309,32 @@ export default function VideoGuiado({
     if (alPaso3) void ver();
   }
 
+  // La voz y la música elegidas en sus fases (se recuerdan para el siguiente video)
+  const [opciones, setOpciones] = usePersistentState<{ conVoz: boolean; voz: string; conMusica: boolean; estilo: string }>("guiado:opciones", { conVoz: true, voz: "", conMusica: true, estilo: "" });
+  const musicaSola = musicaParaTema(`${estado.tema}. ${estado.fotos.map((f) => estado.lineas[f.id] ?? "").join(". ")}`);
+  const nombreMusicaSola = MUSIC_STYLES.find((e) => e.id === (plantilla?.musica ?? musicaSola))?.label;
+  const voces = vocesNova(getLang());
+  const vozActual = vozNova(opciones.voz || undefined, getLang()).id;
   // Cuánto dura el video: solo las duraciones que esas fotos pueden llenar (cada foto dura a lo más 15 s)
-  const [segundos, setSegundos] = usePersistentState<number>("guiado:segundos", 30);
+  // La recomendada sale de lo que la persona eligió: cada toma con IA dura 5 s y cada foto unos 8 s, más el cierre.
+  const [segundos, setSegundos] = useState<number | null>(null); // null = la recomendada
   const duraciones = duracionesPara(estado.fotos.length);
-  const duracion = duraciones.filter((d) => d <= segundos).pop() ?? duraciones[0];
+  const nTomas = estado.fotos.filter((f) => f.toma).length;
+  const natural = duracionNatural(estado.fotos.length - nTomas, nTomas);
+  const recomendada = duracionRecomendada(natural, duraciones);
+  const duracion = segundos !== null && duraciones.includes(segundos as (typeof duraciones)[number]) ? (segundos as (typeof duraciones)[number]) : recomendada;
   // auto: NOVA escribe el guion, graba la voz y arma el video sola. Sin auto, se abre en el editor para hacerlo a mano.
   function armar(auto = false) {
     dejarDeVer();
-    onArmar({ ...aSecuencia(estado), segundos: duracion, ...(auto ? { auto: true } : {}) });
-    cambiar((e) => ({ ...e, paso: 4 })); // las fotos se conservan aquí por si el editor no las tomó
+    onArmar({
+      ...aSecuencia(estado),
+      segundos: duracion,
+      voz: opciones.conVoz ? vozNova(opciones.voz || undefined, getLang()).id : false,
+      // «Que NOVA elija»: el estilo sale del tema y de lo que se ve; si no se reconoce, la del tipo de negocio o la de siempre
+      ...(opciones.conMusica ? (opciones.estilo || (!plantilla && musicaSola) ? { musica: opciones.estilo || musicaSola! } : {}) : { musica: false as const }),
+      ...(auto ? { auto: true } : {}),
+    });
+    cambiar((e) => ({ ...e, paso: PASO_LISTO })); // las fotos se conservan aquí por si el editor no las tomó
   }
 
   async function empezarDeNuevo() {
@@ -563,7 +584,7 @@ export default function VideoGuiado({
         </ol>
       )}
 
-      {estado.paso === 4 && (
+      {estado.paso === PASO_LISTO && (
         <div className="guiado-listo">
           <p>Tus fotos ya están en el editor. Ahí NOVA escribe el guion y graba la voz, y puedes cambiar lo que quieras.</p>
           <div className="actions">
@@ -584,20 +605,91 @@ export default function VideoGuiado({
         </p>
       )}
 
-      {estado.paso === 3 && (
-        <div className="guiado-duracion">
-          <label htmlFor="guiado-duracion">¿Cuánto debe durar tu video?</label>
-          <div className="seg" id="guiado-duracion" role="radiogroup" aria-label={tr("¿Cuánto debe durar tu video?")}>
-            {duraciones.map((d) => (
-              <button key={d} type="button" role="radio" aria-checked={duracion === d} className={duracion === d ? "active" : ""} onClick={() => setSegundos(d)} data-no-translate>
-                {d} s
-              </button>
-            ))}
+      {estado.paso === 3 && estado.fotos.length > 0 && (
+        <p className="notice guiado-promedio">
+          {tr("Con lo que elegiste")} <span data-no-translate>({textoDeMaterial(estado.fotos.length - nTomas, nTomas)})</span> {tr("tu video dura unos")} <strong data-no-translate>{natural} s</strong>.{" "}
+          {tr("En el siguiente paso puedes dejarlo así o alargarlo.")}
+        </p>
+      )}
+
+      {estado.paso === 4 && (
+        <div className="guiado-fase">
+          <div className="seg" role="radiogroup" aria-label={tr("¿Con voz?")}>
+            <button type="button" role="radio" aria-checked={opciones.conVoz} className={opciones.conVoz ? "active" : ""} onClick={() => setOpciones({ ...opciones, conVoz: true })}>
+              Con voz que narra
+            </button>
+            <button type="button" role="radio" aria-checked={!opciones.conVoz} className={!opciones.conVoz ? "active" : ""} onClick={() => setOpciones({ ...opciones, conVoz: false })}>
+              Sin voz
+            </button>
           </div>
-          <p className="hint" style={{ margin: 0 }}>
-            «Crear mi video»: NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola.
-            {duraciones[duraciones.length - 1] < 90 && <> Para videos más largos agrega más fotos: cada una dura 15 segundos como máximo.</>}
-          </p>
+          {opciones.conVoz && (
+            <>
+              <label>¿Qué voz?</label>
+              <div className="guiado-chips" role="radiogroup" aria-label={tr("¿Qué voz?")}>
+                {voces.map((v) => (
+                  <button key={v.id} type="button" role="radio" aria-checked={vozActual === v.id} className={vozActual === v.id ? "active" : ""} onClick={() => setOpciones({ ...opciones, voz: v.id })}>
+                    <span data-no-translate>{v.name}</span> · {v.gender === "mujer" ? "mujer" : "hombre"}
+                  </button>
+                ))}
+              </div>
+              <p className="hint" style={{ margin: 0 }}>NOVA escribe el guion y lo graba con esa voz. Usa 1 voz en off de tu plan.</p>
+            </>
+          )}
+          <div className="guiado-duracion">
+            <label htmlFor="guiado-duracion">¿Cuánto debe durar tu video?</label>
+            <p className="hint" style={{ margin: 0 }}>
+              {tr("Con lo que elegiste")} <span data-no-translate>({textoDeMaterial(estado.fotos.length - nTomas, nTomas)})</span> {tr("tu video dura unos")} <strong data-no-translate>{natural} s</strong>. {tr("Te recomiendo")}{" "}
+              <strong data-no-translate>{recomendada} s</strong>.
+            </p>
+            <div className="seg" id="guiado-duracion" role="radiogroup" aria-label={tr("¿Cuánto debe durar tu video?")}>
+              {duraciones.map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={duracion === d} className={duracion === d ? "active" : ""} onClick={() => setSegundos(d)} data-no-translate>
+                  {d} s{d === recomendada ? " ★" : ""}
+                </button>
+              ))}
+            </div>
+            {duracion > natural + 5 && (
+              <p className="hint" style={{ margin: 0 }}>
+                Para llegar a esa duración las fotos duran más{nTomas > 0 ? <> y las tomas con IA van en cámara lenta</> : null}. Si prefieres, agrega más fotos.
+              </p>
+            )}
+            <div className="actions">
+              <button type="button" className="btn ghost small" onClick={() => cambiar((e) => ({ ...e, paso: 1 }))}>
+                <ImagePlus size={15} aria-hidden /> Agregar más fotos o tomas
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {estado.paso === 5 && (
+        <div className="guiado-fase">
+          <div className="seg" role="radiogroup" aria-label={tr("¿Con música?")}>
+            <button type="button" role="radio" aria-checked={opciones.conMusica} className={opciones.conMusica ? "active" : ""} onClick={() => setOpciones({ ...opciones, conMusica: true })}>
+              Con música
+            </button>
+            <button type="button" role="radio" aria-checked={!opciones.conMusica} className={!opciones.conMusica ? "active" : ""} onClick={() => setOpciones({ ...opciones, conMusica: false })}>
+              Sin música
+            </button>
+          </div>
+          {opciones.conMusica && (
+            <>
+              <label>¿Qué estilo?</label>
+              <div className="guiado-chips" role="radiogroup" aria-label={tr("¿Qué estilo?")}>
+                <button type="button" role="radio" aria-checked={!opciones.estilo} className={!opciones.estilo ? "active" : ""} onClick={() => setOpciones({ ...opciones, estilo: "" })}>
+                  Que NOVA elija
+                  {nombreMusicaSola && !opciones.estilo ? <> ({nombreMusicaSola})</> : null}
+                </button>
+                {MUSIC_STYLES.map((e) => (
+                  <button key={e.id} type="button" role="radio" aria-checked={opciones.estilo === e.id} className={opciones.estilo === e.id ? "active" : ""} title={tr(e.desc)} onClick={() => setOpciones({ ...opciones, estilo: e.id })}>
+                    <span aria-hidden data-no-translate>{e.emoji}</span> {e.label}
+                  </button>
+                ))}
+              </div>
+              <p className="hint" style={{ margin: 0 }}>Si dejas «Que NOVA elija», la música sale de lo que trata tu video. Es gratis y puedes cambiarla después en el editor.</p>
+            </>
+          )}
+          <p className="hint" style={{ margin: 0 }}>«Crear mi video»: NOVA escribe el guion, graba la voz y arma el video sola.</p>
         </div>
       )}
 
@@ -607,17 +699,17 @@ export default function VideoGuiado({
             <ArrowLeft size={16} aria-hidden /> Atrás
           </button>
         )}
-        {estado.paso < 3 && (
+        {estado.paso < 5 && (
           <button className="btn" disabled={ocupado} onClick={siguiente}>
             Siguiente <ArrowRight size={16} aria-hidden />
           </button>
         )}
-        {estado.paso === 3 && (
+        {estado.paso === 5 && (
           <button className="btn" onClick={() => armar(true)}>
             <Clapperboard size={16} aria-hidden /> Crear mi video
           </button>
         )}
-        {estado.paso === 3 && (
+        {estado.paso === 5 && (
           <button className="btn ghost" onClick={() => armar()}>
             Abrirlo en el editor
           </button>

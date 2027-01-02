@@ -3,7 +3,7 @@
 // (para preguntar antes de reemplazarlo) y el aviso antes de gastar la voz en off.
 
 import { limpiarGiro } from "./plantillas-video";
-import { MAX_FOTO, MIN_FOTO, nuevoClip, type Clip } from "./linea-tiempo";
+import { CIERRE, FOTO_DEFECTO, MAX_FOTO, MIN_FOTO, SEGUNDOS_TOMA, nuevoClip, type Clip } from "./linea-tiempo";
 import { DURACIONES_SECUENCIA, MAX_FOTOS, MAX_MOMENTO } from "./secuencia";
 import type { ReelFormat } from "./reel";
 
@@ -12,7 +12,7 @@ export type DuracionSecuencia = (typeof DURACIONES_SECUENCIA)[number];
 // `nuevo`: llega pidiendo su propio video (no reemplazar el abierto)
 // `tomas`: las fotos que en realidad son tomas con IA ya guardadas (una por foto, o null): el clip sale con esa toma
 export type TomaEntrante = { id: string; movimiento: string; clipUrl: string; cuando: number };
-export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; tomas?: (TomaEntrante | null)[]; nuevo?: boolean; plantilla?: string; auto?: boolean; segundos?: DuracionSecuencia };
+export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; tomas?: (TomaEntrante | null)[]; nuevo?: boolean; plantilla?: string; auto?: boolean; segundos?: DuracionSecuencia; voz?: string | false; musica?: string | false };
 
 export const DURACION_DEFECTO: DuracionSecuencia = 15;
 export const MIN_POR_FOTO = 2; // segundos: menos que eso no se alcanza a ver la foto
@@ -34,6 +34,21 @@ export function duracionParaFotos(n: number): DuracionSecuencia {
 export function duracionesPara(nFotos: number): DuracionSecuencia[] {
   if (!(nFotos > 0)) return [...DURACIONES_SECUENCIA];
   return DURACIONES_SECUENCIA.filter((d) => d / nFotos <= MAX_FOTO);
+}
+
+// Lo que dura el video con lo elegido si nadie estira nada: cada foto unos 8 s, cada toma con IA sus 5 s, más el cierre.
+export function duracionNatural(fotos: number, tomas: number): number {
+  return Math.max(0, fotos) * FOTO_DEFECTO + Math.max(0, tomas) * SEGUNDOS_TOMA + CIERRE;
+}
+// De las duraciones que se ofrecen, la más cercana a la natural (empate: la más corta, que no estira nada)
+export function duracionRecomendada(natural: number, opciones: DuracionSecuencia[]): DuracionSecuencia {
+  const lista = opciones.length ? opciones : [...DURACIONES_SECUENCIA];
+  return lista.reduce((mejor, d) => (Math.abs(d - natural) < Math.abs(mejor - natural) ? d : mejor));
+}
+export function textoDeMaterial(fotos: number, tomas: number): string {
+  const f = fotos === 1 ? "1 foto" : `${fotos} fotos`;
+  const t = tomas === 1 ? "1 toma con IA" : `${tomas} tomas con IA`;
+  return fotos > 0 && tomas > 0 ? `${f} y ${t}` : tomas > 0 ? t : f;
 }
 
 // Segundos de cada foto (con un decimal), dentro de lo que acepta un clip (1.5 a 15)
@@ -109,6 +124,9 @@ export function limpiarEntrante(x: unknown): SecuenciaEntrante | null {
     ...(s.nuevo === true ? { nuevo: true as const } : {}),
     // auto: NOVA lo hace todo sola (guion, voz y video). segundos: la duración elegida, si esas fotos la pueden llenar
     ...(s.auto === true ? { auto: true as const } : {}),
+    // voz: la voz elegida (id) o false = sin narración. musica: el estilo elegido (id) o false = sin música. Sin dato: lo de siempre.
+    ...(s.voz === false ? { voz: false as const } : typeof s.voz === "string" && /^[\w-]{1,40}$/.test(s.voz) ? { voz: s.voz } : {}),
+    ...(s.musica === false ? { musica: false as const } : typeof s.musica === "string" && /^[\w-]{1,40}$/.test(s.musica) ? { musica: s.musica } : {}),
     ...(duracionesPara(fotos.length).includes(s.segundos as DuracionSecuencia) ? { segundos: s.segundos as DuracionSecuencia } : {}),
     ...(limpiarGiro(s.plantilla) ? { plantilla: limpiarGiro(s.plantilla) } : {}),
   };

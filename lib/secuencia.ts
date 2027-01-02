@@ -114,7 +114,8 @@ export function leerSecuencia(texto: string, n: number, estilo: string): { titul
 
 // ---------- Guion de NOVA ----------
 
-export const palabrasGuion = (segundos: number): number => Math.round(segundos * 2.4);
+// 1.9 palabras por segundo: lo que de verdad tarda la voz de NOVA (1 ene 2027: con 2.4, un guion «de 60 s» se leyó en unos 78 s y el video salió de 1:23)
+export const palabrasGuion = (segundos: number): number => Math.round(segundos * 1.9);
 
 export function promptGuion(o: { tema: string; momentos: string[]; segundos: number; marca?: string; english: boolean; tono?: string }): string {
   const palabras = palabrasGuion(o.segundos);

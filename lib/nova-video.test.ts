@@ -526,10 +526,10 @@ test("pedidoConDuracion y duracionObjetivo", async () => {
   assert.equal(pedidoConDuracion("video de noticias de tecnología 2026", "crea un guion aproximadamente entre un minuto y medio"), "video de noticias de tecnología 2026, de 90 segundos");
   assert.equal(pedidoConDuracion("video de noticias de 60 segundos", "de un minuto y medio"), "video de noticias de 60 segundos");
   assert.equal(pedidoConDuracion("video de noticias", "con mis tomas"), "video de noticias");
-  const guion = Array.from({ length: 180 }, () => "palabra").join(" "); // unos 78 s de voz
-  assert.equal(duracionObjetivo(null, guion), 78);
+  const guion = Array.from({ length: 152 }, () => "palabra").join(" "); // unos 80 s de voz
+  assert.equal(duracionObjetivo(null, guion), 80);
   assert.equal(duracionObjetivo(90, guion), 90);
-  assert.equal(duracionObjetivo(30, guion), 78);
+  assert.equal(duracionObjetivo(30, guion), 80);
   assert.equal(duracionObjetivo(null, "corto"), null);
 });
 
