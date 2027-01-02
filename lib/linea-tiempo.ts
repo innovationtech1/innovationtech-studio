@@ -462,6 +462,27 @@ export function ajustarAVoz(clips: Clip[], segundosVoz: number): Clip[] {
   return clips.map((c) => (esFoto(c) ? { ...c, segundos: cada } : c));
 }
 
+// Si ni con las fotos al máximo el video cubre la voz (un video casi solo de tomas con IA, que duran 5 s fijos), las tomas
+// se estiran: primero en cámara lenta, y si aún falta, repetidas; de la primera a la última y solo las necesarias, sin pasar
+// del máximo del video. (1 ene 2027: un video de NOVA con 8 tomas duró 43 s y la voz, de más de un minuto, se cortó.)
+export function estirarTomasAVoz(clips: Clip[], segundosVoz: number): Clip[] {
+  if (!(segundosVoz > 0)) return clips;
+  let falta = segundosVoz + 0.5 - suma(clips);
+  if (falta <= 0) return clips;
+  let r = clips;
+  for (const paso of ["lenta", "repetir3"] as const) {
+    for (let i = 0; i < r.length && falta > 0; i++) {
+      const c = r[i];
+      if (c.tipo !== "toma" || !c.image || FACTOR[paso] <= FACTOR[c.reproduccion ?? "normal"]) continue;
+      const nuevo = r.map((x, j) => (j === i ? { ...x, reproduccion: paso } : x));
+      if (duracionTotal(nuevo) > MAX_VIDEO) return r;
+      falta -= duracionClip(nuevo[i]) - duracionClip(c);
+      r = nuevo;
+    }
+  }
+  return r;
+}
+
 // Pone una imagen que llega de otra sección en el primer clip libre (o en uno nuevo al final).
 // Un clip con foto guardada (imageId) no está libre aunque su imagen todavía no se haya recuperado.
 export function ponerEnLibre(clips: Clip[], image: string): Clip[] {

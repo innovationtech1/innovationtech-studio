@@ -62,7 +62,7 @@ import {
 } from "@/lib/nova-sugerencias";
 import { OPCIONES_FOTO, PEDIDO_MEJORAR, textoAlActuar, accionDeFoto, avisoDeEdicion, ofrecerOpciones, queHacer, sinAcciones, type AccionFoto } from "@/lib/nova-foto";
 import { pedirEdicion } from "@/lib/editar-ia-cliente";
-import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, guardadoSegunLoDicho, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova, pedidoConTomas } from "@/lib/nova-video";
+import { botonesDeRevision, estadoTrasAviso, fraseDelDirector, guardadoSegunLoDicho, pedidoConDuracion, hablaDeVideo, ordenPedida, preguntaPorElVideo, respuestaDeConfirmacion, respuestaDeEstado, sinOrden, videoParaNova, type EstadoVideoNova, pedidoConTomas } from "@/lib/nova-video";
 import CompartirBotones from "./compartir-botones";
 import { useNovaLive } from "./usar-nova-live";
 import NovaOnda from "./nova-onda";
@@ -1191,7 +1191,7 @@ export default function AssistantChat({
       videoEnCurso.current = 2;
       // Manda lo que la persona dijo: si pidió sus tomas o imágenes guardadas, así va aunque NOVA lo haya resumido distinto
       const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000).map((d) => d.texto).join(" ");
-      const tomada = ordenarAlDirector(pedidoConTomas(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado), dicho));
+      const tomada = ordenarAlDirector(pedidoConDuracion(pedidoConTomas(pedidoConGuardado(pedido, guardadoSegunLoDicho(dicho) ?? args.guardado), dicho), dicho));
       if (tomada) dichoPorPersona.current = [];
       if (tomada) estadoVideo.current = "pedido";
       return tomada ? { ok: true, nota: "El Director ya lo tiene. Su respuesta llega en un mensaje [Studio]." } : { error: "El editor de video está ocupado. Hay que pedirlo otra vez en un momento." };

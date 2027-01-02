@@ -361,6 +361,24 @@ export function segundosPedidos(texto: string): number | null {
   if ((m = /\b(\d{1,3})\s*(?:s|seg|segs|segundos?)\b/.exec(t))) return acotar(Number(m[1]));
   return null;
 }
+// Si NOVA resumió el pedido sin la duración pero la persona sí la dijo, se le agrega (como con las tomas)
+export function pedidoConDuracion(pedido: string, dicho: string): string {
+  if (segundosPedidos(pedido)) return pedido;
+  // De lo dicho solo cuenta lo que pide; «el anterior duró 23 segundos» o «me lo hizo de 43» cuentan lo que pasó, no lo que quiere
+  const pide = dicho
+    .split(/[.?!\n]+/)
+    .filter((frase) => !/\b(duro|hizo|salio|quedo|fue|duraba|tardo)\b/.test(sinAcentos(frase)))
+    .join(". ");
+  const s = segundosPedidos(pide);
+  return s ? `${pedido.trim().replace(/[.\s]+$/, "")}, de ${s} segundos` : pedido;
+}
+// Cuánto debe durar el video al decidir cuántas tomas de 5 s caben: lo que la persona dijo o, si no dijo, lo que dura leer el guion
+export function duracionObjetivo(pedida: number | null, guion: string): number | null {
+  const palabras = guion.trim() ? guion.trim().split(/\s+/).length : 0;
+  const deGuion = palabras >= 12 ? Math.min(120, Math.round(palabras / 2.3)) : 0;
+  const s = Math.max(pedida ?? 0, deGuion);
+  return s > 0 ? s : null;
+}
 // Lo que se le agrega a la orden para el Director: la cuenta ya hecha, para que no la haga él
 export function conPistaDeDuracion(orden: string): string {
   const s = segundosPedidos(orden);
