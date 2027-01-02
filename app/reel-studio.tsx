@@ -1769,7 +1769,7 @@ export default function ReelStudio({
                 const t = tomas.get(e.id)!;
                 let portada = "";
                 try {
-                  const res = await fetch(t.clipUrl);
+                  const res = await fetch(t.clipUrl, { cache: "no-store" }); // sin caché: la miniatura ya la pidió sin permiso de lectura y esa copia no sirve aquí
                   if (res.ok) portada = (await leerVideo(await res.blob())).portada;
                 } catch {
                   /* sin portada: se usa la imagen nueva */
@@ -2185,7 +2185,7 @@ export default function ReelStudio({
   };
   // La portada de una toma guardada sale de su propio clip
   const portadaDeToma = async (t: TomaMia): Promise<string> => {
-    const res = await fetch(t.clipUrl);
+    const res = await fetch(t.clipUrl, { cache: "no-store" }); // sin caché: la miniatura ya la pidió sin permiso de lectura y esa copia no sirve aquí
     if (!res.ok) throw new Error("toma");
     return (await leerVideo(await res.blob())).portada;
   };

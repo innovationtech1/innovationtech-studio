@@ -50,7 +50,7 @@ export default function MisTomas({ visible, onGuardar }: { visible: boolean; onG
   }, [visible, cargar]);
 
   const bajar = async (t: TomaMia): Promise<Blob> => {
-    const res = await fetch(t.clipUrl);
+    const res = await fetch(t.clipUrl, { cache: "no-store" }); // sin caché: la miniatura ya la pidió sin permiso de lectura y esa copia no sirve aquí
     if (!res.ok) throw new Error("sin archivo");
     return res.blob();
   };
