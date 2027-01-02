@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listarNube, quitarDeNube, subirANube, type UsoNube } from "./galeria-nube-cliente";
 import { planDeSync, tipoParaNube, vaALaNube } from "./galeria-sync";
-import { avisoDeGaleria } from "./galeria-vista";
+import { avisoDeGaleria, marcaDeFalloGaleria } from "./galeria-vista";
 import { askPersistence, clearItems, deleteItem, getItem, listItems, migrateOldGallery, newId, putItem, storageUsage, StoredItem, toBlob } from "./media-store";
 import type { Item } from "./types";
 
@@ -50,6 +50,11 @@ export function useGallery(nubeUid: string | null = null) {
   const [ready, setReady] = useState(false);
   const [persistent, setPersistent] = useState(false);
   const [error, setError] = useState("");
+  // Muestra por qué no se guardó y deja la causa técnica en el registro del servidor (para poder revisarla)
+  const avisarFallo = (e: unknown, uso: { used: number; quota: number } | null) => {
+    setError(avisoDeGaleria(e, uso));
+    void fetch(`/api/status?${marcaDeFalloGaleria(e, uso)}`, { cache: "no-store" }).catch(() => {});
+  };
   const urls = useRef(new Map<string, string>()); // id -> blob: URL
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
@@ -175,7 +180,7 @@ export function useGallery(nubeUid: string | null = null) {
         await putItem(guardado);
       } catch (err) {
         // Sin lugar en el aparato: lo demás se queda en la nube, a salvo, y se deja de bajar
-        setError(avisoDeGaleria(err, await storageUsage()));
+        avisarFallo(err, await storageUsage());
         v.bajando = 0;
         pinta();
         break;
@@ -316,7 +321,7 @@ export function useGallery(nubeUid: string | null = null) {
           }
         } catch (e) {
           // Se dice la causa real: «sin espacio» solo si de verdad lo es (lib/galeria-vista.ts)
-          setError(avisoDeGaleria(e, await storageUsage()));
+          avisarFallo(e, await storageUsage());
         }
       }
     },
