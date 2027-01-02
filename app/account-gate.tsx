@@ -24,6 +24,7 @@ import TrialBanner, { AvisoUsoBanner, PausaBanner, ProbarBanner } from "./trial-
 import { claveAviso80, contadoresEnAviso, textoAviso80 } from "@/lib/aviso-uso";
 import { AVISO_PASO_A_GRATIS, AVISO_PASO_A_GRATIS_PLAY, claveAvisoGratis } from "@/lib/prueba-gratis";
 import { marcadaAppPlay } from "@/lib/app-play";
+import { alEntrarCuenta } from "@/lib/cambio-de-cuenta";
 import { mesChicago, type Contador } from "@/lib/plans";
 
 // Puerta de las cuentas: solo se usa con NEXT_PUBLIC_STUDIO_CUENTAS=on (ver app/layout.tsx).
@@ -128,6 +129,16 @@ export default function AccountGate({ children }: { children: React.ReactNode })
           setAviso80(null);
           setSesion(u ? "dentro" : "fuera");
           if (!u) return;
+          // Otra cuenta entra en este dispositivo: lo que escribió la anterior (borradores, guiones, conversaciones
+          // con NOVA) se guarda aparte y se trae lo de esta. Hay que recargar para que la pantalla lo muestre.
+          try {
+            if (alEntrarCuenta(window.localStorage, u.uid)) {
+              window.location.reload();
+              return;
+            }
+          } catch {
+            /* sin almacenamiento: no hay nada que separar */
+          }
           // Otra persona entra en este dispositivo: se borran las claves propias de la anterior
           const gen = generacion.current;
           const anterior = leerUltimoUid();
