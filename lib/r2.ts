@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { firestoreStore, type AccountStore } from "./account-store";
 import { esEntornoPrincipal } from "./colecciones";
 import { stripeModoLive } from "./stripe-server";
-import { estadoEfectivo, type Negocio, type Plan } from "./plans";
+import { estadoEfectivo, type Negocio, type Plan, esProOMas } from "./plans";
 
 // Cloudflare R2 (API de S3): fotos y clips de los videos con IA. Todo privado; se entra con
 // enlaces firmados (SigV4) que duran poco. Sin dependencias: la firma se hace con node:crypto.
@@ -233,7 +233,7 @@ export async function negocioActivo(
   if ((ef.estado !== "activo" && ef.estado !== "prueba" && ef.estado !== "gratis") || !ef.plan) {
     return falla(403, "Tu cuenta no está activa. Elige un plan para seguir creando.");
   }
-  if (negocio.duenoUid !== uid && ef.plan !== "pro") return falla(403, "Tu plan actual es para 1 persona. Pide al dueño que pase a Pro.");
+  if (negocio.duenoUid !== uid && !esProOMas(ef.plan)) return falla(403, "Tu plan actual es para 1 persona. Pide al dueño que pase a Pro.");
   return { ok: true, negocio, plan: ef.plan };
 }
 

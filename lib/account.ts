@@ -14,8 +14,7 @@ import {
   type Contador,
   type Herramienta,
   type Negocio,
-  type Plan,
-} from "./plans";
+  type Plan, esProOMas } from "./plans";
 
 // Guardián del servidor: cada ruta /api de IA lo llama antes de trabajar.
 // Revisa la sesión, el estado del negocio, el plan y el límite del mes (más el saldo de paquetes).
@@ -149,7 +148,7 @@ export async function requireAccess(
   }
   const plan = ef.plan;
   // Bajó de Pro a Básico con equipo: solo el dueño sigue usando el plan (Básico es para 1 persona)
-  if (negocio.duenoUid !== uid && plan !== "pro") {
+  if (negocio.duenoUid !== uid && !esProOMas(plan)) {
     return falla(403, "PLAN", "Tu plan actual es para 1 persona. Pide al dueño que pase a Pro.");
   }
 
@@ -161,7 +160,7 @@ export async function requireAccess(
     return falla(403, "CLAVE_PROPIA", "El video con IA necesita tu propia clave de Replicate.");
   }
   const cfg = await store.getConfig();
-  if (!puedeUsar(cfg, plan, o.herramienta) || (replicate && plan !== "pro")) {
+  if (!puedeUsar(cfg, plan, o.herramienta) || (replicate && !esProOMas(plan))) {
     return falla(403, "PLAN", plan === "gratis" ? "Esta herramienta no viene en el plan Gratis. Elige un plan para usarla." : "Esta herramienta es del plan Pro. Mejora a Pro para usarla.");
   }
 

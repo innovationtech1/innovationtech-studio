@@ -1,3 +1,4 @@
+import type { PlanPago } from "@/lib/plans";
 import { activarManual, agregarPaquete, finDelDiaChicago, obtenerNegocio, pausar, quitarManualPendiente, quitarSaldo, reactivar } from "@/lib/admin-api";
 import type { PaqueteId, Saldo } from "@/lib/plans";
 import { pasarAManual } from "@/lib/stripe-api";
@@ -30,7 +31,7 @@ export async function POST(req: Request, ctx: Ctx) {
     // La página manda `fecha` (AAAA-MM-DD): aquí se pasa al fin de ese día en Chicago. También se acepta `hasta` en ms.
     const hasta = typeof b.fecha === "string" ? finDelDiaChicago(b.fecha) : (b.hasta as number);
     r = await activarManual(s.email, s.emailVerified, id, {
-      plan: b.plan as "basico" | "pro",
+      plan: b.plan as PlanPago,
       hasta,
       monto: b.monto as number,
       metodo: b.metodo as "efectivo",
@@ -40,7 +41,7 @@ export async function POST(req: Request, ctx: Ctx) {
     // `fecha` (AAAA-MM-DD) hasta cuándo pagó a mano: fin de ese día en Chicago
     const hasta = typeof b.fecha === "string" ? finDelDiaChicago(b.fecha) : Number.NaN;
     const p = await pasarAManual(s.email, s.emailVerified, id, {
-      plan: b.plan as "basico" | "pro",
+      plan: b.plan as PlanPago,
       hasta,
       monto: b.monto as number,
       metodo: b.metodo as "efectivo",

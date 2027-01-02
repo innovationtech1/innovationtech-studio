@@ -8,7 +8,7 @@ import type { CuentaConNegocio } from "./account-context";
 import { mensajeAuth, mensajeReenvio, REENVIO_OK } from "@/lib/auth-mensajes";
 import { textoPaquete } from "@/lib/aviso-uso";
 import { confirmacionCambio, confirmacionPasarATarjeta, type DatosCambio } from "@/lib/confirmar-plan";
-import { PRUEBA_PRECIO, type PaqueteId } from "@/lib/plans";
+import { esPlanPago, esProOMas, PRUEBA_PRECIO, type PaqueteId, type PlanPago } from "@/lib/plans";
 import { TEXTO_SIN_PLAN_PLAY, TITULO_SIN_PLAN_PLAY } from "@/lib/prueba-gratis";
 import type { PersonaEquipo } from "@/lib/account-api";
 import { CloudflareCuenta } from "./setup-wizard";
@@ -466,6 +466,14 @@ const INCLUYE_PRO = [
   "Voz en off y subtítulos",
   "Hasta 3 personas",
   "3,000 mensajes y textos, 1,000 imágenes, 250 voces y 250 subtítulos al mes",
+  "20 tomas de video con IA y 300 minutos de NOVA en vivo al mes",
+];
+const INCLUYE_PREMIUM = [
+  "Todo lo de Pro, al doble",
+  "150 tomas de video con IA al mes",
+  "600 minutos de NOVA en vivo al mes",
+  "6,000 mensajes y textos, 2,000 imágenes, 500 voces y 500 subtítulos al mes",
+  "Hasta 6 personas",
 ];
 
 export function ElegirPlan({
@@ -479,7 +487,7 @@ export function ElegirPlan({
 }: {
   // La cuenta todavía puede comprar su prueba de un solo pago
   prueba?: boolean;
-  precios: { basico: number; pro: number };
+  precios: { basico: number; pro: number; premium: number };
   // Para saber si ya paga con tarjeta: entonces el cambio se cobra al momento y se pide confirmar
   cuenta?: DatosCambio;
   onCerrar?: () => void;
@@ -489,7 +497,7 @@ export function ElegirPlan({
 }) {
   // Sin `cuenta` y con «Cerrar sesión»: es la pantalla que tapa la app cuando no hay plan
   const sinPlan = !cuenta && !!onSalir;
-  const [ocupado, setOcupado] = useState<"" | "basico" | "pro" | "prueba">("");
+  const [ocupado, setOcupado] = useState<"" | PlanPago | "prueba">("");
   const [error, setError] = useState("");
 
   async function probar() {
@@ -501,9 +509,9 @@ export function ElegirPlan({
       setOcupado("");
     }
   }
-  const [pregunta, setPregunta] = useState<{ plan: "basico" | "pro"; mensaje: string; boton: string } | null>(null);
+  const [pregunta, setPregunta] = useState<{ plan: PlanPago; mensaje: string; boton: string } | null>(null);
 
-  async function ir(plan: "basico" | "pro") {
+  async function ir(plan: PlanPago) {
     setOcupado(plan);
     setError("");
     const fue = await irAStripe("/api/stripe/checkout", { plan });
@@ -514,7 +522,7 @@ export function ElegirPlan({
     }
   }
 
-  function elegir(plan: "basico" | "pro") {
+  function elegir(plan: PlanPago) {
     const c = cuenta ? confirmacionCambio(cuenta, plan) : null;
     if (c) {
       setError("");
@@ -544,7 +552,7 @@ export function ElegirPlan({
           )}
           <div className="acct-planes solo-web">
             {/* Quien ya paga un plan no ve Gratis aquí: hoy, al dejar de pagar la cuenta queda en pausa, no en Gratis */}
-            {cuenta?.efectivo.plan !== "basico" && cuenta?.efectivo.plan !== "pro" && (
+            {!esPlanPago(cuenta?.efectivo.plan) && (
               <PlanCard nombre="Gratis" precio={0} incluye={INCLUYE_GRATIS}>
                 <p className="muted small">
                   {cuenta?.efectivo.plan === "gratis"
@@ -570,6 +578,11 @@ export function ElegirPlan({
             <PlanCard nombre="Pro" precio={precios.pro} incluye={INCLUYE_PRO} destacado>
               <button className="btn acct-ancho" disabled={!!ocupado} onClick={() => elegir("pro")}>
                 {ocupado === "pro" ? "Abriendo…" : "Elegir Pro"}
+              </button>
+            </PlanCard>
+            <PlanCard nombre="Premium" precio={precios.premium} incluye={INCLUYE_PREMIUM}>
+              <button className="btn ghost acct-ancho" disabled={!!ocupado} onClick={() => elegir("premium")}>
+                {ocupado === "premium" ? "Abriendo…" : "Elegir Premium"}
               </button>
             </PlanCard>
           </div>
@@ -637,7 +650,7 @@ function PlanCard({
 
 // La tabla sale de la configuración de planes (lib/planes-tabla.ts): es la misma que conoce NOVA
 function TablaDePlan({ titulo, filas, plan }: { titulo: string; filas: FilaPlan[]; plan: string | null }) {
-  const columnas: ["prueba" | "gratis" | "basico" | "pro", string][] = [["prueba", "Prueba"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"]];
+  const columnas: ["prueba" | "gratis" | PlanPago, string][] = [["prueba", "Prueba"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"], ["premium", "Premium"]];
   return (
     <div className="planes-tabla-caja">
       <table className="planes-tabla">
@@ -693,6 +706,9 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
           <p>
             <span>Pro</span> <b data-no-translate>${tablas.precios.pro}</b> <span>al mes</span>
           </p>
+          <p>
+            <span>Premium</span> <b data-no-translate>${tablas.precios.premium}</b> <span>al mes</span>
+          </p>
         </div>
         <TablaDePlan titulo="Lo que incluye NOVA" filas={tablas.nova} plan={plan} />
         <TablaDePlan titulo="Lo demás de Studio" filas={tablas.studio} plan={plan} />
@@ -704,7 +720,7 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
         </p>
         {onElegir && (
           <button className="btn solo-web" onClick={onElegir}>
-            {plan === "pro" ? "Ver o cambiar mi plan" : "Contratar o cambiar de plan"}
+            {esProOMas(plan) ? "Ver o cambiar mi plan" : "Contratar o cambiar de plan"}
           </button>
         )}
       </div>
@@ -850,7 +866,7 @@ function BorrarCuenta({
 
 /* ---------------- Mi cuenta ---------------- */
 
-const NOMBRE_PLAN: Record<string, string> = { prueba: "Prueba Pro", gratis: "Gratis", basico: "Básico", pro: "Pro" };
+const NOMBRE_PLAN: Record<string, string> = { prueba: "Prueba Pro", gratis: "Gratis", basico: "Básico", pro: "Pro", premium: "Premium" };
 const NOMBRE_ESTADO: Record<string, string> = {
   prueba: "En prueba",
   activo: "Activa",
@@ -901,7 +917,7 @@ export function MiCuenta({
   const { negocio, efectivo, uso, limites, saldo, equipo } = cuenta;
   // Pagado a mano y con tiempo de sobra: puede poner su tarjeta y el primer cobro es al vencer lo pagado
   const pasarATarjeta = confirmacionPasarATarjeta(cuenta.pasarATarjeta);
-  const planPro = efectivo.plan === "pro";
+  const planPro = esProOMas(efectivo.plan);
   // En Básico, si quedaron personas o invitaciones de cuando era Pro, el dueño todavía puede quitarlas
   const restosEnBasico =
     efectivo.plan === "basico" && !!equipo && (equipo.miembros > 1 || (equipo.invitaciones?.length ?? 0) > 0);
@@ -1049,9 +1065,9 @@ export function MiCuenta({
 
           <SoloPlay />
           <div className="acct-acciones solo-web">
-            {efectivo.plan !== "pro" && (
+            {efectivo.plan !== "premium" && (
               <button className="btn small" onClick={onPlanes}>
-                {efectivo.plan === "basico" ? "Mejorar a Pro" : "Elegir plan"}
+                {esPlanPago(efectivo.plan) ? "Mejorar mi plan" : "Elegir plan"}
               </button>
             )}
             {cuenta.esDueno && negocio.stripe?.customerId && (efectivo.estado === "activo" || efectivo.estado === "pausado") && (

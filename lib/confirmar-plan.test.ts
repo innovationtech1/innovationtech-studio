@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { confirmacionCambio, type DatosCambio } from "./confirmar-plan";
 
-const PRECIOS = { basico: 19, pro: 39 };
+const PRECIOS = { basico: 19, pro: 39, premium: 79 };
 
 // Negocio con suscripción de tarjeta viva en este modo
-function con(plan: "basico" | "pro", extra: Partial<DatosCambio> = {}): DatosCambio {
+function con(plan: "basico" | "pro" | "premium", extra: Partial<DatosCambio> = {}): DatosCambio {
   return {
     negocio: { origen: "stripe", stripe: { subscriptionId: "sub_1" } },
     efectivo: { estado: "activo", plan },
@@ -17,7 +17,7 @@ function con(plan: "basico" | "pro", extra: Partial<DatosCambio> = {}): DatosCam
 test("de Básico a Pro con suscripción viva: pide confirmar con el precio de Pro", () => {
   assert.deepEqual(confirmacionCambio(con("basico"), "pro"), {
     mensaje:
-      "Vas a pasar al plan Pro ($39 al mes). Hoy se cobra solo la diferencia por los días que quedan de este mes, con tu tarjeta guardada. ¿Confirmas?",
+      "Vas a pasar al plan Pro ($39 al mes). Hoy se cobra solo la diferencia por los días que quedan de este mes, con tu tarjeta guardada. No pierdes nada: lo que incluye tu plan Básico este mes se te suma a lo de Pro. ¿Confirmas?",
     boton: "Sí, cambiar a Pro",
   });
 });
@@ -31,7 +31,7 @@ test("de Pro a Básico con suscripción viva: avisa del crédito y del equipo", 
 });
 
 test("los montos salen de los precios de la cuenta", () => {
-  const r = confirmacionCambio(con("basico", { precios: { basico: 25, pro: 49 } }), "pro");
+  const r = confirmacionCambio(con("basico", { precios: { basico: 25, pro: 49, premium: 99 } }), "pro");
   assert.match(r?.mensaje ?? "", /\(\$49 al mes\)/);
 });
 
@@ -130,4 +130,15 @@ test("con un pago a mano pendiente (pasará a pago a mano): no promete cobro pro
   });
   assert.equal(confirmacionCambio(pendiente, "pro", AHORA), null);
   assert.equal(confirmacionCambio({ ...pendiente, efectivo: { estado: "activo", plan: "pro" } }, "basico", AHORA), null);
+});
+
+test("a Premium: subir desde Pro avisa que no pierde nada; bajar de Premium a Pro avisa del crédito sin hablar del equipo", async () => {
+  const sube = confirmacionCambio(con("pro"), "premium")!;
+  assert.match(sube.mensaje, /^Vas a pasar al plan Premium \(\$79 al mes\)\. Hoy se cobra solo la diferencia.*lo que incluye tu plan Pro este mes se te suma a lo de Premium/);
+  assert.equal(sube.boton, "Sí, cambiar a Premium");
+  const baja = confirmacionCambio(con("premium"), "pro")!;
+  assert.match(baja.mensaje, /^Vas a pasar al plan Pro \(\$39 al mes\)\. Lo que ya pagaste de Premium este mes queda como crédito/);
+  assert.doesNotMatch(baja.mensaje, /equipo/);
+  const { EN_PATTERNS } = await import("./locales/en");
+  for (const m of [sube.mensaje, baja.mensaje, sube.boton]) assert.ok(EN_PATTERNS.some(([re]) => re.test(m)), m);
 });

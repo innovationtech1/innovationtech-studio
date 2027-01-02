@@ -408,6 +408,8 @@ export default function Home() {
   // La barra de la izquierda (logo, cuenta, idioma, ayuda) se puede ocultar; al entrar por primera vez está a la vista
   const [barraOculta, setBarraOculta] = usePersistentState("barra-oculta", false);
   const enCasa = tab === "texto" && textMode === "chat";
+  const [masMenu, setMasMenu] = useState(false); // «Más herramientas» dentro del menú
+  const MENU_PRINCIPAL: Tab[] = ["video", "galeria"];
   const [menuNova, setMenuNova] = useState(false); // el menú de hamburguesa con todas las secciones
   const aNova = () => (setNovaPanel(false), setTextMode("chat"), go("texto"));
   const yaEntro = useRef(false);
@@ -513,20 +515,22 @@ export default function Home() {
           <>
             <div className="solo-nova-velo" onClick={() => setMenuNova(false)} aria-hidden />
             <div className="solo-nova-menu" role="menu" aria-label="Secciones">
-              {NAV.map(([id, Icon, label]) => (
+              {/* Lo principal a la vista: NOVA, los videos y la galería. Lo demás va en «Más herramientas»
+                  (NOVA las usa por debajo y siguen sirviendo cuando se acaban los minutos de NOVA en vivo). */}
+              <button role="menuitem" className={enCasa ? "active" : ""} onClick={() => (setMenuNova(false), aNova())}>
+                <Bot size={18} strokeWidth={1.9} aria-hidden />
+                NOVA
+              </button>
+              {NAV.filter(([id]) => MENU_PRINCIPAL.includes(id)).map(([id, Icon, label]) => (
                 <button key={id} role="menuitem" className={tab === id && !enCasa ? "active" : ""} onClick={() => (setMenuNova(false), go(id))}>
                   <Icon size={18} strokeWidth={1.9} aria-hidden />
                   {label}
                 </button>
               ))}
-              <hr />
               {(
                 [
                   ["conversaciones", History, "Mis conversaciones"],
                   ["nueva", MessageSquarePlus, "Conversación nueva"],
-                  ["ajustes", SlidersHorizontal, "Ajustes de NOVA"],
-                  ["grabar-voz", Mic, "Grabar voz"],
-                  ["grabar-pantalla", MonitorUp, "Grabar pantalla"],
                 ] as const
               ).map(([que, Icono, texto]) => (
                 <button key={que} role="menuitem" onClick={() => (setMenuNova(false), aNova(), window.dispatchEvent(new CustomEvent("nova:menu", { detail: que })))}>
@@ -535,10 +539,36 @@ export default function Home() {
                 </button>
               ))}
               <hr />
-              <button role="menuitem" onClick={() => (setMenuNova(false), setSoloNova(false))}>
-                <LayoutGrid size={18} aria-hidden />
-                Ver las pestañas siempre
+              <button role="menuitem" aria-expanded={masMenu} onClick={() => setMasMenu(!masMenu)}>
+                <LayoutGrid size={18} strokeWidth={1.9} aria-hidden />
+                Más herramientas
               </button>
+              {masMenu && (
+                <>
+                  {NAV.filter(([id]) => !MENU_PRINCIPAL.includes(id)).map(([id, Icon, label]) => (
+                    <button key={id} role="menuitem" className={tab === id && !enCasa ? "active" : ""} onClick={() => (setMenuNova(false), go(id))}>
+                      <Icon size={18} strokeWidth={1.9} aria-hidden />
+                      {label}
+                    </button>
+                  ))}
+                  {(
+                    [
+                      ["ajustes", SlidersHorizontal, "Ajustes de NOVA"],
+                      ["grabar-voz", Mic, "Grabar voz"],
+                      ["grabar-pantalla", MonitorUp, "Grabar pantalla"],
+                    ] as const
+                  ).map(([que, Icono, texto]) => (
+                    <button key={que} role="menuitem" onClick={() => (setMenuNova(false), aNova(), window.dispatchEvent(new CustomEvent("nova:menu", { detail: que })))}>
+                      <Icono size={18} strokeWidth={1.9} aria-hidden />
+                      {texto}
+                    </button>
+                  ))}
+                  <button role="menuitem" onClick={() => (setMenuNova(false), setSoloNova(false))}>
+                    <PanelLeftOpen size={18} aria-hidden />
+                    Ver las pestañas siempre
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}
@@ -817,7 +847,6 @@ export default function Home() {
       </div>
 
         <footer>
-          Proyecto open source de InnovationTECH, licencia MIT. Tus claves se guardan solo en tu navegador.
           <span className="footer-links">
             {/* Instalar como app: vuelve a mostrar la barra de instalación aunque se haya cerrado antes */}
             <a href="#" onClick={(e) => (e.preventDefault(), window.dispatchEvent(new Event("its-instalar")))}>

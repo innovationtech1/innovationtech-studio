@@ -17,8 +17,7 @@ import {
   type Herramienta,
   type Negocio,
   type PaqueteId,
-  type Saldo,
-} from "./plans";
+  type Saldo, esPlanPago, esProOMas } from "./plans";
 
 // Lo que hacen las rutas /api/cuenta. Son funciones sin Request/Response para poder probarlas;
 // las rutas solo verifican la sesión y las envuelven.
@@ -60,7 +59,7 @@ export type EstadoCuenta =
       paquetes: { id: PaqueteId; monto: number; contenido: Saldo }[]; // los que el plan puede comprar
       esAdmin: boolean;
       esDueno: boolean;
-      precios: { basico: number; pro: number };
+      precios: { basico: number; pro: number; premium: number };
       // Qué incluye cada plan (NOVA y lo demás de Studio), ya en tablas: para la pantalla «Planes»
       tablasPlanes: TablasDePlanes;
       // Solo el dueño: puede pasar de pago a mano a tarjeta (fecha = primer cobro, en ms; precio en USD).
@@ -111,14 +110,14 @@ export async function obtenerCuenta(
     saldo: { ...negocio.paquetes },
     reinicio: inicioMesSiguienteChicago(ahora),
     tomasPorDia: cfg.videoIa.tomasPorNegocioDia,
-    paquetes: efectivo.estado === "activo" && (plan === "basico" || plan === "pro")
+    paquetes: efectivo.estado === "activo" && esPlanPago(plan)
       ? (Object.entries(cfg.paquetes) as [PaqueteId, (typeof cfg.paquetes)[PaqueteId]][])
           .filter(([, p]) => p.planes.includes(plan))
           .map(([id, p]) => ({ id, monto: p.monto, contenido: { ...p.contenido } }))
       : [],
     esAdmin,
     esDueno,
-    precios: { basico: cfg.precios.basico.monto, pro: cfg.precios.pro.monto },
+    precios: { basico: cfg.precios.basico.monto, pro: cfg.precios.pro.monto, premium: cfg.precios.premium.monto },
     tablasPlanes: tablasDePlanes(cfg),
     pasarATarjeta:
       esDueno &&
@@ -209,8 +208,9 @@ export async function crearCuenta(
     if (aceptaTerminos !== true) return sinTerminos();
     // Solo se entra a un equipo de un negocio que hoy es Pro (si bajó a Básico, o está en prueba, no)
     const delEquipo = await store.getNegocio(inv.negocioId);
-    const esPro = !!delEquipo && estadoEfectivo(delEquipo, ahora, modo(deps)).plan === "pro";
-    const unido = esPro && (await store.unirMiembro(inv.negocioId, uid, cfg.personas.pro));
+    const planEquipo = delEquipo ? estadoEfectivo(delEquipo, ahora, modo(deps)).plan : null;
+    const esPro = esProOMas(planEquipo);
+    const unido = esPro && (await store.unirMiembro(inv.negocioId, uid, planEquipo === "premium" ? cfg.personas.premium : cfg.personas.pro));
     if (unido) {
       const u: Usuario = { uid, email: correo, negocioId: inv.negocioId, rol: "miembro", creado: ahora, terminos };
       const creado = await store.crearUsuario(u);
@@ -277,7 +277,8 @@ export async function invitar(
   const negocio = usuario ? await store.getNegocio(usuario.negocioId) : null;
   if (!usuario || !negocio) return falla(403, "Crea tu cuenta para empezar.");
   if (negocio.duenoUid !== uid) return falla(403, "Solo el dueño del negocio puede invitar.");
-  if (estadoEfectivo(negocio, ahora, modo(deps)).plan !== "pro") return falla(403, "Invitar a tu equipo es del plan Pro.");
+  const planDelNegocio = estadoEfectivo(negocio, ahora, modo(deps)).plan;
+  if (!esProOMas(planDelNegocio)) return falla(403, "Invitar a tu equipo es del plan Pro.");
 
   const correo = String(email ?? "").trim().toLowerCase();
   if (!CORREO.test(correo) || correo.length > 254) return falla(400, "Escribe un correo válido.");
@@ -293,8 +294,9 @@ export async function invitar(
       ? falla(400, "Esa persona ya está en tu equipo o ya tiene una invitación.")
       : falla(400, "Esa persona ya tiene su propia cuenta en Studio.");
   }
-  if (negocio.miembros.length + pendientes.length >= cfg.personas.pro) {
-    return falla(400, `Tu plan permite hasta ${cfg.personas.pro} personas.`);
+  const topePersonas = planDelNegocio === "premium" ? cfg.personas.premium : cfg.personas.pro;
+  if (negocio.miembros.length + pendientes.length >= topePersonas) {
+    return falla(400, `Tu plan permite hasta ${topePersonas} personas.`);
   }
 
   await store.crearInvitacion(correo, { negocioId: negocio.id, invitadoPor: uid, creado: ahora });

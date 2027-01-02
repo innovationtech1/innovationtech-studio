@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import Stripe from "stripe";
-import { aplicarEvento, EVENTOS_STRIPE } from "./stripe-events";
+import { aplicarEvento, EVENTOS_STRIPE, planDePrecio } from "./stripe-events";
 import { obtenerCuenta } from "./account-api";
 import { abrirPortal, ajustarImpuestos, cancelarSuscripciones, comprarPaquete, comprarPrueba, pagarPlan, pasarAManual, prepararStripe, procesarWebhook, type ClienteStripe } from "./stripe-api";
 import type { Usuario } from "./account-store";
@@ -15,10 +15,11 @@ const SECRETO = "whsec_prueba_123";
 const ADMIN = "admin@ejemplo.com";
 const PRECIO_B = "price_basico";
 const PRECIO_P = "price_pro";
+const PRECIO_PREMIUM = "price_premium";
 const ORIGEN = "https://studio.ejemplo.com";
 
 const CONFIG: Partial<PlanesConfig> = {
-  precios: { basico: { monto: 19, stripePriceId: PRECIO_B }, pro: { monto: 39, stripePriceId: PRECIO_P } },
+  precios: { basico: { monto: 19, stripePriceId: PRECIO_B }, pro: { monto: 39, stripePriceId: PRECIO_P }, premium: { monto: 79, stripePriceId: PRECIO_PREMIUM } },
 };
 const cfg = mezclarConfig(CONFIG);
 
@@ -681,7 +682,8 @@ test("prepararStripe: crea los dos precios y guarda los ids; la segunda vez no c
   const r = await prepararStripe(ADMIN, true, { store, stripe: f.cliente });
   assert.equal(r.ok, true);
   const creados = f.llamadas.filter((l) => l.metodo === "prices.create").map((l) => l.args[0] as Record<string, unknown>);
-  assert.equal(creados.length, 5);
+  assert.equal(creados.length, 6);
+  assert.equal(creados.find((c) => c.lookup_key === "studio_premium_mensual")!.unit_amount, 7900);
   const basico = creados.find((c) => c.lookup_key === "studio_basico_mensual")!;
   const pro = creados.find((c) => c.lookup_key === "studio_pro_mensual")!;
   assert.equal(basico.unit_amount, 1900);
@@ -694,6 +696,7 @@ test("prepararStripe: crea los dos precios y guarda los ids; la segunda vez no c
   assert.deepEqual(listado.lookup_keys, [
     "studio_basico_mensual",
     "studio_pro_mensual",
+    "studio_premium_mensual",
     "studio_paquete_creativo",
     "studio_paquete_voz",
     "studio_paquete_video",
@@ -729,17 +732,18 @@ test("prepararStripe: crea los dos precios y guarda los ids; la segunda vez no c
   // Guardar el id no borra monto, contenido ni planes del paquete
   assert.equal(cfgG.paquetes.voz.monto, 9);
   assert.deepEqual(cfgG.paquetes.voz.contenido, { voces: 100, subtitulos: 100 });
-  assert.deepEqual(cfgG.paquetes.voz.planes, ["pro"]);
+  assert.deepEqual(cfgG.paquetes.voz.planes, ["pro", "premium"]);
   // El resto de la configuración no se toca
   assert.deepEqual(cfgG.limitesMes, mezclarConfig(null).limitesMes);
   if (r.ok) {
-    assert.deepEqual(r.precios, { basico: cfgG.precios.basico.stripePriceId, pro: cfgG.precios.pro.stripePriceId });
+    assert.deepEqual(r.precios, { basico: cfgG.precios.basico.stripePriceId, pro: cfgG.precios.pro.stripePriceId, premium: cfgG.precios.premium.stripePriceId });
+    assert.ok(cfgG.precios.premium.stripePriceId?.startsWith("price_nuevo_"));
     assert.deepEqual(r.paquetes, { creativo: cfgG.paquetes.creativo.stripePriceId, voz: cfgG.paquetes.voz.stripePriceId, video: cfgG.paquetes.video.stripePriceId });
   }
 
   const r2 = await prepararStripe(ADMIN, true, { store, stripe: f.cliente });
   assert.equal(r2.ok, true);
-  assert.equal(f.llamadas.filter((l) => l.metodo === "prices.create").length, 5);
+  assert.equal(f.llamadas.filter((l) => l.metodo === "prices.create").length, 6);
   assert.deepEqual((await store.getConfig()).precios, cfgG.precios);
   assert.deepEqual((await store.getConfig()).paquetes, cfgG.paquetes);
 });
@@ -749,7 +753,7 @@ test("prepararStripe: si ya existe uno, solo crea el que falta", async () => {
   const store = memoryStore();
   const r = await prepararStripe(ADMIN, true, { store, stripe: f.cliente });
   assert.equal(r.ok, true);
-  assert.equal(f.llamadas.filter((l) => l.metodo === "prices.create").length, 4); // pro + 3 paquetes
+  assert.equal(f.llamadas.filter((l) => l.metodo === "prices.create").length, 5); // pro + premium + 3 paquetes
   assert.equal((await store.getConfig()).precios.basico.stripePriceId, "price_b_viejo");
 });
 
@@ -805,7 +809,7 @@ test("checkout: plan inválido (400)", async () => {
   assert.equal(r.ok, false);
   if (!r.ok) {
     assert.equal(r.status, 400);
-    assert.equal(r.error, "Elige Básico o Pro.");
+    assert.equal(r.error, "Elige Básico, Pro o Premium.");
   }
 });
 
@@ -2094,4 +2098,47 @@ test("prueba pagada que no procede: otro monto, otra cuenta, segunda vez o con p
 
 test("prueba con pago diferido: completed sin pagar no empieza nada", () => {
   assert.equal(aplicarEvento(evento("checkout.session.completed", pagoPrueba({ payment_status: "unpaid" })), negocio(), cfg), null);
+});
+
+/* ---------- Premium y subir de plan sin perder nada ---------- */
+
+const subDe = (precio: string, extra: Record<string, unknown> = {}) => ({
+  id: "sub_1",
+  object: "subscription",
+  status: "active",
+  customer: "cus_1",
+  items: { data: [{ id: "si_1", price: { id: precio }, current_period_end: T + 30 * 86400 }] },
+  ...extra,
+});
+const proAlDia = (extra: Partial<Negocio> = {}) =>
+  conStripe({ customerId: "cus_1", subscriptionId: "sub_1", status: "active", livemode: false }, { plan: "pro", ...extra });
+
+test("el precio de Premium da el plan Premium", () => {
+  assert.equal(planDePrecio(PRECIO_PREMIUM, cfg), "premium");
+  assert.equal(planDePrecio("price_x", cfg, "studio_premium_mensual"), "premium");
+});
+
+test("subir de Pro a Premium: se suma como saldo todo lo que traía Pro ese mes, además de lo de Premium", () => {
+  const c = aplicarEvento(evento("customer.subscription.updated", subDe(PRECIO_PREMIUM)), proAlDia({ paquetes: { tomas_ia: 4 } }), cfg)!;
+  assert.equal(c.plan, "premium");
+  assert.deepEqual(c.paquetes, { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 24, minutos_nova: 300 });
+  assert.match(String(c.subioDePlan), /^\d{4}-\d{2}$/);
+});
+
+test("subir de plan suma una sola vez por mes; bajar de plan o seguir en el mismo no suma nada", () => {
+  const ya = aplicarEvento(evento("customer.subscription.updated", subDe(PRECIO_PREMIUM)), proAlDia(), cfg)!;
+  const otraVez = aplicarEvento(evento("customer.subscription.updated", subDe(PRECIO_PREMIUM)), proAlDia({ subioDePlan: String(ya.subioDePlan) }), cfg)!;
+  assert.equal(otraVez.plan, "premium");
+  assert.equal("paquetes" in otraVez, false);
+  const baja = aplicarEvento(evento("customer.subscription.updated", subDe(PRECIO_B)), proAlDia(), cfg)!;
+  assert.equal(baja.plan, "basico");
+  assert.equal("paquetes" in baja, false);
+  const igual = aplicarEvento(evento("customer.subscription.updated", subDe(PRECIO_P)), proAlDia(), cfg)!;
+  assert.equal("paquetes" in igual, false);
+});
+
+test("contratar por primera vez (desde la prueba o Gratis) no suma saldo: solo al subir de un plan pagado a otro", () => {
+  const c = aplicarEvento(evento("customer.subscription.created", subDe(PRECIO_PREMIUM)), negocio(), cfg)!;
+  assert.equal(c.plan, "premium");
+  assert.equal("paquetes" in c, false);
 });

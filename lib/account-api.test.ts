@@ -201,7 +201,7 @@ test("obtenerCuenta del dueño: plan, herramientas, límites, uso y equipo", asy
   assert.equal(r.uso?.textos, 5);
   assert.equal(r.limites?.textos, 3000);
   assert.ok(r.herramientas?.includes("video_ia"));
-  assert.deepEqual(r.precios, { basico: 19, pro: 39 });
+  assert.deepEqual(r.precios, { basico: 19, pro: 39, premium: 79 });
   assert.equal(r.esDueno, true);
   // Sin pedirlo, no se leen las invitaciones (cuida las lecturas de Firestore)
   assert.deepEqual(r.equipo, { miembros: 2 });
@@ -492,7 +492,7 @@ test("obtenerCuenta: un negocio pausado no ofrece paquetes", async () => {
 /* ---------- Pasar de pago a mano a tarjeta ---------- */
 
 // Con los precios de Stripe preparados (sin ellos no se puede pagar con tarjeta)
-const CON_PRECIOS = { precios: { basico: { monto: 19, stripePriceId: "price_b" }, pro: { monto: 39, stripePriceId: "price_p" } } };
+const CON_PRECIOS = { precios: { basico: { monto: 19, stripePriceId: "price_b" }, pro: { monto: 39, stripePriceId: "price_p" }, premium: { monto: 79 } } };
 
 test("obtenerCuenta: dueño con pago a mano vigente (≥ 48 h) puede pasar a tarjeta", async () => {
   const hasta = AHORA + 30 * 24 * 60 * MIN;
@@ -508,7 +508,7 @@ test("obtenerCuenta: sin el precio de Stripe del plan preparado → sin pasar a 
   const soloPro = memoryStore({
     usuarios: [dueno],
     negocios: [negocio({ plan: "basico" })],
-    config: { precios: { basico: { monto: 19 }, pro: { monto: 39, stripePriceId: "price_p" } } },
+    config: { precios: { basico: { monto: 19 }, pro: { monto: 39, stripePriceId: "price_p" }, premium: { monto: 79 } } },
   });
   assert.equal((await cuenta("u1", "dueno@ejemplo.com", true, { store: soloPro, now: AHORA })).pasarATarjeta, null);
 });

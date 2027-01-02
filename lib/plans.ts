@@ -4,7 +4,15 @@
 // son fáciles de probar.
 
 // «gratis»: el plan sin costo en el que queda una cuenta cuando termina su prueba y no ha contratado.
-export type Plan = "prueba" | "gratis" | "basico" | "pro";
+export type Plan = "prueba" | "gratis" | "basico" | "pro" | "premium";
+// Los planes que se pagan cada mes, del más chico al más grande
+export type PlanPago = "basico" | "pro" | "premium";
+export const PLANES_PAGO: PlanPago[] = ["basico", "pro", "premium"];
+export const esPlanPago = (p: unknown): p is PlanPago => p === "basico" || p === "pro" || p === "premium";
+// Pro o más: lo que antes era «solo Pro» (equipo, voz en off, galería en la nube…) también viene en Premium
+export const esProOMas = (p: unknown): boolean => p === "pro" || p === "premium";
+// Qué tan alto es un plan (para saber si un cambio es subir o bajar)
+export const nivelDePlan = (p: unknown): number => (p === "premium" ? 3 : p === "pro" ? 2 : p === "basico" ? 1 : 0);
 
 export type Herramienta =
   | "textos"
@@ -49,16 +57,16 @@ export type ConfigVideoIa = {
 export type PaqueteConfig = {
   monto: number; // USD
   contenido: Saldo; // lo que suma el paquete
-  planes: ("basico" | "pro")[]; // planes que pueden comprarlo
+  planes: PlanPago[]; // planes que pueden comprarlo
   stripePriceId?: string;
 };
 
 export type PlanesConfig = {
-  precios: Record<"basico" | "pro", { monto: number; stripePriceId?: string }>;
+  precios: Record<PlanPago, { monto: number; stripePriceId?: string }>;
   herramientas: Record<Plan, Herramienta[]>;
   limitesMes: Record<Plan, Record<Contador, number>>;
   paquetes: Record<PaqueteId, PaqueteConfig>;
-  personas: Record<"basico" | "pro", number>;
+  personas: Record<PlanPago, number>;
   pruebaMinutos: number;
   videoIa: ConfigVideoIa;
   // Cobrar el impuesto sobre ventas con Stripe Tax. Apagado hasta tener el permiso de impuestos
@@ -77,7 +85,7 @@ const BASE: Herramienta[] = [
 const AVANZADAS: Herramienta[] = ["reels", "editor_video", "voz", "subtitulos"];
 
 export const DEFAULT_CONFIG: PlanesConfig = {
-  precios: { basico: { monto: 19 }, pro: { monto: 39 } }, // USD al mes
+  precios: { basico: { monto: 19 }, pro: { monto: 39 }, premium: { monto: 79 } }, // USD al mes
   herramientas: {
     prueba: [...BASE, ...AVANZADAS, "video_ia"],
     // Gratis: todo lo que corre en el aparato. La IA va con la cuenta de Cloudflare del propio cliente
@@ -85,6 +93,7 @@ export const DEFAULT_CONFIG: PlanesConfig = {
     gratis: [...BASE, ...AVANZADAS],
     basico: [...BASE, "video_ia"],
     pro: [...BASE, ...AVANZADAS, "video_ia"],
+    premium: [...BASE, ...AVANZADAS, "video_ia"],
   },
   limitesMes: {
     // La prueba dura días (7, 15 o 30): alcanza para probar todo; las tomas con IA quedan bajas porque cuestan
@@ -95,13 +104,16 @@ export const DEFAULT_CONFIG: PlanesConfig = {
     gratis: { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 5 },
     basico: { textos: 1000, imagenes: 300, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 60 },
     pro: { textos: 3000, imagenes: 1000, voces: 250, subtitulos: 250, tomas_ia: 20, minutos_nova: 300 },
+    // Premium (1 ene 2027, decisión de Hector): el doble de Pro y 150 tomas con IA. En el peor caso (el cliente
+    // gasta todo) cuesta unos $64 de los $79: tomas $30, NOVA en vivo $13.80, Cloudflare ~$17.80, Stripe $2.59.
+    premium: { textos: 6000, imagenes: 2000, voces: 500, subtitulos: 500, tomas_ia: 150, minutos_nova: 600 },
   },
   paquetes: {
-    creativo: { monto: 5, contenido: { textos: 500, imagenes: 150 }, planes: ["basico", "pro"] },
-    voz: { monto: 9, contenido: { voces: 100, subtitulos: 100 }, planes: ["pro"] },
-    video: { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro"] },
+    creativo: { monto: 5, contenido: { textos: 500, imagenes: 150 }, planes: ["basico", "pro", "premium"] },
+    voz: { monto: 9, contenido: { voces: 100, subtitulos: 100 }, planes: ["pro", "premium"] },
+    video: { monto: 15, contenido: { tomas_ia: 20 }, planes: ["basico", "pro", "premium"] },
   },
-  personas: { basico: 1, pro: 3 },
+  personas: { basico: 1, pro: 3, premium: 6 },
   pruebaMinutos: 10,
   impuestos: false,
   videoIa: {
@@ -126,12 +138,14 @@ export type Negocio = {
   nombre: string;
   duenoUid: string;
   miembros: string[];
-  plan: "basico" | "pro" | null;
+  plan: PlanPago | null;
   estado: "prueba" | "activo" | "pausado";
   // La pausó el administrador a mano (no Stripe por falta de pago): esa pausa sí bloquea la cuenta
   pausadoPorAdmin?: boolean;
   // Cuándo pagó la prueba de $4.99 (ms). Es un solo pago y una sola prueba por cuenta.
   pruebaPagada?: number;
+  // Mes (AAAA-MM, hora de Texas) en que subió de plan y se le sumó lo del plan anterior: una vez por mes
+  subioDePlan?: string;
   pruebaHasta?: number;
   origen: "stripe" | "manual" | null;
   pagadoHasta?: number;
@@ -151,7 +165,7 @@ export type Negocio = {
   };
   // De tarjeta a pago a mano: cuando termine el mes pagado con tarjeta (aviso de suscripción
   // borrada), el negocio pasa a pago a mano con este plan hasta esta fecha (ms).
-  manualSiguiente?: { plan: "basico" | "pro"; hasta: number };
+  manualSiguiente?: { plan: PlanPago; hasta: number };
   // Cuenta de Cloudflare propia del negocio. Solo datos para mostrar: la clave va cifrada aparte
   // (colección claves_ia); aquí nunca el token ni el Account ID completo.
   iaPropia?: { cuentaFin: string; conectada: number };
@@ -407,13 +421,16 @@ export function diaChicago(ahora: number): string {
 
 // Mezcla un paquete: monto y precio de Stripe pueden cambiar; `contenido` y `planes`
 // solo se toman de lo guardado si vienen completos, si no se queda el valor por defecto.
+// Una configuración guardada antes de que existiera Premium no lo trae: Premium puede comprar lo mismo que Pro
+const conPremium = (planes: PlanPago[]): PlanPago[] => (planes.includes("pro") && !planes.includes("premium") ? [...planes, "premium"] : planes);
+
 function mezclarPaquete(d: PaqueteConfig, g: Partial<PaqueteConfig> | undefined): PaqueteConfig {
   const contenidoCompleto = g?.contenido && Object.keys(d.contenido).every((k) => k in g.contenido!);
   return {
     ...d,
     ...g,
     contenido: { ...(contenidoCompleto ? g!.contenido : d.contenido) },
-    planes: [...(Array.isArray(g?.planes) && g.planes.length > 0 ? g.planes : d.planes)],
+    planes: conPremium([...(Array.isArray(g?.planes) && g.planes.length > 0 ? g.planes : d.planes)]),
   };
 }
 
@@ -426,18 +443,21 @@ export function mezclarConfig(g: Partial<PlanesConfig> | null | undefined): Plan
     precios: {
       basico: { ...d.precios.basico, ...guardada.precios?.basico },
       pro: { ...d.precios.pro, ...guardada.precios?.pro },
+      premium: { ...d.precios.premium, ...guardada.precios?.premium },
     },
     herramientas: {
       prueba: [...(guardada.herramientas?.prueba ?? d.herramientas.prueba)],
       gratis: [...(guardada.herramientas?.gratis ?? d.herramientas.gratis)],
       basico: [...(guardada.herramientas?.basico ?? d.herramientas.basico)],
       pro: [...(guardada.herramientas?.pro ?? d.herramientas.pro)],
+      premium: [...(guardada.herramientas?.premium ?? d.herramientas.premium)],
     },
     limitesMes: {
       prueba: { ...d.limitesMes.prueba, ...guardada.limitesMes?.prueba },
       gratis: { ...d.limitesMes.gratis, ...guardada.limitesMes?.gratis },
       basico: { ...d.limitesMes.basico, ...guardada.limitesMes?.basico },
       pro: { ...d.limitesMes.pro, ...guardada.limitesMes?.pro },
+      premium: { ...d.limitesMes.premium, ...guardada.limitesMes?.premium },
     },
     paquetes: {
       creativo: mezclarPaquete(d.paquetes.creativo, guardada.paquetes?.creativo),
