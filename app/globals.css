@@ -1810,22 +1810,37 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
    lista se abre hacia ese lado), y la tarjeta del chat llega justo al borde de abajo de la pantalla: se ve la
    conversación y la caja para escribir sin desplazar la página. --chat-arriba lo mide app/assistant-chat.tsx. */
 @media (min-width: 1280px) {
-  /* El menú es parte de la columna: un renglón a todo lo ancho, con el estilo de sus secciones, y su lista se abre
-     ahí mismo hacia abajo (no flota encima ni tapa «Mi cuenta» y «Planes») */
-  .app.solo-nova:not(.sin-barra) .solo-nova-barra { position: fixed; z-index: 41; top: calc(96px + var(--menu-baja, 0px)); left: 16px; width: calc(var(--rail) - 32px); margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
-  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn { width: 100%; justify-content: flex-start; gap: 12px; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--fog); font: 500 15px var(--body); }
-  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:hover { background: var(--deck); color: var(--paper); }
-  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn[aria-expanded="true"] { background: var(--console); color: var(--paper); font-weight: 600; }
-  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn[aria-expanded="true"] svg { color: var(--signal); }
-  .app.solo-nova:not(.sin-barra) .solo-nova-menu { position: relative; z-index: 61; top: auto; min-width: 0; padding: 0 0 0 6px; border: 0; border-left: 1px solid var(--line-soft); border-radius: 0; background: transparent; box-shadow: none; }
-  .app.solo-nova:not(.sin-barra) .solo-nova-menu button { padding: 9px 10px; color: var(--fog); font-size: 14px; }
-  .app.solo-nova:not(.sin-barra) .solo-nova-menu button:hover, .app.solo-nova:not(.sin-barra) .solo-nova-menu button.active { color: var(--paper); }
-  body.acct-con-aviso .app.solo-nova:not(.sin-barra) .solo-nova-barra { --menu-baja: var(--acct-espacio, var(--acct-aviso)); }
+  /* El menú es parte de la columna, sin caja ni barra de desplazamiento a la vista: un botón limpio con su flecha,
+     y al tocarlo la lista baja ahí mismo con una animación corta. Cada renglón lleva su icono en una ficha redonda;
+     el renglón activo se marca con el rojo de la marca. */
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra { position: fixed; z-index: 41; top: calc(92px + var(--menu-baja, 0px)); left: 12px; width: calc(var(--rail) - 24px); margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn { width: 100%; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 6px 10px 6px 6px; border: 1px solid transparent; border-radius: 14px; background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); color: var(--paper); font: 600 15px var(--body); letter-spacing: -0.01em; transition: background 0.2s, box-shadow 0.2s, transform 0.1s; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:hover { background: linear-gradient(135deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04)); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:active { transform: scale(0.985); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn > svg:first-child { box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: linear-gradient(135deg, var(--signal), var(--signal-deep)); color: #fff; flex: none; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(229, 36, 59, 0.55), 0 8px 24px rgba(229, 36, 59, 0.12); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-flecha { display: block; margin-left: auto; color: var(--fog); transition: transform 0.25s ease; }
+  .app.solo-nova:not(.sin-barra) [aria-expanded="true"] > .solo-nova-flecha { transform: rotate(180deg); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu { position: relative; z-index: 61; top: auto; min-width: 0; gap: 2px; padding: 2px 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: menu-baja 0.22s ease both; scrollbar-width: none; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu::-webkit-scrollbar { display: none; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button { position: relative; gap: 10px; min-height: 40px; padding: 4px 10px 4px 6px; border-radius: 12px; color: var(--fog); font: 500 14px var(--body); transition: background 0.15s, color 0.15s; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button > svg:first-child { box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); flex: none; transition: background 0.15s, color 0.15s; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button:hover { background: rgba(255, 255, 255, 0.05); color: var(--paper); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button:hover > svg:first-child { background: rgba(229, 36, 59, 0.18); color: #ff8b98; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button.active { background: rgba(229, 36, 59, 0.1); color: var(--paper); font-weight: 600; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu button.active > svg:first-child { background: linear-gradient(135deg, var(--signal), var(--signal-deep)); color: #fff; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu hr { margin: 6px 10px; border-top-color: rgba(255, 255, 255, 0.07); }
+  .app.solo-nova:not(.sin-barra) .solo-nova-mas { display: grid; gap: 2px; animation: menu-baja 0.2s ease both; }
   /* deja libre el pie de la columna (Mi cuenta, Planes, idioma, ayuda) */
-  .app.solo-nova:not(.sin-barra) .solo-nova-menu { max-height: calc(100vh - 150px - 250px - var(--menu-baja, 0px)); overflow-y: auto; }
+  .app.solo-nova:not(.sin-barra) .solo-nova-menu { max-height: calc(100vh - 146px - 236px - var(--menu-baja, 0px)); overflow-y: auto; }
   /* El pie (términos, privacidad) queda en un renglón bajo la tarjeta, dentro de la pantalla: 4 + 28 + 12 px */
   .app.solo-nova .shell:has(.nova-dos > .chat-card) { padding-top: 24px; padding-bottom: 12px; }
   .app.solo-nova .shell:has(.nova-dos > .chat-card) footer { margin-top: 4px; height: 28px; overflow: hidden; }
   .app.solo-nova .nova-dos > .chat-card { height: calc(100vh - var(--chat-arriba, 24px) - 44px); height: calc(100dvh - var(--chat-arriba, 24px) - 44px); min-height: 420px; margin: 0; }
   .app.solo-nova .nova-dos > .chat-card .chat-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 }
+
+.solo-nova-flecha { display: none; }
+.solo-nova-mas { display: contents; }
+@keyframes menu-baja { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .solo-nova-menu, .solo-nova-mas { animation: none !important; } }
