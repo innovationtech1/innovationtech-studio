@@ -106,6 +106,21 @@ export async function enviarVerificacion(): Promise<void> {
   if (u) await sendEmailVerification(u);
 }
 
+// El correo de la sesión abierta ("" si no hay)
+export function correoActual(): string {
+  return auth().currentUser?.email ?? "";
+}
+
+// ¿Ya confirmó su correo? Vuelve a leer el usuario (el enlace se abre en otra pestaña); si ya, renueva el token.
+export async function correoConfirmado(): Promise<boolean> {
+  const u = auth().currentUser;
+  if (!u) return false;
+  await u.reload();
+  if (!u.emailVerified) return false;
+  await u.getIdToken(true);
+  return true;
+}
+
 // Vuelve a leer el usuario (por ejemplo, después de confirmar el correo) y renueva el token
 export async function recargarUsuario(): Promise<void> {
   const u = auth().currentUser;
