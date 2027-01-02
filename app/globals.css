@@ -1814,6 +1814,8 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
      y al tocarlo la lista baja ahí mismo con una animación corta. Cada renglón lleva su icono en una ficha redonda;
      el renglón activo se marca con el rojo de la marca. */
   .app.solo-nova:not(.sin-barra) .solo-nova-barra { position: fixed; z-index: 41; top: calc(92px + var(--menu-baja, 0px)); left: 12px; width: calc(var(--rail) - 24px); margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
+  /* Con un aviso fijo arriba (prueba, pago pendiente…) la columna baja: el menú baja lo mismo para no encimarse al logotipo */
+  body.acct-con-aviso .app.solo-nova:not(.sin-barra) .solo-nova-barra { --menu-baja: var(--acct-espacio, var(--acct-aviso)); }
   .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn { width: 100%; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 6px 10px 6px 6px; border: 1px solid transparent; border-radius: 14px; background: var(--deck); box-shadow: inset 0 0 0 1px var(--line-soft); color: var(--paper); font: 600 15px var(--body); letter-spacing: -0.01em; transition: background 0.2s, box-shadow 0.2s, transform 0.1s; }
   .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:hover { background: var(--console); }
   .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:active { transform: scale(0.985); }
