@@ -298,6 +298,21 @@ export default function AssistantChat({
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  // Dónde empieza la tarjeta del chat en la página: con eso la hoja de estilos la hace llegar justo al borde de
+  // abajo de la pantalla (solo NOVA en computadora), haya o no avisos arriba de ella.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const medir = () => el.style.setProperty("--chat-arriba", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(document.body);
+    window.addEventListener("resize", medir);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, []);
   const ultimaActividad = useRef(Date.now());
   const ultimaSugerencia = useRef(0);
   const interactuo = useRef(false); // tocó o escribió algo en esta visita (antes, NOVA no habla sola)
