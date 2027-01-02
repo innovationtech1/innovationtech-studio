@@ -2337,6 +2337,14 @@ export const EN: Record<string, string> = {
   "En el siguiente paso puedes dejarlo así o alargarlo.": "In the next step you can keep it or make it longer.",
   "Si dejas «Que NOVA elija», la música sale de lo que trata tu video. Es gratis y puedes cambiarla después en el editor.": "If you leave “Let NOVA choose”, the music comes from what your video is about. It is free and you can change it later in the editor.",
   "NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola. Después lo puedes cambiar en el editor.": "NOVA writes the script, records the voice (uses 1 voice-over from your plan) and builds the video on her own. You can change it in the editor afterwards.",
+  "Empezando tu video…": "Starting your video…",
+  "Escribiendo el guion…": "Writing the script…",
+  "Escribo el guion, grabo la voz y armo el video. No cierres esta pestaña; tarda uno o dos minutos.": "I write the script, record the voice and build the video. Don't close this tab; it takes a minute or two.",
+  "Tu video está listo.": "Your video is ready.",
+  "También quedó guardado en «Tus videos».": "It was also saved in “Your videos”.",
+  "Cambiarle algo en el editor": "Change something in the editor",
+  "Verlo en el editor": "See it in the editor",
+  "Editar a mano": "Edit by hand",
 };
 
 // Textos con números u otras partes que cambian

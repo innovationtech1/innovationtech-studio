@@ -6,6 +6,7 @@ import { aplicarPlantilla, plantillaDe } from "@/lib/plantillas-video";
 import { type Ritmo, cortesAlRitmo, detectarRitmo, duracionAlGolpe, inicioDeClip, ritmoDeBpm } from "@/lib/ritmo";
 import { useTamanoMiniaturas } from "./tamano-miniaturas";
 import MiniaturaToma from "./miniatura-toma";
+import { avisarGuiado } from "@/lib/puente-guiado";
 import { ESTILOS_SUB, POSICIONES_SUB, type EstiloSub, type PosSub, limpiarEstiloSub, limpiarPosSub, nombreEstiloSub, nombrePosSub } from "@/lib/subtitulos-estilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand, brandAccent, brandContext, brandVisual } from "@/lib/brand";
@@ -1299,6 +1300,10 @@ export default function ReelStudio({
       return avisarCancelado();
     }
     setResult({ url: r.url, blob: r.blob, ext: r.ext, seconds: r.seconds });
+    if (deGuiado.current) {
+      deGuiado.current = false;
+      avisarGuiado({ tipo: "video", url: r.url, nombre: `video-innovationtech.${r.ext}`, segundos: r.seconds });
+    }
     setAvisosVideo([...avisos, ...r.avisos]);
     setVozCambio(false);
     setTimeout(() => aLaVista(salida.current), 100);
@@ -1885,6 +1890,7 @@ export default function ReelStudio({
   // «Crear mi video» del camino guiado: NOVA escribe el guion, graba la voz y arma el video sin más toques
   const autoNova = useRef(false);
   const vozElegida = useRef<string | false | undefined>(undefined);
+  const deGuiado = useRef(false);
   const [autoActivo, setAutoActivo] = useState(false);
   // La música pedida por la secuencia se aplica después de los ajustes de siempre de cargarSecuencia (que la encienden)
   const [musicaDeSecuencia, setMusicaDeSecuencia] = useState<MusicStyleId | false | undefined>(undefined);
@@ -1960,6 +1966,7 @@ export default function ReelStudio({
     const total = s.segundos ?? duracionParaFotos(s.fotos.length);
     autoNova.current = s.auto === true;
     setAutoActivo(s.auto === true);
+    deGuiado.current = s.auto === true && s.nuevo === true; // el camino por fases se queda en su pantalla: se le avisa cómo va
     vozElegida.current = s.voz; // la voz elegida en el camino guiado (o false: sin narración)
     // Las tomas guardadas que vienen elegidas: su enlace ya se conoce (si es viejo, se pide fresco al grabar)
     for (const t of s.tomas ?? []) {
@@ -2080,6 +2087,18 @@ export default function ReelStudio({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [faseNova, busy, script, voice, vozSegundos, secNova]);
+
+  useEffect(() => {
+    if (!deGuiado.current) return;
+    const texto = busy || (faseNova === "escribiendo" ? tr("Escribiendo el guion…") : "");
+    if (texto) avisarGuiado({ tipo: "avance", texto, ...(progress > 0 && progress < 1 ? { progreso: progress } : {}) });
+  }, [busy, progress, faseNova]);
+  useEffect(() => {
+    const fallo = error || (faseNova === "error_guion" || faseNova === "error_voz" ? errorNova : "");
+    if (!deGuiado.current || !fallo) return;
+    deGuiado.current = false;
+    avisarGuiado({ tipo: "error", texto: fallo });
+  }, [error, errorNova, faseNova]);
 
   const tarjetaDeNova = secNova && (
     <div ref={tarjetaNova} className="notice" role="status" aria-live="polite" style={{ display: "grid", gap: 8 }}>

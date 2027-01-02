@@ -30,7 +30,7 @@ Diseña sobre una imagen: textos, logo, formas y recortes. Usa los colores y el 
 - «Editar con IA»: con una foto abierta, toca el botón y escribe en la barra de arriba de la foto qué quitar, cambiar o extender, o «mejora la calidad». Compara y toca «Usar esta»; «Deshacer» regresa la anterior. Gasta 1 imagen; «Edición fina» (respeta más los detalles) gasta 2.`,
 
   videos: `VIDEOS
-Tres entradas: «Crear video con NOVA» (guiado, lo más fácil), «Editor avanzado» y «Secuencia de fotos».
+Dos entradas: «Crear video con NOVA» (por fases, lo más fácil) y «Secuencia de fotos»; el editor se abre con «Editar a mano».
 «Crear video con NOVA»: 1) subir de 2 a 8 fotos en orden; 2) decir de qué trata y el formato; 3) escribir qué se ve en cada foto y marcar «Animar con IA» si se quiere (usa tomas); 4) «Armar mi video» las manda al editor, donde «Video de NOVA» escribe el guion y graba la voz.
 
 EDITOR AVANZADO (Creador de Reels)
