@@ -220,6 +220,50 @@ export function ponerFotos(clips: Clip[], imagenes: string[]): { clips: Clip[]; 
   return { clips: lista, puestas, sobraron: fotos.length - puestas };
 }
 
+// Lo elegido en «De mi galería», en el orden en que se tocó: imágenes, tomas con IA guardadas y videos de la galería.
+export type Elegido =
+  | { tipo: "foto"; image: string }
+  | { tipo: "toma"; trabajoId: string; movimiento: string; image: string }
+  | { tipo: "video"; archivoId: string; duracion: number; portada: string };
+
+// Igual que ponerFotos, pero con los tres tipos: cada uno llena el primer clip vacío (conserva su texto) o entra
+// al final, en orden, mientras el video no pase del máximo. Una toma guardada no se pide ni se cobra otra vez:
+// el clip apunta a ella (trabajoId). `tomasDeMas`: tomas que no entraron por el máximo de tomas distintas por video.
+export function ponerElegidos(clips: Clip[], elegidos: Elegido[]): { clips: Clip[]; puestas: number; sobraron: number; tomasDeMas: number } {
+  let lista = clips;
+  let puestas = 0;
+  let tomasDeMas = 0;
+  let lleno = false;
+  for (const e of elegidos) {
+    if (lleno) break;
+    let clip: Clip;
+    if (e.tipo === "foto") {
+      if (!e.image) continue;
+      clip = nuevoClip({ image: e.image });
+    } else if (e.tipo === "toma") {
+      if (!e.image || !e.trabajoId) continue;
+      const yaEsta = lista.some((c) => c.tipo === "toma" && c.trabajoId === e.trabajoId);
+      if (!yaEsta && tomasDistintas(lista) >= MAX_TOMAS) {
+        tomasDeMas++;
+        continue;
+      }
+      clip = nuevoClip({ tipo: "toma", trabajoId: e.trabajoId, movimiento: e.movimiento, image: e.image, deIA: true });
+    } else {
+      if (!e.archivoId || !(e.duracion > 0)) continue;
+      clip = clipDeVideo(e);
+    }
+    const vacio = lista.findIndex((c) => c.tipo === "foto" && !c.image && !c.loading && !c.archivoId);
+    const conNuevo = vacio >= 0 ? sustituir(lista, vacio, clip) : [...lista, clip];
+    if (duracionTotal(conNuevo) > MAX_VIDEO) {
+      lleno = true;
+      break;
+    }
+    lista = conNuevo;
+    puestas++;
+  }
+  return { clips: lista, puestas, sobraron: elegidos.length - puestas - tomasDeMas, tomasDeMas };
+}
+
 const dentro = (clips: Clip[], i: number) => Number.isInteger(i) && i >= 0 && i < clips.length;
 
 export function mover(clips: Clip[], de: number, a: number): Clip[] {

@@ -2280,6 +2280,21 @@ export const EN: Record<string, string> = {
   "Esta herramienta no viene en el plan Gratis. Elige un plan para usarla.": "This tool is not part of the Free plan. Choose a plan to use it.",
   "Esta herramienta no viene en el plan Gratis.": "This tool is not part of the Free plan.",
   "Esta función no viene en el plan Gratis. Elige un plan para usarla.": "This feature is not part of the Free plan. Choose a plan to use it.",
+  "Toca tus imágenes, tomas con IA y videos en el orden en que quieres que salgan en el video.": "Tap your images, AI shots and videos in the order you want them to appear in the video.",
+  "Son tus tomas ya guardadas: usarlas no gasta tomas de tu plan.": "These are your saved shots: using them doesn't spend shots from your plan.",
+  "Tus tomas con IA guardadas. Usarlas no gasta tomas de tu plan.": "Your saved AI shots. Using them doesn't spend shots from your plan.",
+  "Toma con IA guardada": "Saved AI shot",
+  "Usar esta toma": "Use this shot",
+  "Aún no tienes tomas con IA guardadas.": "You don't have any saved AI shots yet.",
+  "No tienes imágenes en tu galería.": "You have no images in your gallery.",
+  "No pude traer tus tomas con IA. Revisa tu conexión y vuelve a abrir esta lista.": "I couldn't load your AI shots. Check your connection and open this list again.",
+  "Algunos archivos no se pudieron abrir y no entraron.": "Some files couldn't be opened and weren't added.",
+  "Un video lleva máximo 8 tomas con IA distintas: las demás no entraron.": "A video can have up to 8 different AI shots: the rest weren't added.",
+  "Algunos ya no cupieron: el video llegó a su máximo de 2 minutos.": "Some no longer fit: the video reached its 2-minute maximum.",
+  "Este video ya tiene 8 tomas con IA distintas, que es el máximo.": "This video already has 8 different AI shots, which is the maximum.",
+  "No se pudo abrir esa toma. Toca «Actualizar» en «Mis tomas con IA» e intenta de nuevo.": "That shot couldn't be opened. Tap “Refresh” in “My AI shots” and try again.",
+  "Agregando a tu video…": "Adding to your video…",
+  "Abriendo la toma…": "Opening the shot…",
 };
 
 // Textos con números u otras partes que cambian
