@@ -6,6 +6,7 @@
 // en el borrador solo va el id de cada foto. Funciones puras en lib/secuencia-pantalla.ts.
 
 import { confirmar } from "@/lib/confirmar";
+import { musicaParaTema } from "@/lib/music";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Clapperboard, Download, Images, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Brand, brandContext, brandVisual } from "@/lib/brand";
@@ -266,7 +267,10 @@ export default function SecuenciaFotos({
 
   function hacerVideo() {
     if (listas.fotos.length < MIN_FOTOS_VIDEO) return setError("Crea al menos 2 fotos para hacer el video.");
-    onHacerVideo({ tema: tema.trim() || actual.titulo, momentos: listas.momentos, fotos: listas.fotos, formato });
+    // auto: NOVA escribe el guion, graba la voz y arma el video sola; la música sale de lo que trata la historia
+    const titulo = tema.trim() || actual.titulo;
+    const musica = musicaParaTema(`${titulo}. ${listas.momentos.join(". ")}`);
+    onHacerVideo({ tema: titulo, momentos: listas.momentos, fotos: listas.fotos, formato, auto: true, ...(musica ? { musica } : {}) });
   }
 
   const enCurso = !!ocupado;
@@ -432,7 +436,11 @@ export default function SecuenciaFotos({
           <button className="btn" onClick={hacerVideo} disabled={enCurso || listas.fotos.length < MIN_FOTOS_VIDEO}>
             <Clapperboard size={16} aria-hidden /> Hacer el video con NOVA
           </button>
-          {listas.fotos.length < MIN_FOTOS_VIDEO && <p className="muted">Crea al menos 2 fotos para hacer el video.</p>}
+          {listas.fotos.length < MIN_FOTOS_VIDEO ? (
+            <p className="muted">Crea al menos 2 fotos para hacer el video.</p>
+          ) : (
+            <p className="muted">NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola. Después lo puedes cambiar en el editor.</p>
+          )}
         </div>
       )}
     </section>
