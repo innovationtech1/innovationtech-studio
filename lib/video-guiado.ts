@@ -9,7 +9,10 @@ import { MAX_FOTOS } from "./secuencia";
 import { MIN_FOTOS_VIDEO } from "./secuencia-pantalla";
 
 export type PasoGuiado = 1 | 2 | 3 | 4;
-export type FotoGuiada = { id: string; src: string };
+// Una toma con IA ya guardada en la cuenta, elegida como si fuera una foto: `src` es su portada y al armar el
+// video sale la toma (no se pide ni se cobra otra). `cuando`: cuándo se obtuvo su enlace (caduca en 1 hora).
+export type TomaGuiada = { id: string; movimiento: string; clipUrl: string; cuando: number };
+export type FotoGuiada = { id: string; src: string; toma?: TomaGuiada };
 export type EstadoGuiado = {
   paso: PasoGuiado;
   fotos: FotoGuiada[]; // en el orden en que salen en el video
@@ -33,8 +36,9 @@ export function agregarFotos(e: EstadoGuiado, nuevas: FotoGuiada[]): { estado: E
   let sobraron = 0;
   for (const f of nuevas) {
     if (!f || !f.id || !f.src || fotos.some((x) => x.id === f.id)) continue;
+    if (f.toma && fotos.some((x) => x.toma?.id === f.toma!.id)) continue; // la misma toma no entra dos veces
     if (fotos.length >= MAX_FOTOS) sobraron++;
-    else fotos.push({ id: f.id, src: f.src });
+    else fotos.push(f.toma ? { id: f.id, src: f.src, toma: f.toma } : { id: f.id, src: f.src });
   }
   return { estado: { ...e, fotos }, sobraron };
 }
@@ -74,7 +78,8 @@ export function regresar(e: EstadoGuiado): EstadoGuiado {
 // (sin dato = sin tope conocido; el servidor decide al generar).
 export function alternarAnimar(e: EstadoGuiado, id: string, tomasQuedan?: number): EstadoGuiado {
   if (e.animar.includes(id)) return { ...e, animar: e.animar.filter((x) => x !== id) };
-  if (!e.fotos.some((f) => f.id === id)) return e;
+  const foto = e.fotos.find((f) => f.id === id);
+  if (!foto || foto.toma) return e; // una toma guardada ya está animada
   if (tomasQuedan !== undefined && e.animar.length >= Math.max(0, tomasQuedan)) return e;
   return { ...e, animar: [...e.animar, id] };
 }
@@ -125,7 +130,7 @@ export function llenarLineas(e: EstadoGuiado, ids: string[], descripciones: (str
 const unaLinea = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 
 // El recorrido, listo para el editor: una línea por foto (la vacía viaja como «Foto N»)
-export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar: boolean[]; plantilla?: string } {
+export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; animar: boolean[]; tomas?: (TomaGuiada | null)[]; plantilla?: string } {
   const giro = limpiarGiro(e.giro);
   return {
     ...(giro ? { plantilla: giro } : {}),
@@ -133,7 +138,8 @@ export function aSecuencia(e: EstadoGuiado): { tema: string; momentos: string[];
     momentos: e.fotos.map((f, i) => (unaLinea(e.lineas[f.id]) || `Foto ${i + 1}`).slice(0, MAX_LINEA_GUIADA)),
     fotos: e.fotos.map((f) => f.src),
     formato: e.formato,
-    animar: e.fotos.map((f) => e.animar.includes(f.id)),
+    animar: e.fotos.map((f) => !f.toma && e.animar.includes(f.id)),
+    ...(e.fotos.some((f) => f.toma) ? { tomas: e.fotos.map((f) => f.toma ?? null) } : {}),
   };
 }
 
@@ -151,7 +157,7 @@ export function limpiarTextoGuiado(x: unknown): { tema: string; formato: ReelFor
 // Lo escrito (tema, formato, giro) ya se guarda aparte. Aquí va el resto: en qué paso iba, el orden de las fotos,
 // sus líneas y cuáles se animan. Las fotos mismas se guardan como archivos en el dispositivo (archivoDeFoto).
 
-export type AvanceGuiado = { paso: PasoGuiado; fotos: string[]; lineas: Record<string, string>; animar: string[] };
+export type AvanceGuiado = { paso: PasoGuiado; fotos: string[]; lineas: Record<string, string>; animar: string[]; tomas?: Record<string, TomaGuiada> };
 export const archivoDeFoto = (id: string) => `guiado-${id}`;
 
 // Lo que hay que guardar. null = nada que retomar (sin fotos, o el video ya se entregó al editor).
@@ -163,7 +169,14 @@ export function avanceDe(e: EstadoGuiado): AvanceGuiado | null {
     fotos: ids,
     lineas: Object.fromEntries(ids.filter((id) => e.lineas[id]?.trim()).map((id) => [id, e.lineas[id]])),
     animar: e.animar.filter((id) => ids.includes(id)),
+    ...(e.fotos.some((f) => f.toma) ? { tomas: Object.fromEntries(e.fotos.filter((f) => f.toma).map((f) => [f.id, f.toma!])) } : {}),
   };
+}
+
+export function limpiarToma(x: unknown): TomaGuiada | null {
+  const t = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  if (typeof t.id !== "string" || !t.id || typeof t.clipUrl !== "string" || !/^https?:/.test(t.clipUrl)) return null;
+  return { id: t.id.slice(0, 200), movimiento: typeof t.movimiento === "string" ? t.movimiento.slice(0, 300) : "", clipUrl: t.clipUrl, cuando: typeof t.cuando === "number" ? t.cuando : 0 };
 }
 
 export function limpiarAvance(x: unknown): AvanceGuiado | null {
@@ -177,17 +190,25 @@ export function limpiarAvance(x: unknown): AvanceGuiado | null {
     fotos,
     lineas: Object.fromEntries(fotos.filter((id) => typeof crudas[id] === "string" && crudas[id]).map((id) => [id, (crudas[id] as string).slice(0, MAX_LINEA_GUIADA)])),
     animar: (Array.isArray(s.animar) ? s.animar : []).filter((id): id is string => typeof id === "string" && fotos.includes(id)),
+    ...(() => {
+      const crudasT = (s.tomas && typeof s.tomas === "object" ? s.tomas : {}) as Record<string, unknown>;
+      const tomas = Object.fromEntries(fotos.map((id) => [id, limpiarToma(crudasT[id])] as const).filter((p): p is [string, TomaGuiada] => !!p[1]));
+      return Object.keys(tomas).length ? { tomas } : {};
+    })(),
   };
 }
 
 // Arma el recorrido con las fotos que sí siguen en el dispositivo (en su orden).
 export function retomar(a: AvanceGuiado, disponibles: FotoGuiada[]): Pick<EstadoGuiado, "paso" | "fotos" | "lineas" | "animar"> {
-  const fotos = a.fotos.map((id) => disponibles.find((f) => f.id === id)).filter((f): f is FotoGuiada => !!f);
+  const fotos = a.fotos
+    .map((id) => disponibles.find((f) => f.id === id))
+    .filter((f): f is FotoGuiada => !!f)
+    .map((f) => (a.tomas?.[f.id] ? { id: f.id, src: f.src, toma: a.tomas[f.id] } : { id: f.id, src: f.src }));
   const ids = fotos.map((f) => f.id);
   return {
     paso: fotos.length >= 2 ? a.paso : 1,
     fotos,
     lineas: Object.fromEntries(ids.filter((id) => a.lineas[id]).map((id) => [id, a.lineas[id]])),
-    animar: a.animar.filter((id) => ids.includes(id)),
+    animar: a.animar.filter((id) => ids.includes(id) && !a.tomas?.[id]),
   };
 }

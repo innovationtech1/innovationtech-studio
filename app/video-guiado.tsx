@@ -19,6 +19,8 @@ import { MAX_FOTOS } from "@/lib/secuencia";
 import { quedanDe } from "@/lib/secuencia-pantalla";
 import type { Item, Settings } from "@/lib/types";
 import { pedirDescripciones } from "@/lib/ver-fotos-cliente";
+import { misTomas, type TomaMia } from "@/lib/video-ia-cliente";
+import { leerVideo } from "@/lib/video-propio";
 import {
   archivoDeFoto,
   avanceDe,
@@ -200,6 +202,40 @@ export default function VideoGuiado({
     setOcupado(false);
   }
 
+  // —— Tomas con IA guardadas: se eligen igual que una imagen; en el video sale la toma, sin gastar otra ——
+  const [pestana, setPestana] = useState<"imagenes" | "tomas">("imagenes");
+  const [tomasMias, setTomasMias] = useState<TomaMia[] | null>(null);
+  const [tomasAviso, setTomasAviso] = useState("");
+  const pidiendoTomas = useRef(false);
+  const cargarTomas = () => {
+    if (pidiendoTomas.current) return;
+    pidiendoTomas.current = true;
+    setTomasAviso("");
+    const cuando = Date.now();
+    misTomas()
+      .then((r) => setTomasMias(r.tomas.map((t) => ({ ...t, fecha: cuando })))) // fecha = cuándo se obtuvo su enlace
+      .catch(() => {
+        setTomasMias([]);
+        setTomasAviso("No pude traer tus tomas con IA. Revisa tu conexión y vuelve a abrir esta lista.");
+      })
+      .finally(() => (pidiendoTomas.current = false));
+  };
+  async function deToma(t: TomaMia) {
+    if (ocupado) return;
+    setOcupado(true);
+    try {
+      const res = await fetch(t.clipUrl);
+      if (!res.ok) throw new Error("toma");
+      const src = (await leerVideo(await res.blob())).portada;
+      if (!src) throw new Error("toma");
+      meter([{ id: idFoto(), src, toma: { id: t.id, movimiento: t.movimiento, clipUrl: t.clipUrl, cuando: t.fecha } }], 0);
+    } catch {
+      setAviso("No pude abrir esa toma. Cierra y vuelve a abrir la lista e intenta de nuevo.");
+    }
+    setOcupado(false);
+  }
+  const tomasPuestas = new Set(estado.fotos.map((f) => f.toma?.id).filter(Boolean));
+
   async function deGaleria(g: Item) {
     if (ocupado) return;
     setOcupado(true);
@@ -330,17 +366,53 @@ export default function VideoGuiado({
                 }}
               />
             </label>
-            <button className="btn ghost" disabled={ocupado} onClick={() => setGaleria((v) => !v)} aria-expanded={galeria}>
+            <button
+              className="btn ghost"
+              disabled={ocupado}
+              onClick={() => {
+                if (!galeria) cargarTomas();
+                setGaleria((v) => !v);
+              }}
+              aria-expanded={galeria}
+            >
               <Images size={16} aria-hidden /> Elegir de mi galería
             </button>
           </div>
-          {galeria && imagenes.length > 0 && miniaturas.selector}
           {galeria && (
+            <div className="varias-pestanas" role="tablist">
+              {(
+                [
+                  ["imagenes", "Imágenes", imagenes.length],
+                  ["tomas", "Tomas con IA", tomasMias?.length ?? 0],
+                ] as const
+              ).map(([id, nombre, cuantos]) => (
+                <button type="button" key={id} role="tab" aria-selected={pestana === id} className={pestana === id ? "active" : ""} onClick={() => setPestana(id)}>
+                  {nombre}
+                  <span data-no-translate> ({cuantos})</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {galeria && pestana === "tomas" && <p className="hint" style={{ margin: 0 }}>Toca las tomas que quieras, una por una. Son tus tomas ya guardadas: usarlas no gasta tomas de tu plan.</p>}
+          {galeria && pestana === "tomas" && tomasAviso && <div className="notice">{tomasAviso}</div>}
+          {galeria && miniaturas.selector}
+          {galeria && pestana === "imagenes" && (
             <div className="picker a-medida" style={miniaturas.columnas}>
-              {imagenes.length === 0 && <span className="muted">Tu galería está vacía.</span>}
+              {imagenes.length === 0 && <span className="muted">No tienes imágenes en tu galería.</span>}
               {imagenes.slice(0, 60).map((g, k) => (
                 <button key={g.url + k} className="pick-item" disabled={ocupado} onClick={() => void deGaleria(g)} aria-label={tr("Agregar esta foto")}>
                   <img src={g.url} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+          {galeria && pestana === "tomas" && (
+            <div className="picker a-medida" style={miniaturas.columnas}>
+              {!tomasMias && <span className="muted">Cargando tus tomas…</span>}
+              {tomasMias && tomasMias.length === 0 && !tomasAviso && <span className="muted">Aún no tienes tomas con IA guardadas.</span>}
+              {(tomasMias ?? []).slice(0, 60).map((t) => (
+                <button key={t.id} className={`pick-item${tomasPuestas.has(t.id) ? " puesta" : ""}`} disabled={ocupado || tomasPuestas.has(t.id)} onClick={() => void deToma(t)} aria-label={tr("Usar esta toma")}>
+                  <video src={`${t.clipUrl}#t=0.1`} muted playsInline preload="metadata" title={t.descripcion || t.movimiento} />
                 </button>
               ))}
             </div>
@@ -358,6 +430,7 @@ export default function VideoGuiado({
                 <span className="guiado-num" data-no-translate>
                   {i + 1}
                 </span>
+                {f.toma && <span className="guiado-es-toma">Toma con IA</span>}
                 <span className="guiado-mover">
                   <button className="btn ghost small" disabled={ocupado || i === 0} onClick={() => cambiar((e) => moverFoto(e, f.id, -1))} aria-label={tr("Mover antes")}>
                     <ArrowUp size={14} aria-hidden />
@@ -452,15 +525,21 @@ export default function VideoGuiado({
                   placeholder={vision === "viendo" && !estado.lineas[f.id] ? tr("NOVA está viendo esta foto…") : tr("Ejemplo: la torta recién hecha")}
                   onChange={(e) => cambiar((x) => ({ ...x, lineas: { ...x.lineas, [f.id]: e.target.value } }))}
                 />
-                <label className="guiado-animar">
-                  <input
-                    type="checkbox"
-                    checked={estado.animar.includes(f.id)}
-                    disabled={!estado.animar.includes(f.id) && tomasQuedan !== undefined && estado.animar.length >= tomasQuedan}
-                    onChange={() => cambiar((x) => alternarAnimar(x, f.id, tomasQuedan))}
-                  />
-                  <Sparkles size={14} aria-hidden /> Animar con IA
-                </label>
+                {f.toma ? (
+                  <p className="guiado-animar" style={{ cursor: "default" }}>
+                    <Sparkles size={14} aria-hidden /> Toma con IA guardada: ya sale animada
+                  </p>
+                ) : (
+                  <label className="guiado-animar">
+                    <input
+                      type="checkbox"
+                      checked={estado.animar.includes(f.id)}
+                      disabled={!estado.animar.includes(f.id) && tomasQuedan !== undefined && estado.animar.length >= tomasQuedan}
+                      onChange={() => cambiar((x) => alternarAnimar(x, f.id, tomasQuedan))}
+                    />
+                    <Sparkles size={14} aria-hidden /> Animar con IA
+                  </label>
+                )}
               </div>
             </li>
           ))}

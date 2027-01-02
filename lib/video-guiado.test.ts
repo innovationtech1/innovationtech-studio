@@ -199,3 +199,27 @@ test("retomar: una foto que ya no está en el dispositivo se quita con su línea
 test("archivoDeFoto: cada foto guardada tiene un nombre propio que la limpieza de videos no toca", () => {
   assert.equal(archivoDeFoto("g1"), "guiado-g1");
 });
+
+test("tomas con IA guardadas: entran como foto, no se animan otra vez y viajan al editor", async () => {
+  const { limpiarAvance: limpiar, avanceDe: avance, retomar: retoma } = await import("./video-guiado");
+  const { limpiarEntrante, clipsDeSecuencia } = await import("./secuencia-video");
+  const toma = { id: "t9", movimiento: "zoom lento", clipUrl: "https://x.test/t9.mp4", cuando: 5 };
+  let e = agregarFotos(con(1), [{ id: "a", src: "data:image/jpeg;base64,AA", toma }]).estado;
+  e = agregarFotos(e, [{ id: "b", src: "data:image/jpeg;base64,BB", toma }]).estado; // la misma toma otra vez: no entra
+  assert.equal(e.fotos.length, 2);
+  assert.deepEqual(alternarAnimar(e, "a").animar, []); // ya está animada
+  const s = aSecuencia({ ...e, animar: ["a", "f1"] });
+  assert.deepEqual(s.animar, [true, false]);
+  assert.deepEqual(s.tomas, [null, toma]);
+  const limpia = limpiarEntrante({ ...s, n: 1 })!;
+  assert.deepEqual(limpia.tomas, [null, toma]);
+  const clips = clipsDeSecuencia(limpia.fotos, limpia.momentos, 15, limpia.animar, limpia.tomas);
+  assert.equal(clips[1].tipo, "toma");
+  assert.equal(clips[1].trabajoId, "t9");
+  assert.equal(clips[0].trabajoId, undefined);
+  // Al retomar el video a medias, la toma sigue siendo toma
+  const guardado = limpiar(JSON.parse(JSON.stringify(avance(e))))!;
+  assert.deepEqual(guardado.tomas, { a: toma });
+  assert.deepEqual(retoma(guardado, e.fotos.map((f) => ({ id: f.id, src: f.src }))).fotos[1].toma, toma);
+  assert.equal(aSecuencia(con(2)).tomas, undefined);
+});

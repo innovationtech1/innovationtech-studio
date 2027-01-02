@@ -2295,6 +2295,9 @@ export const EN: Record<string, string> = {
   "No se pudo abrir esa toma. Toca «Actualizar» en «Mis tomas con IA» e intenta de nuevo.": "That shot couldn't be opened. Tap “Refresh” in “My AI shots” and try again.",
   "Agregando a tu video…": "Adding to your video…",
   "Abriendo la toma…": "Opening the shot…",
+  "Toca las tomas que quieras, una por una. Son tus tomas ya guardadas: usarlas no gasta tomas de tu plan.": "Tap the shots you want, one by one. These are your saved shots: using them doesn't spend shots from your plan.",
+  "Toma con IA guardada: ya sale animada": "Saved AI shot: it's already animated",
+  "No pude abrir esa toma. Cierra y vuelve a abrir la lista e intenta de nuevo.": "I couldn't open that shot. Close and reopen the list and try again.",
 };
 
 // Textos con números u otras partes que cambian

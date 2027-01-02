@@ -10,7 +10,9 @@ import type { ReelFormat } from "./reel";
 export type DuracionSecuencia = (typeof DURACIONES_SECUENCIA)[number];
 // `animar`: las fotos que llegan marcadas para animarse con IA (del creador guiado), una por foto
 // `nuevo`: llega pidiendo su propio video (no reemplazar el abierto)
-export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; nuevo?: boolean; plantilla?: string };
+// `tomas`: las fotos que en realidad son tomas con IA ya guardadas (una por foto, o null): el clip sale con esa toma
+export type TomaEntrante = { id: string; movimiento: string; clipUrl: string; cuando: number };
+export type SecuenciaEntrante = { tema: string; momentos: string[]; fotos: string[]; formato: ReelFormat; n: number; animar?: boolean[]; tomas?: (TomaEntrante | null)[]; nuevo?: boolean; plantilla?: string };
 
 export const DURACION_DEFECTO: DuracionSecuencia = 15;
 export const MIN_POR_FOTO = 2; // segundos: menos que eso no se alcanza a ver la foto
@@ -41,9 +43,14 @@ export function segundosPorFoto(total: number, n: number): number {
 }
 
 // Un clip de foto por foto, en orden. El momento queda como descripción (sirve para «Crear con IA»).
-export function clipsDeSecuencia(fotos: string[], momentos: string[], total: number, animar?: boolean[]): Clip[] {
+export function clipsDeSecuencia(fotos: string[], momentos: string[], total: number, animar?: boolean[], tomas?: (TomaEntrante | null)[]): Clip[] {
   const segundos = segundosPorFoto(total, fotos.length);
-  return fotos.map((image, i) => nuevoClip({ image, prompt: momentos[i] ?? "", segundos, ...(animar?.[i] === true ? { tipo: "toma" as const } : {}) }));
+  return fotos.map((image, i) => {
+    const t = tomas?.[i];
+    // Una toma guardada: el clip apunta a ella (trabajoId); no se pide ni se cobra otra
+    if (t) return nuevoClip({ image, prompt: momentos[i] ?? "", segundos, tipo: "toma", trabajoId: t.id, movimiento: t.movimiento, deIA: true });
+    return nuevoClip({ image, prompt: momentos[i] ?? "", segundos, ...(animar?.[i] === true ? { tipo: "toma" as const } : {}) });
+  });
 }
 
 // Otra duración: se reparte entre las fotos (las tomas con IA y los videos no cambian)
@@ -81,6 +88,12 @@ export function limpiarEntrante(x: unknown): SecuenciaEntrante | null {
   const fotos = (Array.isArray(s.fotos) ? s.fotos : []).filter((f): f is string => typeof f === "string" && !!f).slice(0, MAX_FOTOS);
   if (fotos.length < 2) return null;
   const momentos = Array.isArray(s.momentos) ? s.momentos : [];
+  const crudasT = Array.isArray(s.tomas) ? s.tomas : [];
+  const tomas = fotos.map((_, i) => {
+    const t = (crudasT[i] && typeof crudasT[i] === "object" ? crudasT[i] : null) as Record<string, unknown> | null;
+    if (!t || typeof t.id !== "string" || !t.id || typeof t.clipUrl !== "string" || !/^https?:/.test(t.clipUrl)) return null;
+    return { id: t.id, movimiento: typeof t.movimiento === "string" ? t.movimiento : "", clipUrl: t.clipUrl, cuando: typeof t.cuando === "number" ? t.cuando : 0 };
+  });
   const marcas = Array.isArray(s.animar) && s.animar.every((a) => typeof a === "boolean") ? (s.animar as boolean[]) : null;
   return {
     tema: typeof s.tema === "string" ? s.tema.trim() : "",
@@ -91,7 +104,8 @@ export function limpiarEntrante(x: unknown): SecuenciaEntrante | null {
     fotos,
     formato: FORMATOS.includes(s.formato as ReelFormat) ? (s.formato as ReelFormat) : "9:16",
     n: typeof s.n === "number" ? s.n : 0,
-    ...(marcas ? { animar: fotos.map((_, i) => marcas[i] === true) } : {}),
+    ...(marcas ? { animar: fotos.map((_, i) => marcas[i] === true && !tomas[i]) } : {}),
+    ...(tomas.some(Boolean) ? { tomas } : {}),
     ...(s.nuevo === true ? { nuevo: true as const } : {}),
     ...(limpiarGiro(s.plantilla) ? { plantilla: limpiarGiro(s.plantilla) } : {}),
   };
