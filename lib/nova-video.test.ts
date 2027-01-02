@@ -520,3 +520,21 @@ test("segundosPedidos: lo que la persona dijo que dure el video", async () => {
   assert.equal(tomasQueCaben(4, 30), 3);
   assert.equal(tomasQueCaben(11, null), Infinity);
 });
+
+test("pedidoConDuracion y duracionObjetivo", async () => {
+  const { pedidoConDuracion, duracionObjetivo } = await import("./nova-video");
+  assert.equal(pedidoConDuracion("video de noticias de tecnología 2026", "crea un guion aproximadamente entre un minuto y medio"), "video de noticias de tecnología 2026, de 90 segundos");
+  assert.equal(pedidoConDuracion("video de noticias de 60 segundos", "de un minuto y medio"), "video de noticias de 60 segundos");
+  assert.equal(pedidoConDuracion("video de noticias", "con mis tomas"), "video de noticias");
+  const guion = Array.from({ length: 180 }, () => "palabra").join(" "); // unos 78 s de voz
+  assert.equal(duracionObjetivo(null, guion), 78);
+  assert.equal(duracionObjetivo(90, guion), 90);
+  assert.equal(duracionObjetivo(30, guion), 78);
+  assert.equal(duracionObjetivo(null, "corto"), null);
+});
+
+test("pedidoConDuracion: lo que duró un video anterior no es un pedido", async () => {
+  const { pedidoConDuracion } = await import("./nova-video");
+  assert.equal(pedidoConDuracion("otro video de noticias", "me lo hizo de 23 segundos. Vamos a crear otro video similar"), "otro video de noticias");
+  assert.equal(pedidoConDuracion("otro video de noticias", "Esta vez duró 43 segundos. Ahora hazlo de un minuto y medio"), "otro video de noticias, de 90 segundos");
+});

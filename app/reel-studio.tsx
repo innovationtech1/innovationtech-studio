@@ -38,6 +38,7 @@ import {
   MAX_VIDEO,
   aEscenas,
   ajustarAVoz,
+  estirarTomasAVoz,
   CIERRE,
   borrar,
   cambiar,
@@ -112,7 +113,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas, conSaldoDeTomas, conDuracionPedida, conPistaDeDuracion, segundosPedidos, tomasQueCaben } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas, conSaldoDeTomas, conDuracionPedida, conPistaDeDuracion, segundosPedidos, tomasQueCaben, duracionObjetivo } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1754,7 +1755,8 @@ export default function ReelStudio({
         };
         // Un video lleva máximo 8 tomas distintas (con más no se puede grabar): cuentan las que ya tiene en otros clips
         // Y si dijo cuánto debe durar: cada toma dura 5 s fijos, así que solo entran las que dejan llegar a esa duración
-        const porDuracion = g.soloTomas ? Infinity : tomasQueCaben(g.clipIds.length, duracionPedida.current);
+        const objetivo = duracionObjetivo(duracionPedida.current, script);
+        const porDuracion = g.soloTomas ? Infinity : tomasQueCaben(g.clipIds.length, objetivo);
         const maxTomas = Math.min(porDuracion, Math.max(0, MAX_TOMAS - tomasDistintas(clipsRef.current.filter((c) => !g.clipIds.includes(c.id)))));
         const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, { maxTomas, ...(g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {}) });
         let puestas = 0;
@@ -1810,7 +1812,7 @@ export default function ReelStudio({
           puestas++;
         }
         // Con duración pedida y tomas de 5 s en el video, las fotos se alargan para llegar a ella (hasta 15 s cada una)
-        const pedida = duracionPedida.current;
+        const pedida = objetivo;
         if (pedida && !g.soloTomas && clipsRef.current.some((c) => c.tipo === "toma" && c.trabajoId)) editar((c) => ajustarAVoz(c, pedida - CIERRE));
         if (danadas) void fetch(`/api/status?nova=imagen-danada&n=${danadas}`, { cache: "no-store" }).catch(() => {});
         // Por su cuenta (auto): si no hubo nada que sirviera, el video sigue como siempre y no se avisa
@@ -1859,7 +1861,7 @@ export default function ReelStudio({
   useEffect(() => {
     if (!ajustarTrasVoz.current || vozSegundos <= 0) return;
     ajustarTrasVoz.current = false;
-    editar((c) => ajustarAVoz(c, vozSegundos));
+    editar((c) => estirarTomasAVoz(ajustarAVoz(c, vozSegundos), vozSegundos));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vozSegundos]);
 

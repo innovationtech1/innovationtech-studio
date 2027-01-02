@@ -586,3 +586,24 @@ test("ponerElegidos: respeta el máximo de tomas distintas y el máximo del vide
   // Lo que viene incompleto no se pone
   assert.equal(ponerElegidos([], [{ tipo: "toma", trabajoId: "t", movimiento: "m", image: "" }, { tipo: "foto", image: "" }]).puestas, 0);
 });
+
+test("estirarTomasAVoz: un video de puras tomas se alarga hasta cubrir la voz, sin pasar del máximo", async () => {
+  const { estirarTomasAVoz, nuevoClip, duracionClip, duracionTotal, MAX_VIDEO } = await import("./linea-tiempo");
+  const tomas = (n: number) => Array.from({ length: n }, (_, i) => nuevoClip({ id: `t${i}`, tipo: "toma", image: "p", trabajoId: `j${i}` }));
+  const suma = (l: ReturnType<typeof tomas>) => l.reduce((a, c) => a + duracionClip(c), 0);
+  // 8 tomas = 40 s; voz de 62 s: hacen falta 5 tomas en cámara lenta (+25 s)
+  const r = estirarTomasAVoz(tomas(8), 62);
+  assert.ok(suma(r) >= 62.5);
+  assert.deepEqual(r.map((c) => c.reproduccion ?? "normal"), ["lenta", "lenta", "lenta", "lenta", "lenta", "normal", "normal", "normal"]);
+  // Voz de 95 s: todas lentas (80 s) y después las primeras repetidas
+  const largo = estirarTomasAVoz(tomas(8), 95);
+  assert.ok(suma(largo) >= 95.5);
+  assert.equal(largo[0].reproduccion, "repetir3");
+  // Ya cubre la voz: no se toca. Y nunca pasa del máximo del video
+  const ya = tomas(8);
+  assert.equal(estirarTomasAVoz(ya, 30), ya);
+  assert.ok(duracionTotal(estirarTomasAVoz(tomas(8), 500)) <= MAX_VIDEO);
+  // Las fotos no se tocan aquí
+  const mezcla = [nuevoClip({ image: "f", segundos: 8 }), ...tomas(2)];
+  assert.equal(estirarTomasAVoz(mezcla, 25)[0].segundos, 8);
+});
