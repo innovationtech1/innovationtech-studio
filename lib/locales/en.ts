@@ -1096,6 +1096,7 @@ export const EN: Record<string, string> = {
   "Reactiva tu cuenta": "Reactivate your account",
   "Tu cuenta está en pausa.": "Your account is paused.",
   "Pagar para reactivar": "Pay to reactivate",
+  "Algunos archivos de tu nube no se pudieron copiar a este dispositivo. No se perdió nada: siguen a salvo en la nube.": "Some files from your cloud could not be copied to this device. Nothing was lost: they are still safe in the cloud.",
   "Ocultar el editor": "Hide the editor",
   "Editar a mano: clips, voz, música, marca y formato": "Edit by hand: clips, voice, music, brand and format",
   "Duración del video:": "Video length:",

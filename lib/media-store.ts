@@ -92,6 +92,18 @@ export async function toBlob(url: string): Promise<Blob | null> {
   }
 }
 
+// ¿El aparato deja guardar algo, aunque sea chiquito? Para distinguir «no cabe este archivo» de «no deja guardar nada».
+export async function puedeEscribir(): Promise<boolean> {
+  const id = "__prueba-de-escritura";
+  try {
+    await enAlmacen(FILES, "readwrite", (st) => st.put(new Blob(["x"]), id));
+    await enAlmacen(FILES, "readwrite", (st) => st.delete(id)).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function putItem(item: StoredItem) {
   await tx("readwrite", (s) => s.put(item));
 }

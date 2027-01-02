@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listarNube, quitarDeNube, subirANube, type UsoNube } from "./galeria-nube-cliente";
 import { planDeSync, tipoParaNube, vaALaNube } from "./galeria-sync";
-import { avisoDeGaleria, marcaDeFalloGaleria } from "./galeria-vista";
-import { askPersistence, clearItems, deleteItem, getItem, listItems, migrateOldGallery, newId, putItem, storageUsage, StoredItem, toBlob } from "./media-store";
+import { AVISO_NO_SE_COPIO, avisoDeGaleria, marcaDeFalloGaleria } from "./galeria-vista";
+import { askPersistence, clearItems, deleteItem, getItem, listItems, migrateOldGallery, newId, puedeEscribir, putItem, storageUsage, StoredItem, toBlob } from "./media-store";
 import type { Item } from "./types";
 
 // Lo que la pantalla necesita saber de la Galería en la nube.
@@ -51,9 +51,10 @@ export function useGallery(nubeUid: string | null = null) {
   const [persistent, setPersistent] = useState(false);
   const [error, setError] = useState("");
   // Muestra por qué no se guardó y deja la causa técnica en el registro del servidor (para poder revisarla)
-  const avisarFallo = (e: unknown, uso: { used: number; quota: number } | null) => {
-    setError(avisoDeGaleria(e, uso));
-    void fetch(`/api/status?${marcaDeFalloGaleria(e, uso)}`, { cache: "no-store" }).catch(() => {});
+  const avisarFallo = (e: unknown, uso: { used: number; quota: number } | null, paso: "bajar" | "guardar" = "guardar", bytes?: number) => {
+    // Al copiar de la nube al aparato no se pierde nada: el aviso lo dice así, sin alarmar
+    setError(paso === "bajar" ? AVISO_NO_SE_COPIO : avisoDeGaleria(e, uso));
+    void puedeEscribir().then((escribe) => fetch(`/api/status?${marcaDeFalloGaleria(e, uso, { paso, bytes, escribe })}`, { cache: "no-store" }).catch(() => {}));
   };
   const urls = useRef(new Map<string, string>()); // id -> blob: URL
   const itemsRef = useRef<Item[]>([]);
@@ -180,7 +181,7 @@ export function useGallery(nubeUid: string | null = null) {
         await putItem(guardado);
       } catch (err) {
         // Sin lugar en el aparato: lo demás se queda en la nube, a salvo, y se deja de bajar
-        avisarFallo(err, await storageUsage());
+        avisarFallo(err, await storageUsage(), "bajar", blob.size);
         v.bajando = 0;
         pinta();
         break;
@@ -321,7 +322,7 @@ export function useGallery(nubeUid: string | null = null) {
           }
         } catch (e) {
           // Se dice la causa real: «sin espacio» solo si de verdad lo es (lib/galeria-vista.ts)
-          avisarFallo(e, await storageUsage());
+          avisarFallo(e, await storageUsage(), "guardar", blob?.size);
         }
       }
     },
