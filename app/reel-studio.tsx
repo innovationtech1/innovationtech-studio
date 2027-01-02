@@ -37,6 +37,7 @@ import {
   MAX_VIDEO,
   aEscenas,
   ajustarAVoz,
+  CIERRE,
   borrar,
   cambiar,
   cierreDe,
@@ -110,7 +111,7 @@ import { vozNova } from "@/lib/nova-voz";
 import NovaAvatar from "./nova-avatar";
 import { ESTILOS_MONTAJE, aplicarEstilo as aplicarMontaje, estiloActual as montajeActual } from "@/lib/estilos-montaje";
 import { avisarDirector, conectarVideo, esDirecta } from "@/lib/puente-video";
-import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas, conSaldoDeTomas } from "@/lib/nova-video";
+import { conGrabacion, conTomasGuardadas, conTomasSiSirven, resumenDeVideo, esDeshacer, guionDeNova, hayQueConfirmar, ordenConVoz, recortarGuion, conLimiteDeTomas, conSaldoDeTomas, conDuracionPedida, conPistaDeDuracion, segundosPedidos, tomasQueCaben } from "@/lib/nova-video";
 import { conTope } from "@/lib/con-tope";
 import { firmaDe, revisarVideo, type Hallazgo } from "@/lib/revision-video";
 
@@ -1476,7 +1477,7 @@ export default function ReelStudio({
             : { "content-type": "application/json", "x-anthropic-key": settings.anthropicKey },
         body: JSON.stringify({
           mode: "director",
-          prompt: deNova.current ? ordenConVoz(orden) : orden, // los videos de NOVA llevan narración salvo «sin voz»
+          prompt: conPistaDeDuracion(deNova.current ? ordenConVoz(orden) : orden), // los videos de NOVA llevan narración salvo «sin voz»
           estado: resumenProyecto(estado),
           catalogo: {
             estilos: MUSIC_STYLES.map((e) => ({ id: e.id, nombre: e.label })),
@@ -1496,7 +1497,9 @@ export default function ReelStudio({
       const mensaje = typeof data.mensaje === "string" ? data.mensaje : "";
       const validas = validarAcciones(data, catalogo).acciones;
       // En los videos de NOVA la narración va siempre (salvo «sin voz»), sale de lo pedido y no dura más que el video
-      const conLoPedido = conLimiteDeTomas(conTomasGuardadas(deNova.current ? guionDeNova(validas, orden) : validas, orden), orden);
+      duracionPedida.current = segundosPedidos(orden);
+      const conDuracion = conDuracionPedida(validas, orden); // antes del guion: la narración se mide contra el video ya completo
+      const conLoPedido = conLimiteDeTomas(conTomasGuardadas(deNova.current ? guionDeNova(conDuracion, orden) : conDuracion, orden), orden);
       // En los videos de NOVA no se planean más tomas con IA de las que le quedan a la cuenta
       const conSaldo = deNova.current ? conSaldoDeTomas(conLoPedido, cuenta?.usuario ? cuenta.saldo?.tomas_ia : undefined) : { acciones: conLoPedido, aviso: "" };
       let acciones = deNova.current ? conTomasSiSirven(conSaldo.acciones) : conSaldo.acciones;
@@ -1569,6 +1572,7 @@ export default function ReelStudio({
   // deNova: la última orden vino del chat de NOVA (por texto o por voz): lo que pase con ella se le avisa de vuelta
   const deNova = useRef(false);
   const tomasNoGeneradas = useRef(0); // tomas con IA pedidas para el video en curso que el servicio no pudo generar
+  const duracionPedida = useRef<number | null>(null); // los segundos que la persona dijo en su última orden («de minuto y medio»)
   const tomasGuardadasIds = useRef(new Set<string>()); // tomas con IA que entraron desde lo guardado (no se generaron para este video)
   const grabaParaNova = useRef(false); // el video que se está grabando lo pidió NOVA: al terminar se le entrega
   const faltaGrabar = useRef(false); // la última orden aplicada termina grabando el video
@@ -1748,7 +1752,9 @@ export default function ReelStudio({
           return `${c?.caption ?? ""}. ${c?.prompt ?? ""}. ${topic}`;
         };
         // Un video lleva máximo 8 tomas distintas (con más no se puede grabar): cuentan las que ya tiene en otros clips
-        const maxTomas = Math.max(0, MAX_TOMAS - tomasDistintas(clipsRef.current.filter((c) => !g.clipIds.includes(c.id))));
+        // Y si dijo cuánto debe durar: cada toma dura 5 s fijos, así que solo entran las que dejan llegar a esa duración
+        const porDuracion = g.soloTomas ? Infinity : tomasQueCaben(g.clipIds.length, duracionPedida.current);
+        const maxTomas = Math.min(porDuracion, Math.max(0, MAX_TOMAS - tomasDistintas(clipsRef.current.filter((c) => !g.clipIds.includes(c.id)))));
         const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, { maxTomas, ...(g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {}) });
         let puestas = 0;
         let danadas = 0; // imágenes guardadas que no se pudieron abrir
@@ -1802,6 +1808,9 @@ export default function ReelStudio({
           }
           puestas++;
         }
+        // Con duración pedida y tomas de 5 s en el video, las fotos se alargan para llegar a ella (hasta 15 s cada una)
+        const pedida = duracionPedida.current;
+        if (pedida && !g.soloTomas && clipsRef.current.some((c) => c.tipo === "toma" && c.trabajoId)) editar((c) => ajustarAVoz(c, pedida - CIERRE));
         if (danadas) void fetch(`/api/status?nova=imagen-danada&n=${danadas}`, { cache: "no-store" }).catch(() => {});
         // Por su cuenta (auto): si no hubo nada que sirviera, el video sigue como siempre y no se avisa
         if (!g.auto) {

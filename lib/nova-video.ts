@@ -3,9 +3,9 @@
 // una línea al final de su respuesta (como «CREAR IMAGEN:»). Quien cambia el video siempre es el Director.
 // Solo reglas, sin pantalla ni red, para poder probarlas.
 
-import { SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
+import { CIERRE, SEGUNDOS_TOMA, duracionClip, duracionTotal, presente } from "./linea-tiempo";
 import type { Clip } from "./linea-tiempo";
-import { MAX_CLIPS } from "./director";
+import { MAX_CLIPS, MAX_FOTO_DIRECTOR, MIN_FOTO_DIRECTOR, clipsPara } from "./director";
 import type { Accion, Estado, Pendiente } from "./director";
 import { MAX_ORDEN } from "./orden";
 import type { Hallazgo } from "./revision-video";
@@ -328,8 +328,10 @@ export function guardadoSegunLoDicho(dicho: string): "solo_tomas" | "tomas" | "i
 // llegar a la duración pedida (hasta el máximo de clips). Los textos en pantalla se reparten; lo demás se repite del más cercano.
 type Armar = Extract<Accion, { tipo: "armar" }>;
 export function alargarParaTomas(a: Armar): Armar {
-  const clips = Math.min(MAX_CLIPS, Math.max(a.clips, Math.ceil((a.clips * a.segundosPorFoto) / SEGUNDOS_TOMA)));
-  if (clips === a.clips) return a;
+  return conMasClips(a, Math.min(MAX_CLIPS, Math.max(a.clips, Math.ceil((a.clips * a.segundosPorFoto) / SEGUNDOS_TOMA))));
+}
+function conMasClips(a: Armar, clips: number): Armar {
+  if (clips <= a.clips) return a;
   const origen = (j: number) => Math.min(a.clips - 1, Math.floor((j * a.clips) / clips)); // de qué clip original sale el clip j
   const inicio = (i: number) => Math.floor((i * clips) / a.clips); // dónde cae el clip original i
   const repetir = (l: string[] | undefined) => (l ? Array.from({ length: clips }, (_, j) => l[origen(j)] ?? "") : undefined);
@@ -338,6 +340,49 @@ export function alargarParaTomas(a: Armar): Armar {
   const planos = repetir(a.planos);
   const movimientos = repetir(a.movimientos);
   return { ...a, clips, textos, imagenes: repetir(a.imagenes)!, ...(planos ? { planos } : {}), ...(movimientos ? { movimientos } : {}) };
+}
+
+// ---------- «Un video de un minuto y medio» ----------
+// (1 ene 2027: Hector pidió a NOVA un video de minuto y medio y salió de 23 s: el Director puso 4 clips y se llenaron de tomas de 5 s.)
+// La duración que la persona dijo, en segundos (entre 5 y 120), o null si no dijo ninguna.
+const NUMEROS: Record<string, number> = { un: 1, una: 1, uno: 1, dos: 2 };
+export function segundosPedidos(texto: string): number | null {
+  const t = sinAcentos(texto);
+  const acotar = (s: number) => Math.min(120, Math.max(5, Math.round(s)));
+  let m: RegExpExecArray | null;
+  if ((m = /\b(\d):([0-5]\d)\b/.exec(t))) return acotar(Number(m[1]) * 60 + Number(m[2]));
+  if (/\bmedio minuto\b/.test(t)) return 30;
+  if ((m = /\b(?:(\d{1,2}|un|una|uno|dos)\s+)?minutos?(\s+y\s+medio)?(?:\s+(?:y|con)\s+(\d{1,2})\s+segundos?)?\b/.exec(t))) {
+    // «minutos de NOVA», «minutos con NOVA»: no es la duración de un video
+    if (/^\s+(de|con)\s+nova\b/.test(t.slice(m.index + m[0].length))) return null;
+    const min = m[1] ? (NUMEROS[m[1]] ?? Number(m[1])) : 1;
+    return acotar(min * 60 + (m[2] ? 30 : 0) + (m[3] ? Number(m[3]) : 0));
+  }
+  if ((m = /\b(\d{1,3})\s*(?:s|seg|segs|segundos?)\b/.exec(t))) return acotar(Number(m[1]));
+  return null;
+}
+// Lo que se le agrega a la orden para el Director: la cuenta ya hecha, para que no la haga él
+export function conPistaDeDuracion(orden: string): string {
+  const s = segundosPedidos(orden);
+  if (!s) return orden;
+  return `${orden.trim()} (Duración pedida: ${s} segundos. Si armas el video usa "clips": ${clipsPara(s)} y un guion de unas ${Math.round(s * 2.3)} palabras.)`;
+}
+// Y si aun así armó menos clips de los que hacen falta, se completan (los textos se reparten; lo demás se repite del más cercano)
+export function conDuracionPedida(acciones: Accion[], orden: string): Accion[] {
+  const s = segundosPedidos(orden);
+  if (!s) return acciones;
+  return acciones.map((a) => {
+    if (a.tipo !== "armar" || a.soloTomas) return a;
+    const r = conMasClips(a, clipsPara(s));
+    const cada = Math.round(((s - CIERRE) / r.clips) * 10) / 10;
+    return { ...r, segundosPorFoto: Math.min(MAX_FOTO_DIRECTOR, Math.max(MIN_FOTO_DIRECTOR, cada)) };
+  });
+}
+// Cuántas tomas guardadas (5 s fijos cada una) caben en un video de esa duración sin que las fotos tengan que pasar de 12 s
+export function tomasQueCaben(clips: number, segundos: number | null): number {
+  if (!segundos || clips <= 0) return Infinity;
+  const FOTO_LARGA = 12;
+  return Math.max(0, Math.min(clips, Math.floor((FOTO_LARGA * clips - (segundos - CIERRE)) / (FOTO_LARGA - SEGUNDOS_TOMA))));
 }
 
 // Si la persona lo pidió así, el video se arma con lo que ya tiene guardado aunque el Director no lo haya marcado;

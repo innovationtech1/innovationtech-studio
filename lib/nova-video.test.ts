@@ -489,3 +489,34 @@ test("el video no planea más tomas con IA de las que quedan; sin saldo va con i
   assert.equal(conSaldoDeTomas([armar({})], undefined).aviso, ""); // sin cuenta a la vista: no se toca
   assert.equal(max(conSaldoDeTomas([armar({})], undefined)).tomasMax, undefined);
 });
+
+test("segundosPedidos: lo que la persona dijo que dure el video", async () => {
+  const { segundosPedidos, conPistaDeDuracion, conDuracionPedida, tomasQueCaben } = await import("./nova-video");
+  const casos: [string, number | null][] = [
+    ["un video aproximadamente de un minuto y medio", 90],
+    ["Es un video más o menos de 1 minuto y medio", 90],
+    ["hazme un video de un minuto", 60],
+    ["de dos minutos", 120],
+    ["de medio minuto", 30],
+    ["un video de 45 segundos de mi promo", 45],
+    ["que dure 1:30", 90],
+    ["de 1 minuto con 15 segundos", 75],
+    ["un video de 10 minutos", 120],
+    ["un video de las noticias de 2026", null],
+    ["me quedan 300 minutos de NOVA", null],
+  ];
+  for (const [texto, s] of casos) assert.equal(segundosPedidos(texto), s, texto);
+  assert.match(conPistaDeDuracion("video de noticias de un minuto y medio"), /Duración pedida: 90 segundos.*"clips": 11/);
+  assert.equal(conPistaDeDuracion("video de noticias"), "video de noticias");
+  // El Director armó 4 clips para un video de minuto y medio: se completan
+  const armar = { tipo: "armar" as const, tema: "noticias", clips: 4, segundosPorFoto: 8, textos: ["a", "b", "c", "d"], imagenes: ["1", "2", "3", "4"], cta: "", guion: "", conIa: false };
+  const [r] = conDuracionPedida([armar], "de un minuto y medio") as (typeof armar)[];
+  assert.equal(r.clips, 11);
+  assert.equal(r.imagenes.length, 11);
+  assert.ok(r.clips * r.segundosPorFoto >= 85 && r.clips * r.segundosPorFoto <= 90);
+  assert.deepEqual(conDuracionPedida([armar], "de noticias"), [armar]);
+  // Tomas de 5 s: en 90 s con 11 clips caben 6 sin que las fotos pasen de 12 s; sin duración pedida, sin tope
+  assert.equal(tomasQueCaben(11, 90), 6);
+  assert.equal(tomasQueCaben(4, 30), 3);
+  assert.equal(tomasQueCaben(11, null), Infinity);
+});
