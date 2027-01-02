@@ -1885,3 +1885,15 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 .conv-confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .conv-nota { margin: 0; }
 @media (min-width: 1280px) { .app.solo-nova .nova-dos > .chat-card .conv-lista { max-height: none; } }
+
+/* «Confirma tu correo» (app/account-screens.tsx): el paso de confirmar, dentro de Studio */
+.acct-confirmar { text-align: center; }
+.acct-confirmar .acct-sobre { display: inline-grid; place-items: center; width: 56px; height: 56px; margin: 6px auto 2px; border-radius: 18px; background: var(--console); box-shadow: inset 0 0 0 1px var(--line); color: #c9d3ea; }
+.acct-pasos { display: grid; gap: 8px; margin: 14px 0 6px; padding: 0; list-style: none; counter-reset: paso; text-align: left; }
+.acct-pasos li { counter-increment: paso; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 14px; }
+.acct-pasos li::before { content: counter(paso); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--console); color: var(--fog); font: 600 12px var(--body); }
+.acct-confirmar a.btn { text-decoration: none; justify-content: center; }
+.acct-esperando { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 0; color: var(--fog); font-size: 13px; }
+.acct-punto { width: 8px; height: 8px; border-radius: 99px; background: var(--signal); animation: acct-late 1.2s ease-in-out infinite; }
+@keyframes acct-late { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .acct-punto { animation: none; } }

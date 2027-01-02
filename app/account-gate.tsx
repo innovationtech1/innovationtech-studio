@@ -332,6 +332,23 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   let contenido: React.ReactNode;
   const conNegocio = cuenta && cuenta.usuario ? cuenta : null;
   // En Básico también: si quedaron personas o invitaciones de cuando era Pro, el dueño las puede quitar
+  // El aviso de la prueba se puede cerrar: no vuelve a salir en esta visita (la prueba sigue en «Planes»)
+  const [probarCerrado, setProbarCerrado] = useState(false);
+  useEffect(() => {
+    try {
+      setProbarCerrado(sessionStorage.getItem("its:probar-cerrado") === "1");
+    } catch {
+      /* sin almacenamiento: el aviso se muestra */
+    }
+  }, []);
+  const cerrarProbar = () => {
+    setProbarCerrado(true);
+    try {
+      sessionStorage.setItem("its:probar-cerrado", "1");
+    } catch {
+      /* igual queda cerrado en esta pantalla */
+    }
+  };
   // Dueño en el plan Gratis (sin pago pendiente) que no ha tenido su prueba: puede comprarla
   const puedeProbar =
     !!conNegocio && conNegocio.esDueno && conNegocio.efectivo.estado === "gratis" && !conNegocio.efectivo.debePago &&
@@ -364,7 +381,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
         {/* Dejó de pagar: sigue usando Studio en el plan Gratis y aquí puede volver a su plan */}
         {estado === "gratis" && conNegocio.efectivo.debePago && <PausaBanner onPagar={pagarReactivar} ocupado={pagando} sinPago />}
         {/* Plan Gratis sin haber tenido su prueba: se le ofrece la prueba de un solo pago */}
-        {puedeProbar && !marcadaAppPlay() && <ProbarBanner onProbar={() => setModal("planes")} />}
+        {puedeProbar && !probarCerrado && !marcadaAppPlay() && <ProbarBanner onProbar={() => setModal("planes")} onCerrar={cerrarProbar} />}
         {aviso80 && estado === "activo" && (
           <AvisoUsoBanner
             texto={textoAviso80(aviso80)}

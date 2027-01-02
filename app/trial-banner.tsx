@@ -86,7 +86,7 @@ export function PausaBanner({ onPagar, ocupado, sinPago }: { onPagar: () => void
 }
 
 // Plan Gratis sin prueba: invita a la prueba de un solo pago (en la app de Google Play no se ofrece comprar)
-export function ProbarBanner({ onProbar }: { onProbar: () => void }) {
+export function ProbarBanner({ onProbar, onCerrar }: { onProbar: () => void; onCerrar: () => void }) {
   useEspacioArriba();
   return (
     <div className="acct-aviso" role="status">
@@ -95,6 +95,9 @@ export function ProbarBanner({ onProbar }: { onProbar: () => void }) {
       </span>
       <button className="btn small" onClick={onProbar}>
         <span data-no-translate>{getLang() === "en" ? `Try it for $${PRUEBA_PRECIO}` : `Probar por $${PRUEBA_PRECIO}`}</span>
+      </button>
+      <button className="acct-cerrar-toast" onClick={onCerrar} title="Cerrar" aria-label="Cerrar">
+        <X size={16} aria-hidden />
       </button>
     </div>
   );

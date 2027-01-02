@@ -1,7 +1,9 @@
 "use client";
 
 import { barraDeVida } from "@/lib/barra-vida";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { bandejaDe } from "@/lib/abrir-correo";
+import { getLang } from "@/lib/i18n";
 import type { FilaPlan, TablasDePlanes } from "@/lib/planes-tabla";
 import { Check, LogOut, Mail, Shield, X } from "lucide-react";
 import type { CuentaConNegocio } from "./account-context";
@@ -369,6 +371,88 @@ export function CrearNegocio({ fb, onListo }: { fb: FB; onListo: () => Promise<v
 
   const valido = nombre.trim().length >= 1 && nombre.trim().length <= 80;
 
+  // Mientras espera la confirmación, Studio revisa solo (cada 4 segundos y al volver a esta pestaña): en cuanto
+  // la persona toca el enlace de su correo, la cuenta se crea sin que tenga que regresar a oprimir nada.
+  const crearRef = useRef(crear);
+  crearRef.current = crear;
+  const revisando = useRef(false);
+  useEffect(() => {
+    if (!verificar) return;
+    let vivo = true;
+    const revisar = async () => {
+      if (revisando.current || document.hidden) return;
+      revisando.current = true;
+      try {
+        if ((await fb.correoConfirmado()) && vivo) {
+          vivo = false;
+          await crearRef.current();
+        }
+      } catch {
+        /* sin internet un momento: se vuelve a intentar */
+      }
+      revisando.current = false;
+    };
+    const reloj = window.setInterval(revisar, 4000);
+    const alVolver = () => void revisar();
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alVolver);
+    return () => {
+      vivo = false;
+      window.clearInterval(reloj);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alVolver);
+    };
+  }, [verificar, fb]);
+
+  if (verificar) {
+    const correo = fb.correoActual();
+    const bandeja = bandejaDe(correo);
+    return (
+      <div className="acct-pantalla">
+        <div className="acct-caja acct-confirmar">
+          <Logo />
+          <span className="acct-sobre" aria-hidden>
+            <Mail size={26} />
+          </span>
+          <h2>Confirma tu correo</h2>
+          <p className="muted acct-pitch">
+            Te enviamos un enlace a <strong data-no-translate>{correo || "tu correo"}</strong>. Ábrelo y toca el enlace: esta pantalla sigue sola en cuanto lo confirmes.
+          </p>
+          <ol className="acct-pasos">
+            <li>Abre tu correo y busca el mensaje de Studio (revisa también Spam).</li>
+            <li>Toca el enlace del mensaje.</li>
+            <li>Vuelve aquí: tu cuenta se crea sola.</li>
+          </ol>
+          <div className="acct-acciones col">
+            {bandeja && (
+              <a className="btn" href={bandeja.url} target="_blank" rel="noopener noreferrer">
+                <Mail size={16} aria-hidden /> <span data-no-translate>{getLang() === "en" ? `Open ${bandeja.nombre}` : `Abrir ${bandeja.nombre}`}</span>
+              </a>
+            )}
+            <button className="btn ghost" disabled={ocupado} onClick={yaConfirme}>
+              <Check size={16} aria-hidden /> Ya confirmé mi correo
+            </button>
+            <button className="btn ghost" disabled={ocupado} onClick={reenviar}>
+              <Mail size={16} aria-hidden /> Reenviar correo
+            </button>
+          </div>
+          <p className="acct-esperando" role="status">
+            <span className="acct-punto" aria-hidden /> Esperando tu confirmación…
+          </p>
+          {reenvio && <div className={reenvio.ok ? "ok" : "error"}>{reenvio.texto}</div>}
+          <div className="acct-links">
+            <button className="acct-link" onClick={() => (setVerificar(false), setError(""))}>
+              Cambiar el nombre del negocio
+            </button>
+            <button className="acct-link" onClick={() => fb.salir()}>
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="acct-pantalla">
       <div className="acct-caja">
@@ -409,19 +493,6 @@ export function CrearNegocio({ fb, onListo }: { fb: FB; onListo: () => Promise<v
           </button>
         </form>
         {error && <div className="error">{error}</div>}
-        {verificar && (
-          <>
-            <div className="acct-acciones col">
-              <button className="btn ghost" disabled={ocupado || !acepta} onClick={yaConfirme}>
-                <Check size={16} aria-hidden /> Ya confirmé mi correo
-              </button>
-              <button className="btn ghost" disabled={ocupado} onClick={reenviar}>
-                <Mail size={16} aria-hidden /> Reenviar correo
-              </button>
-            </div>
-            {reenvio && <div className={reenvio.ok ? "ok" : "error"}>{reenvio.texto}</div>}
-          </>
-        )}
         <div className="acct-links">
           <button className="acct-link" onClick={() => fb.salir()}>
             Cerrar sesión
