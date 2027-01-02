@@ -1693,12 +1693,18 @@ export default function ReelStudio({
     setTimeout(() => aLaVista(tarjetaRevision.current), 50);
   };
 
+  // Los cambios rápidos ya elegidos y todavía no grabados en el video: sus botones quedan marcados
+  const [rapidosHechos, setRapidosHechos] = useState<string[]>([]);
+  const [filtroCambiado, setFiltroCambiado] = useState(false);
+  useEffect(() => setFiltroCambiado(false), [result]);
+  const mismoGrupo = (a: string, b: string) => CAMBIOS_RAPIDOS.some((g) => g.id !== "musica" && g.cambios.some((c) => c.id === a) && g.cambios.some((c) => c.id === b));
+  useEffect(() => setRapidosHechos([]), [result]); // al actualizar el video, ya quedaron dentro
   // El filtro de color se ve al actualizar el video (o en la vista previa)
   function ponerFiltro(id: IdFiltro) {
     if (busy || id === filtro) return;
     setFiltro(id);
     setError("");
-    setResultadoDir({ mensaje: tr(id === "ninguno" ? "Quité el filtro de color." : "Puse el filtro de color."), hecho: [tr("Toca «Actualizar mi video» para verlo.")], avisos: [] });
+    setFiltroCambiado(true);
   }
 
   // Un cambio rápido: la orden ya viene hecha, así que se aplica sin pasar por la IA. Si gasta algo (una voz), pregunta antes.
@@ -1711,9 +1717,15 @@ export default function ReelStudio({
     const r = aplicarAcciones({ clips: sobre, ajustes: ajustesActuales() }, c.acciones, catalogo, { voz: puedeVoz, ia: conCuenta });
     const mensaje = tr(c.hecho);
     const costo = textoCosto(costoDe(r.pendientes));
-    if (costo) setPropuesta({ r, mensaje, costo, sobre });
-    else confirmarOrden({ r, mensaje, sobre });
-    aLaVista(cajaDirector.current);
+    if (costo) {
+      // Gasta algo (una voz): la pregunta «¿Hacerlo?» está en la caja de abajo, y se lleva a la vista
+      setPropuesta({ r, mensaje, costo, sobre });
+      aLaVista(cajaDirector.current);
+      return;
+    }
+    confirmarOrden({ r, mensaje, sobre });
+    // Sin brincar de lugar: el botón queda marcado y abajo dice qué falta para verlo
+    setRapidosHechos((h) => [...h.filter((x) => !mismoGrupo(x, c.id)), c.id]);
   }
 
   function confirmarOrden(p: { r: Resultado; mensaje: string; sobre: Clip[] }) {
@@ -2604,7 +2616,7 @@ export default function ReelStudio({
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Creador de Reels</h2>
+        <h2>Mejorar mi video</h2>
         <button
           className="btn ghost small"
           disabled={!!busy || animando.length > 0}
@@ -2654,22 +2666,11 @@ export default function ReelStudio({
           Empezar nuevo
         </button>
       </div>
-      <p className="hint">Pídele el video a la IA o ármalo tú con tus fotos y videos. Se crea en tu navegador.</p>
+      <p className="hint">Aquí retocas un video ya hecho: filtros, transiciones, música, voz y más. Para hacer uno nuevo usa «Crear video con NOVA».</p>
       {!canRecord && (
         <div className="error">Este navegador no puede grabar video. Usa Chrome, Edge o Safari actualizados.</div>
       )}
 
-      <div ref={cajaDirector}>
-      <Director
-        sugerida={incomingTopic ?? null}
-        ocupado={!!busy}
-        cfHeaders={cfHeaders}
-        onEnviar={(o) => ((deNova.current = false), enviarOrden(o))}
-        confirmar={propuesta ? { texto: propuesta.costo, onSi: () => confirmarOrden(propuesta), onNo: () => setPropuesta(null) } : null}
-        resultado={resultadoDir}
-        onDeshacer={hayDeshacerOrden ? deshacerOrden : null}
-      />
-      </div>
 
       {/* Cambios rápidos: botones ya hechos para mejorar el video abierto, sin tener que saber qué pedir */}
       {clips.some(presente) && (
@@ -2694,7 +2695,8 @@ export default function ReelStudio({
               <span className="rapidos-nombre">{g.nombre}</span>
               <div className="guiado-chips">
                 {g.cambios.map((c) => (
-                  <button key={c.id} type="button" disabled={!!busy || !!propuesta} onClick={() => aplicarRapido(c)}>
+                  <button key={c.id} type="button" className={rapidosHechos.includes(c.id) ? "active" : ""} aria-pressed={rapidosHechos.includes(c.id)} disabled={!!busy || !!propuesta} onClick={() => aplicarRapido(c)}>
+                    {rapidosHechos.includes(c.id) && <span aria-hidden data-no-translate>✓ </span>}
                     {c.nombre}
                     {c.nota ? <span className="muted"> ({c.nota})</span> : null}
                   </button>
@@ -2702,6 +2704,11 @@ export default function ReelStudio({
               </div>
             </div>
           ))}
+          {(rapidosHechos.length > 0 || filtroCambiado) && (
+            <p className="notice" role="status" style={{ margin: 0 }}>
+              Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».
+            </p>
+          )}
           <div className="actions">
             <button type="button" className="btn" disabled={!!busy || animando.length > 0} onClick={() => void buildReel()}>
               <Clapperboard size={16} aria-hidden /> Actualizar mi video
@@ -2709,6 +2716,28 @@ export default function ReelStudio({
           </div>
         </div>
       )}
+
+      <div ref={cajaDirector}>
+        {(clips.some(presente) || propuesta || resultadoDir || incomingTopic) && (
+          <Director
+            sugerida={incomingTopic ?? null}
+            ocupado={!!busy}
+            cfHeaders={cfHeaders}
+            onEnviar={(o) => ((deNova.current = false), enviarOrden(o))}
+            confirmar={propuesta ? { texto: propuesta.costo, onSi: () => confirmarOrden(propuesta), onNo: () => setPropuesta(null) } : null}
+            resultado={resultadoDir}
+            onDeshacer={hayDeshacerOrden ? deshacerOrden : null}
+            {...(clips.some(presente)
+              ? {
+                  titulo: "¿Otro cambio? Pídelo con tus palabras",
+                  ayuda: "Escribe o dicta el cambio y la IA lo aplica a este video.",
+                  ejemplo: "Ej.: Pon el texto del clip 2 más grande",
+                  ejemplos: ["Cambia el texto del clip 1 por «Solo hoy»", "Quita el último clip", "Que el cierre diga «Visítanos»"],
+                }
+              : {})}
+          />
+        )}
+      </div>
 
       {tarjetaDeNova}
 
