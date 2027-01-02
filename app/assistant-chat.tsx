@@ -71,6 +71,8 @@ import type { Item } from "@/lib/types";
 import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
 import { minutosPorCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
+import MisConversaciones from "./mis-conversaciones";
+import { esDiasBorrado, sinVencidas, type DiasBorrado } from "@/lib/conversaciones";
 import { barrasDeUso, estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
 import { quedanDe } from "@/lib/secuencia-pantalla";
@@ -261,6 +263,14 @@ export default function AssistantChat({
   const [viendoFoto, setViendoFoto] = useState(false);
   const [avisoFoto, setAvisoFoto] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  // Borrado automático de «Mis conversaciones»: 0 = no borrar (así empieza). Lo elige la persona en esa pantalla.
+  const [diasGuardados, setDiasBorrado] = usePersistentState<number>("chat:borrar-dias", 0);
+  const diasBorrado: DiasBorrado = esDiasBorrado(diasGuardados) ? diasGuardados : 0;
+  useEffect(() => {
+    if (diasBorrado === 0) return;
+    setChats((all) => sinVencidas(all, diasBorrado, Date.now(), currentId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diasBorrado, chats.length]);
   const [speaking, setSpeaking] = useState<number | null>(null); // la respuesta que se está escuchando
   const [copied, setCopied] = useState<number | null>(null);
   const [picker, setPicker] = useState<number | null>(null);
@@ -1712,7 +1722,7 @@ export default function AssistantChat({
   const usoPlan = usoDelPlan(valorCuenta.activo && valorCuenta.cuenta && "limites" in valorCuenta.cuenta ? (valorCuenta.cuenta as Parameters<typeof usoDelPlan>[0]) : null);
   return (
     <div className={`nova-dos${panelVoz ? " con-panel" : ""}`}>
-    <section className="card chat-card" ref={sectionRef}>
+    <section className={`card chat-card${showHistory ? " viendo-historial" : ""}`} ref={sectionRef}>
       <div className="card-head nova-head">
         <div className="nova-id">
           <NovaAvatar estado={estadoNova} tamano={44} />
@@ -1846,28 +1856,19 @@ export default function AssistantChat({
       )}
 
       {showHistory && (
-        <div className="chat-history">
-          {chats.length === 0 && <p className="muted">Aún no tienes conversaciones guardadas.</p>}
-          {chats.map((c) => (
-            <div key={c.id} className={`chat-history-row ${c.id === currentId ? "active" : ""}`}>
-              <button onClick={() => (setCurrentId(c.id), setShowHistory(false), setError(""))}>
-                <strong>{c.title}</strong>
-                <span className="muted">{new Date(c.updated).toLocaleDateString(getLang() === "en" ? "en-US" : "es-MX", { day: "numeric", month: "short" })}</span>
-              </button>
-              <button
-                className="icon-only"
-                title="Borrar conversación"
-                aria-label="Borrar conversación"
-                onClick={() => {
-                  setChats((all) => all.filter((x) => x.id !== c.id));
-                  if (c.id === currentId) setCurrentId("");
-                }}
-              >
-                <Trash2 size={16} aria-hidden />
-              </button>
-            </div>
-          ))}
-        </div>
+        <MisConversaciones
+          chats={chats}
+          actual={currentId}
+          dias={diasBorrado}
+          onAbrir={(id) => (setCurrentId(id), setShowHistory(false), setError(""))}
+          onBorrar={(id) => {
+            setChats((all) => all.filter((x) => x.id !== id));
+            if (id === currentId) setCurrentId("");
+          }}
+          onBorrarTodas={() => (setChats([]), setCurrentId(""))}
+          onDias={setDiasBorrado}
+          onVolver={() => setShowHistory(false)}
+        />
       )}
 
       <div className="chat-list" ref={listRef} aria-live="polite">
