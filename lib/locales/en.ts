@@ -1096,6 +1096,7 @@ export const EN: Record<string, string> = {
   "Reactiva tu cuenta": "Reactivate your account",
   "Tu cuenta está en pausa.": "Your account is paused.",
   "Pagar para reactivar": "Pay to reactivate",
+  "En el plan Gratis puedes platicar con NOVA. Para crear videos e imágenes, toma la prueba o elige un plan.": "On the Free plan you can talk with NOVA. To create videos and images, take the trial or choose a plan.",
   "Te enviamos un enlace a": "We sent a link to",
   ". Ábrelo y toca el enlace: esta pantalla sigue sola en cuanto lo confirmes.": ". Open it and tap the link: this screen moves on by itself as soon as you confirm.",
   "Abre tu correo y busca el mensaje de Studio (revisa también Spam).": "Open your email and look for the message from Studio (check Spam too).",

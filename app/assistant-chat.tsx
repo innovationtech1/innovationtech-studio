@@ -72,6 +72,7 @@ import { puedeGrabarPantalla, useGrabadora } from "./usar-grabadora";
 import { minutosPorCobrar } from "@/lib/nova-minutos";
 import { nombreDeGrabacion, ordenDeGrabar, reloj, revisarSubida, tituloDeSubida, tituloDeGrabacion, type TipoGrabacion } from "@/lib/grabadora";
 import MisConversaciones from "./mis-conversaciones";
+import { avisoGratis } from "@/lib/gratis-aviso";
 import { esDiasBorrado, sinVencidas, type DiasBorrado } from "@/lib/conversaciones";
 import { barrasDeUso, estadoDelPanel, renglonesDeEstado, renglonesDeUso, usoDelPlan } from "@/lib/nova-panel";
 import { fichasDeInicio, pideAutoanalisis, resumenDeRevision, revisarNova, type Permiso } from "@/lib/nova-revision";
@@ -262,6 +263,7 @@ export default function AssistantChat({
   const [foto, setFoto] = useState<string | null>(null);
   const [viendoFoto, setViendoFoto] = useState(false);
   const [avisoFoto, setAvisoFoto] = useState("");
+  const [avisoPlan, setAvisoPlan] = useState(false); // en Gratis pidió crear algo: se ofrece ver los planes
   const [showHistory, setShowHistory] = useState(false);
   // Borrado automático de «Mis conversaciones»: 0 = no borrar (así empieza). Lo elige la persona en esa pantalla.
   const [diasGuardados, setDiasBorrado] = usePersistentState<number>("chat:borrar-dias", 0);
@@ -1054,6 +1056,16 @@ export default function AssistantChat({
   const geminiRespondio = useRef(false); // el cerebro en vivo ya contestó en esta visita
   const DESCANSO_GEMINI_MS = 5 * 60_000;
   // Deja escrito en la conversación lo que se dijo o se hizo en vivo; devuelve dónde quedó
+  // Plan Gratis (sin su propia cuenta de Cloudflare): pedir un video o una imagen no se queda en silencio.
+  // Se escribe el aviso en el chat, con el botón de planes, y NOVA recibe qué decir (lib/gratis-aviso.ts).
+  const gratisSin = (que: "video" | "imagen"): { error: string } | null => {
+    const c = valorCuenta.activo && valorCuenta.cuenta && "efectivo" in valorCuenta.cuenta ? valorCuenta.cuenta : null;
+    const aviso = c ? avisoGratis(c.efectivo?.plan, !!c.negocio?.iaPropia, que, c.negocio?.pruebaPagada !== undefined) : null;
+    if (!aviso) return null;
+    anotarLive({ role: "assistant", content: tr(aviso.enPantalla) });
+    setAvisoPlan(true);
+    return { error: aviso.paraNova };
+  };
   const anotarLive = (m: Msg): { id: string; lugar: number } => {
     geminiRespondio.current = true; // llegó algo de la plática en vivo: el cerebro nuevo está respondiendo
     const id = charla.current.id || newId();
@@ -1157,6 +1169,8 @@ export default function AssistantChat({
     if (nombre === "crear_imagen") {
       const prompt = typeof args.descripcion === "string" ? args.descripcion.trim() : "";
       if (!prompt) return { error: "Falta la descripción de la imagen." };
+      const sinPlan = gratisSin("imagen");
+      if (sinPlan) return sinPlan;
       const conLogo = args.con_logo === true && !!brand.logo;
       const imagen: ImagenChat = { estado: "creando", prompt, id: newId(), ...(conLogo ? { conLogo } : {}) };
       const { id, lugar } = anotarLive({ role: "assistant", content: tr("Va, la estoy creando."), imagen });
@@ -1172,6 +1186,8 @@ export default function AssistantChat({
     if (nombre === "crear_video") {
       const pedido = typeof args.pedido === "string" ? args.pedido.trim() : "";
       if (!pedido) return { error: "Falta decir de qué trata el video." };
+      const sinPlan = gratisSin("video");
+      if (sinPlan) return sinPlan;
       videoEnCurso.current = 2;
       // Manda lo que la persona dijo: si pidió sus tomas o imágenes guardadas, así va aunque NOVA lo haya resumido distinto
       const dicho = dichoPorPersona.current.filter((d) => Date.now() - d.t < 180_000).map((d) => d.texto).join(" ");
@@ -1869,6 +1885,18 @@ export default function AssistantChat({
           onDias={setDiasBorrado}
           onVolver={() => setShowHistory(false)}
         />
+      )}
+
+      {avisoPlan && (
+        <div className="acct-upsell chat-sin-plan" role="status">
+          <span>En el plan Gratis puedes platicar con NOVA. Para crear videos e imágenes, toma la prueba o elige un plan.</span>
+          <button className="btn small solo-web" onClick={() => (setAvisoPlan(false), valorCuenta.abrirPlanes())}>
+            Ver planes
+          </button>
+          <button className="acct-cerrar-toast" onClick={() => setAvisoPlan(false)} title="Cerrar" aria-label="Cerrar">
+            <X size={16} aria-hidden />
+          </button>
+        </div>
       )}
 
       <div className="chat-list" ref={listRef} aria-live="polite">
