@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { firestoreStore, type AccountStore, type PagoManual } from "./account-store";
 import { esCorreoAdmin, type Falla } from "./account-api";
 import { validarDatosActivar, type DatosActivar } from "./admin-api";
-import { estadoEfectivo, esPaquete, PAQUETES, quedaMargenParaTarjeta, type Negocio, type PaqueteId } from "./plans";
+import { estadoEfectivo, esPaquete, PAQUETES, quedaMargenParaTarjeta, type Negocio, type PaqueteId, PRUEBA_CENTAVOS } from "./plans";
 import { aplicarEvento, EVENTOS_STRIPE, idDe, LOOKUP_PAQUETES, LOOKUP_PLANES, referenciasDeEvento, SUSCRIPCION_VIVA } from "./stripe-events";
 import { SIN_CONFIGURAR, stripe, stripeConfigurado, stripeModoLive } from "./stripe-server";
 
@@ -559,6 +559,55 @@ export async function comprarPaquete(
     return { ok: true, url: sesion.url };
   } catch (e) {
     console.error("Stripe: no se pudo iniciar la compra del paquete:", mensaje(e));
+    return ERROR_STRIPE();
+  }
+}
+
+// «Probar por $4.99»: un solo pago con tarjeta que empieza la prueba Pro. No es suscripción: no se renueva
+// ni vuelve a cobrar. Solo para el dueño de una cuenta en el plan Gratis que no ha tenido su prueba.
+export async function comprarPrueba(
+  uid: string,
+  email: string,
+  origin: string,
+  deps: DepsStripe = {},
+): Promise<{ ok: true; url: string } | Falla> {
+  const store = deps.store ?? firestoreStore();
+  const ahora = deps.now ?? Date.now();
+  const live = deps.stripeLive ?? stripeModoLive();
+  const guardado = await negocioDelDueno(store, uid);
+  if (esFalla(guardado)) return guardado;
+  const negocio = vistaDelModo(guardado, live);
+  const cliente = clienteDe(deps);
+  if (!cliente) return NO_CONFIGURADO();
+  const efectivo = estadoEfectivo(guardado, ahora, { stripeLive: live });
+  if (guardado.pruebaPagada !== undefined) return falla(400, "Ya tuviste tu prueba. Elige un plan para seguir creando.");
+  if (efectivo.estado !== "gratis" || efectivo.debePago || guardado.origen) {
+    return falla(400, "La prueba es para cuentas nuevas en el plan Gratis.");
+  }
+  const cfg = await store.getConfig();
+  try {
+    const customer = negocio.stripe?.customerId;
+    const correo = email.trim();
+    const sesion = await cliente.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: { currency: "usd", unit_amount: PRUEBA_CENTAVOS, product_data: { name: "Prueba de InnovationTECH Studio (un solo pago)" } },
+        },
+      ],
+      invoice_creation: { enabled: true },
+      client_reference_id: negocio.id,
+      ...(customer ? { customer } : correo ? { customer_email: correo } : {}),
+      ...conImpuestos(cfg.impuestos, !!customer),
+      success_url: `${origin}/?prueba=ok`,
+      cancel_url: `${origin}/?prueba=cancelado`,
+      metadata: { negocioId: negocio.id, prueba: "1" },
+    });
+    if (!sesion.url) return ERROR_STRIPE();
+    return { ok: true, url: sesion.url };
+  } catch (e) {
+    console.error("Stripe: no se pudo iniciar el pago de la prueba:", mensaje(e));
     return ERROR_STRIPE();
   }
 }

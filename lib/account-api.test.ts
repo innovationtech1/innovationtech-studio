@@ -54,7 +54,7 @@ test("usuario nuevo: obtenerCuenta devuelve usuario null", async () => {
   assert.equal(r.esAdmin, false);
 });
 
-test("usuario nuevo crea negocio en prueba con pruebaHasta = ahora + 600000", async () => {
+test("usuario nuevo entra al plan Gratis: ya no hay prueba gratis (nace con la prueba vencida)", async () => {
   const store = memoryStore();
   const r = await crearCuenta("u9", "Nuevo@X.com", true, "  Mi Negocio  ", true, { store, now: AHORA });
   assert.equal(r.ok, true);
@@ -63,7 +63,8 @@ test("usuario nuevo crea negocio en prueba con pruebaHasta = ahora + 600000", as
   assert.equal(n?.estado, "prueba");
   assert.equal(n?.plan, "pro");
   assert.equal(n?.origen, null);
-  assert.equal(n?.pruebaHasta, AHORA + 600000);
+  assert.equal(n?.pruebaHasta, AHORA);
+  assert.equal(n?.pruebaPagada, undefined);
   assert.deepEqual(n?.miembros, ["u9"]);
   assert.equal((await store.getUsuario("u9"))?.rol, "dueno");
   assert.equal((await store.getUsuario("u9"))?.email, "nuevo@x.com");
@@ -255,7 +256,7 @@ test("sin invitación, un correo sin confirmar no crea negocio: VERIFICAR_CORREO
   assert.deepEqual(r, {
     ok: false,
     status: 403,
-    error: "Confirma tu correo para empezar tu prueba gratis. Te enviamos un enlace a tu correo.",
+    error: "Confirma tu correo para empezar. Te enviamos un enlace a tu correo.",
     codigo: "VERIFICAR_CORREO",
   });
   assert.equal(await store.getUsuario("u9"), null);
@@ -267,16 +268,15 @@ test("sin confirmar y con nombre inválido: primero se pide el nombre (400)", as
   assert.deepEqual(r, { ok: false, status: 400, error: "Escribe el nombre de tu negocio (máximo 80 caracteres)." });
 });
 
-test("después de confirmar el correo, la prueba empieza desde esa llamada", async () => {
+test("después de confirmar el correo, la cuenta se crea en el plan Gratis (sin prueba)", async () => {
   const store = memoryStore();
   await crearCuenta("u9", "a@x.com", false, "Mío", true, { store, now: AHORA });
   const despues = AHORA + 7 * MIN;
   const r = await crearCuenta("u9", "a@x.com", true, "Mío", true, { store, now: despues });
   assert.ok(r.ok);
-  const cfg = await store.getConfig();
   const n = await store.getNegocio((await store.getUsuario("u9"))!.negocioId);
   assert.equal(n?.estado, "prueba");
-  assert.equal(n?.pruebaHasta, despues + cfg.pruebaMinutos * 60000);
+  assert.equal(n?.pruebaHasta, despues);
 });
 
 test("quien ya tiene cuenta entra aunque su correo no esté confirmado", async () => {

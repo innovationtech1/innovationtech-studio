@@ -10,6 +10,7 @@ import {
   estadoEfectivo,
   inicioMesSiguienteChicago,
   mesChicago,
+  MES_GRATIS,
   pasarATarjetaDisponible,
   type Contador,
   type Efectivo,
@@ -96,6 +97,8 @@ export async function obtenerCuenta(
   const efectivo = estadoEfectivo(negocio, ahora, modo(deps));
   const plan = efectivo.plan;
   const uso = await store.getUso(negocio.id, mesChicago(ahora));
+  // En Gratis los minutos de NOVA son una sola vez (lib/plans.ts, mesDeUso): se leen de su cuenta aparte
+  if (plan === "gratis") uso.minutos_nova = (await store.getUso(negocio.id, MES_GRATIS)).minutos_nova;
   const esDueno = negocio.duenoUid === uid;
 
   const cuenta: EstadoCuenta = {
@@ -227,18 +230,17 @@ export async function crearCuenta(
   if (nombre.length < 1 || nombre.length > 80) {
     return falla(400, "Escribe el nombre de tu negocio (máximo 80 caracteres).");
   }
-  // La prueba gratis solo empieza con un correo confirmado (evita pruebas infinitas con correos inventados).
-  // La prueba cuenta desde aquí (cuando ya confirmó), no desde que se registró.
+  // La cuenta solo se crea con un correo confirmado (evita cuentas infinitas con correos inventados).
   if (!emailVerified) {
     return falla(
       403,
-      "Confirma tu correo para empezar tu prueba gratis. Te enviamos un enlace a tu correo.",
+      "Confirma tu correo para empezar. Te enviamos un enlace a tu correo.",
       "VERIFICAR_CORREO",
     );
   }
   if (aceptaTerminos !== true) return sinTerminos();
-  // Una sola prueba gratis por correo: quien borró su cuenta y vuelve empieza con la prueba ya vencida
-  const yaProbo = await store.tieneHuella(huellaCorreo(correo, deps.secretoHuella));
+  // Ya no hay prueba gratis (1 ene 2027): la cuenta nueva entra al plan Gratis y la prueba se paga una vez
+  // (lib/stripe-api.ts, comprarPrueba). Por eso nace con la prueba ya vencida.
   // Id fijo por persona: un doble clic no puede producir dos negocios
   const idNegocio = `n_${uid}`;
   await store.crearNegocio(
@@ -248,7 +250,7 @@ export async function crearCuenta(
     miembros: [uid],
     plan: "pro",
     estado: "prueba",
-    pruebaHasta: yaProbo ? ahora : ahora + cfg.pruebaMinutos * 60000, // siempre: sin esto la prueba no vencería nunca
+    pruebaHasta: ahora, // siempre: sin esto la prueba no vencería nunca
     origen: null,
     creado: ahora,
     actualizado: ahora,

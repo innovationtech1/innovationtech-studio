@@ -155,7 +155,7 @@ function Lista() {
       </section>
 
       <section className="adm-tarjeta">
-        <h2>Prueba gratis</h2>
+        <h2>Prueba (un solo pago)</h2>
         <PruebaGratis />
       </section>
       <section className="adm-tarjeta">
@@ -492,7 +492,7 @@ function PruebaGratis() {
         Cuánto tiempo puede usar Studio una cuenta nueva antes de necesitar un plan. Solo cambia para las cuentas que se creen desde ahora.
       </p>
       <label className="adm-prueba">
-        Duración de la prueba gratis
+        Duración de la prueba
         <select value={dias ?? ""} disabled={ocupado} onChange={(e) => void cambiar(Number(e.target.value))}>
           {dias === null && <option value="">Sin elegir (hoy dura unos minutos)</option>}
           {DIAS_PRUEBA.map((d) => (

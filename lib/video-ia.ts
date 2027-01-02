@@ -179,7 +179,7 @@ function fotoDelNegocio(imagenKey: string, negocioId: string): string | null {
   return m && m[1] === negocioId ? m[2] : null;
 }
 // Las fotos de demo/ son de la prueba gratis y R2 las borra a los 30 días: un plan de pago las sube de nuevo.
-const FOTO_DE_PRUEBA = "Esa foto se subió durante tu prueba gratis. Súbela de nuevo.";
+const FOTO_DE_PRUEBA = "Esa foto se subió durante tu prueba. Súbela de nuevo.";
 
 // descripcion: qué muestra la foto (tema, texto y descripción de la imagen), para poder elegir esta toma después por su contenido
 type TomaPedida = { imagenKey: string; movimiento: string; variacion: number; descripcion?: string };

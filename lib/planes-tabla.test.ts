@@ -9,7 +9,7 @@ const fila = (t: ReturnType<typeof tablasDePlanes>["nova"], inicio: string) => t
 test("tablas de planes: lo que incluye NOVA sale de la configuración", () => {
   const t = tablasDePlanes(DEFAULT_CONFIG);
   assert.deepEqual(t.precios, { basico: 19, pro: 39 });
-  assert.deepEqual(fila(t.nova, "NOVA en vivo"), { nombre: "NOVA en vivo (voz y cámara): minutos al mes", prueba: "15", gratis: "5", basico: "60", pro: "300" });
+  assert.deepEqual(fila(t.nova, "NOVA en vivo"), { nombre: "NOVA en vivo (voz y cámara): minutos al mes (en Gratis, una sola vez)", prueba: "15", gratis: "5", basico: "60", pro: "300" });
   assert.deepEqual(fila(t.nova, "NOVA por escrito"), { nombre: "NOVA por escrito: mensajes y textos al mes", prueba: "100", gratis: "Con tu cuenta", basico: "1,000", pro: "3,000" });
   // Básico no trae reels ni voz en off; las tomas, solo con paquete
   assert.equal(fila(t.nova, "Videos que NOVA").basico, "—");
@@ -47,8 +47,10 @@ test("tablas de planes: si cambia la configuración, cambia la tabla", () => {
 
 test("NOVA sabe los planes: el manual trae la parte de planes cuando se pregunta por ellos", () => {
   const texto = textoDePlanes(DEFAULT_CONFIG);
-  assert.match(texto, /NOVA en vivo \(voz y cámara\): minutos al mes: Prueba gratis 15 · Gratis 5 · Básico 60 · Pro 300/);
+  assert.match(texto, /NOVA en vivo \(voz y cámara\): minutos al mes \(en Gratis, una sola vez\): Prueba 15 · Gratis 5 · Básico 60 · Pro 300/);
   assert.match(texto, /Al terminar la prueba la cuenta pasa sola al plan Gratis: no se bloquea/);
+  assert.match(texto, /Prueba de \$4\.99 en un solo pago que no se renueva/);
+  assert.match(texto, /Ya no hay prueba gratis/);
   for (const p of ["¿qué incluye el plan Pro?", "cuánto cuesta el básico", "¿cuántos minutos tengo con NOVA?", "what plans do you have?"]) {
     const partes = partesPara({ pregunta: p });
     assert.ok(partes !== "todo" && partes.includes("planes"), p);

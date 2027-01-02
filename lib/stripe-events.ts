@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { esPaquete, sumarSaldo, SUSCRIPCION_VIVA, type CambiosNegocio, type Negocio, type PaqueteId, type PlanesConfig } from "./plans";
+import { esPaquete, PRUEBA_CENTAVOS, sumarSaldo, SUSCRIPCION_VIVA, type CambiosNegocio, type Negocio, type PaqueteId, type PlanesConfig } from "./plans";
 
 // Qué le pasa a un negocio cuando llega un aviso (evento) de Stripe.
 // Todo aquí es "puro": no lee ni guarda nada, solo calcula. Así se puede probar sin Stripe.
@@ -100,6 +100,7 @@ function pagoDePaquete(
   // Un "completed" sin pagar todavía (pago diferido) es normal: llega el aviso de pago exitoso después
   if (!asincrono && ses.payment_status !== "paid") return null;
 
+  if (ses.metadata?.prueba !== undefined) return pagoDePrueba(evento, ses, negocio, cfg);
   const paquete = ses.metadata?.paquete;
   // Sin paquete en metadata no es nuestro (p. ej. otra app con la misma cuenta de Stripe): nada que anotar
   if (paquete === undefined) return null;
@@ -120,6 +121,27 @@ function pagoDePaquete(
     return noSeAcredita(`no coincide con el precio del paquete ${paquete}`);
   }
   return { paquetes: sumarSaldo(negocio.paquetes, config.contenido, 1) };
+}
+
+// La prueba de Studio pagada (un solo pago de $4.99): empieza la prueba Pro desde el momento del pago.
+// Una sola por cuenta, y nunca sobre un plan ya contratado.
+function pagoDePrueba(evento: Stripe.Event, ses: Stripe.Checkout.Session, negocio: Negocio, cfg: PlanesConfig): Partial<Negocio> | null {
+  const noEmpieza = (motivo: string) => {
+    console.error(
+      `Stripe: el pago ${ses.id} de la prueba (negocio ${negocio.id}) ${motivo}; la prueba no empieza. ` +
+        "Si se cobró, dale la prueba a mano en /admin o devuelve el cobro en Stripe.",
+    );
+    return null;
+  };
+  if (ses.metadata?.negocioId !== negocio.id) {
+    return noEmpieza(`dice ser del negocio ${String(ses.metadata?.negocioId ?? "ninguno").slice(0, 60)}, no de este`);
+  }
+  // Sin impuestos en la comparación: el precio de la prueba es fijo y el impuesto (si lo hay) va aparte
+  if (ses.amount_subtotal !== PRUEBA_CENTAVOS || ses.currency !== "usd") return noEmpieza("no coincide con el precio de la prueba");
+  if (negocio.pruebaPagada !== undefined) return noEmpieza("llegó cuando la cuenta ya había tenido su prueba pagada");
+  if (negocio.origen) return noEmpieza("llegó cuando la cuenta ya tiene un plan contratado");
+  const cuando = evento.created * 1000;
+  return { estado: "prueba", plan: "pro", pruebaHasta: cuando + cfg.pruebaMinutos * 60000, pruebaPagada: cuando };
 }
 
 // Calcula los cambios del negocio para un aviso. Devuelve null si no hay que cambiar nada.

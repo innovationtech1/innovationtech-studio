@@ -130,6 +130,8 @@ export type Negocio = {
   estado: "prueba" | "activo" | "pausado";
   // La pausó el administrador a mano (no Stripe por falta de pago): esa pausa sí bloquea la cuenta
   pausadoPorAdmin?: boolean;
+  // Cuándo pagó la prueba de $4.99 (ms). Es un solo pago y una sola prueba por cuenta.
+  pruebaPagada?: number;
   pruebaHasta?: number;
   origen: "stripe" | "manual" | null;
   pagadoHasta?: number;
@@ -336,6 +338,17 @@ export function sumarSaldo(saldo: Saldo | undefined, mas: Saldo, signo: 1 | -1):
 }
 
 // Mes de los contadores (AAAA-MM) en la hora de Chicago.
+// La prueba de Studio se paga una sola vez (1 ene 2027, decisión de Hector: ya no hay prueba gratis).
+export const PRUEBA_CENTAVOS = 499;
+export const PRUEBA_PRECIO = "4.99";
+
+// Los minutos de NOVA en vivo del plan Gratis son una sola vez, no cada mes: se cuentan en un «mes» fijo
+// que nunca se reinicia. Todo lo demás se cuenta por mes de Texas.
+export const MES_GRATIS = "gratis";
+export function mesDeUso(plan: Plan, contador: Contador, ahora: number): string {
+  return plan === "gratis" && contador === "minutos_nova" ? MES_GRATIS : mesChicago(ahora);
+}
+
 export function mesChicago(ahora: number): string {
   return diaChicago(ahora).slice(0, 7);
 }

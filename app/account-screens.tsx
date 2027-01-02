@@ -8,7 +8,7 @@ import type { CuentaConNegocio } from "./account-context";
 import { mensajeAuth, mensajeReenvio, REENVIO_OK } from "@/lib/auth-mensajes";
 import { textoPaquete } from "@/lib/aviso-uso";
 import { confirmacionCambio, confirmacionPasarATarjeta, type DatosCambio } from "@/lib/confirmar-plan";
-import type { PaqueteId } from "@/lib/plans";
+import { PRUEBA_PRECIO, type PaqueteId } from "@/lib/plans";
 import { TEXTO_SIN_PLAN_PLAY, TITULO_SIN_PLAN_PLAY } from "@/lib/prueba-gratis";
 import type { PersonaEquipo } from "@/lib/account-api";
 import { CloudflareCuenta } from "./setup-wizard";
@@ -374,7 +374,7 @@ export function CrearNegocio({ fb, onListo }: { fb: FB; onListo: () => Promise<v
       <div className="acct-caja">
         <Logo />
         <h2>Crea tu negocio</h2>
-        <p className="muted acct-pitch">Empieza con una prueba Pro gratis, sin tarjeta.</p>
+        <p className="muted acct-pitch">Empieza gratis, sin tarjeta: platica con NOVA y conoce Studio.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -439,8 +439,16 @@ const INCLUYE_GRATIS = [
   "Editor de imágenes y editor de video",
   "Tu galería en este dispositivo y la cámara",
   "IA con tu propia cuenta de Cloudflare: textos, imágenes, voz y subtítulos",
-  "5 minutos de NOVA en vivo al mes",
+  "5 minutos de NOVA en vivo para conocerla (una sola vez)",
   "1 persona",
+];
+// La prueba de Studio: un solo pago, sin renovación (lib/stripe-api.ts, comprarPrueba)
+const INCLUYE_PRUEBA = [
+  "Todo Studio para que lo pruebes",
+  "15 minutos de NOVA en vivo",
+  "30 imágenes y 15 voces",
+  "2 tomas de video con IA",
+  "Un solo pago: no se renueva ni se vuelve a cobrar",
 ];
 const INCLUYE_BASICO = [
   "Textos y asistente",
@@ -467,7 +475,10 @@ export function ElegirPlan({
   onSalir,
   titulo = "Elige tu plan",
   texto = "Tu prueba terminó. Elige un plan para seguir creando.",
+  prueba,
 }: {
+  // La cuenta todavía puede comprar su prueba de un solo pago
+  prueba?: boolean;
   precios: { basico: number; pro: number };
   // Para saber si ya paga con tarjeta: entonces el cambio se cobra al momento y se pide confirmar
   cuenta?: DatosCambio;
@@ -478,8 +489,18 @@ export function ElegirPlan({
 }) {
   // Sin `cuenta` y con «Cerrar sesión»: es la pantalla que tapa la app cuando no hay plan
   const sinPlan = !cuenta && !!onSalir;
-  const [ocupado, setOcupado] = useState<"" | "basico" | "pro">("");
+  const [ocupado, setOcupado] = useState<"" | "basico" | "pro" | "prueba">("");
   const [error, setError] = useState("");
+
+  async function probar() {
+    setOcupado("prueba");
+    setError("");
+    const fue = await irAStripe("/api/stripe/prueba", {});
+    if (fue !== true) {
+      setError(fue);
+      setOcupado("");
+    }
+  }
   const [pregunta, setPregunta] = useState<{ plan: "basico" | "pro"; mensaje: string; boton: string } | null>(null);
 
   async function ir(plan: "basico" | "pro") {
@@ -534,6 +555,13 @@ export function ElegirPlan({
                 </p>
               </PlanCard>
             )}
+            {prueba && (
+              <PlanCard nombre="Prueba" precio={PRUEBA_PRECIO} unidad=" un solo pago" incluye={INCLUYE_PRUEBA}>
+                <button className="btn ghost acct-ancho" disabled={!!ocupado} onClick={() => void probar()}>
+                  {ocupado === "prueba" ? "Abriendo…" : `Probar por $${PRUEBA_PRECIO}`}
+                </button>
+              </PlanCard>
+            )}
             <PlanCard nombre="Básico" precio={precios.basico} incluye={INCLUYE_BASICO}>
               <button className="btn ghost acct-ancho" disabled={!!ocupado} onClick={() => elegir("basico")}>
                 {ocupado === "basico" ? "Abriendo…" : "Elegir Básico"}
@@ -576,12 +604,14 @@ function PlanCard({
   precio,
   incluye,
   destacado,
+  unidad = "/mes",
   children,
 }: {
   nombre: string;
-  precio: number;
+  precio: number | string;
   incluye: string[];
   destacado?: boolean;
+  unidad?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -589,7 +619,7 @@ function PlanCard({
       <h3>{nombre}</h3>
       <p className="acct-precio">
         <strong data-no-translate>${precio}</strong>
-        <span>/mes</span>
+        <span>{unidad}</span>
       </p>
       <ul>
         {incluye.map((t) => (
@@ -607,7 +637,7 @@ function PlanCard({
 
 // La tabla sale de la configuración de planes (lib/planes-tabla.ts): es la misma que conoce NOVA
 function TablaDePlan({ titulo, filas, plan }: { titulo: string; filas: FilaPlan[]; plan: string | null }) {
-  const columnas: ["prueba" | "gratis" | "basico" | "pro", string][] = [["prueba", "Prueba gratis"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"]];
+  const columnas: ["prueba" | "gratis" | "basico" | "pro", string][] = [["prueba", "Prueba"], ["gratis", "Gratis"], ["basico", "Básico"], ["pro", "Pro"]];
   return (
     <div className="planes-tabla-caja">
       <table className="planes-tabla">
@@ -652,7 +682,7 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
         <p className="muted acct-pitch">Esto es lo que incluye cada plan. Tu plan actual va resaltado.</p>
         <div className="planes-precios solo-web">
           <p>
-            <span>Prueba gratis</span> <b data-no-translate>$0</b>
+            <span>Prueba</span> <b data-no-translate>${PRUEBA_PRECIO}</b> <span>un solo pago</span>
           </p>
           <p>
             <span>Gratis</span> <b data-no-translate>$0</b>
@@ -670,7 +700,7 @@ export function TablaPlanes({ tablas, plan, onCerrar, onElegir }: { tablas: Tabl
           Los minutos de NOVA en vivo se gastan solo mientras hablas con ella por voz; en pausa no corren y escribirle cuenta como mensaje. Todo se reinicia el día 1 de cada mes.
         </p>
         <p className="muted small">
-          Al terminar la prueba, tu cuenta pasa sola al plan Gratis: no se bloquea y no se cobra nada. «Con tu cuenta» quiere decir que esa función trabaja con tu propia cuenta de Cloudflare, que conectas en Mi cuenta.
+          La prueba es un solo pago: no se renueva ni se vuelve a cobrar. Al terminar, tu cuenta pasa sola al plan Gratis y no se bloquea. Los minutos de NOVA del plan Gratis son una sola vez. «Con tu cuenta» quiere decir que esa función trabaja con tu propia cuenta de Cloudflare, que conectas en Mi cuenta.
         </p>
         {onElegir && (
           <button className="btn solo-web" onClick={onElegir}>
@@ -782,7 +812,7 @@ function BorrarCuenta({
             <li>Se borra tu negocio en Studio: tu plan, tu saldo de paquetes y tus tomas de video con IA.</li>
             {conTarjeta && <li>Tu suscripción se cancela ahora mismo y no se te vuelve a cobrar. El tiempo que ya pagaste se pierde.</li>}
             {otros > 0 && <li>{otros === 1 ? "La otra persona de tu equipo pierde el acceso." : `Las otras ${otros} personas de tu equipo pierden el acceso.`}</li>}
-            <li>Si vuelves a registrarte con este correo, ya no tendrás prueba gratis.</li>
+            <li>Si vuelves a registrarte con este correo, empiezas de nuevo en el plan Gratis.</li>
             <li>Conservamos solo los registros de pagos que la ley pide guardar.</li>
           </ul>
         ) : (

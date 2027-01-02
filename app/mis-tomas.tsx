@@ -99,7 +99,7 @@ export default function MisTomas({ visible, onGuardar }: { visible: boolean; onG
       {tomas && tomas.length === 0 && <div className="notice">Aún no tienes tomas con IA. Cuando animes una foto, aparecerá aquí.</div>}
       {vencidas > 0 && (
         <p className="muted" style={{ fontSize: 13 }}>
-          Tomas de la prueba gratis que ya vencieron (se borran a los 30 días): {vencidas}
+          Tomas de la prueba que ya vencieron (se borran a los 30 días): {vencidas}
         </p>
       )}
 
@@ -124,7 +124,7 @@ export default function MisTomas({ visible, onGuardar }: { visible: boolean; onG
               </div>
               {t.vence && (
                 <span className="muted" style={{ fontSize: 11, padding: "0 8px 6px" }}>
-                  Prueba gratis: se borra el {fechaCorta(t.vence)}
+                  Prueba: se borra el {fechaCorta(t.vence)}
                 </span>
               )}
             </div>
