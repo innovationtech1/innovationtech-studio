@@ -44,5 +44,13 @@ export function nombreDeRespaldo(e: ElementoRespaldo, mime = e.mime ?? ""): stri
   return `innovationtech-${e.kind}${marca}.${EXT[e.kind](mime)}`;
 }
 
+// Cuánto lleva TODO el respaldo, de 0 a 100: los archivos ya subidos más lo que lleva el actual. (Antes se mostraba
+// el porcentaje del archivo en curso: los archivos chicos suben de un jalón y se veía siempre en 0.)
+export function avanceGeneral(hechos: number, total: number, pct: number): number {
+  if (!(total > 0)) return 0;
+  const delActual = hechos < total ? Math.max(0, Math.min(100, pct)) / 100 : 0;
+  return Math.max(0, Math.min(100, Math.floor(((Math.min(hechos, total) + delActual) * 100) / total)));
+}
+
 // Lo que dice el botón y el aviso mientras sube
-export const textoAvance = (hechos: number, total: number, pct: number): string => `${Math.min(hechos + 1, total)} / ${total} · ${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+export const textoAvance = (hechos: number, total: number, pct: number): string => `${Math.min(hechos + 1, total)} / ${total} · ${avanceGeneral(hechos, total, pct)}%`;

@@ -1919,3 +1919,9 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
   .app.solo-nova:not(.sin-barra) .nova-arriba, .app.solo-nova:not(.sin-barra) .nova-arriba > .nova-dos { margin: 0; gap: 0; }
   .app.solo-nova:not(.sin-barra) .solo-nova-barra > .btn:not([aria-haspopup="menu"]) { display: none; }
 }
+
+/* Respaldo en Drive: barra de avance de todo el respaldo */
+.respaldo-drive > .btn { position: relative; overflow: hidden; }
+.respaldo-drive > .btn:disabled:has(.respaldo-barra) { opacity: 1; padding-bottom: 12px; }
+.respaldo-barra { position: absolute; left: 10px; right: 10px; bottom: 5px; display: block; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.respaldo-barra > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.4s ease; }
