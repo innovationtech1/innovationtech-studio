@@ -2,7 +2,14 @@
 // desde este aparato. Aquí va solo la lógica (qué falta, con qué nombre y qué queda anotado); la pantalla está en
 // app/respaldo-drive.tsx. Lo ya respaldado se anota por id en el aparato, para no subirlo dos veces.
 
-export type ElementoRespaldo = { id?: string; kind: "imagen" | "video" | "voz" | "pantalla"; date: string; mime?: string };
+// «toma»: una toma con IA suelta (vive en la nube de Studio, no en la Galería del aparato)
+export type ElementoRespaldo = { id?: string; kind: "imagen" | "video" | "voz" | "pantalla" | "toma"; date: string; mime?: string };
+
+// Las tomas con IA de la cuenta, listas para respaldarse junto con la Galería. Su id lleva «toma:» para no
+// confundirse con los de la Galería al anotar lo ya subido.
+export function tomasParaRespaldo(tomas: { id: string; fecha: number; clipUrl: string }[]): { id: string; kind: "toma"; date: string; url: string }[] {
+  return tomas.filter((t) => t.id && t.clipUrl).map((t) => ({ id: `toma:${t.id}`, kind: "toma" as const, date: new Date(t.fecha || 0).toISOString(), url: t.clipUrl }));
+}
 
 export const CLAVE_RESPALDO = "drive:respaldados";
 export const MAX_ANOTADOS = 3000; // ids que se recuerdan; al pasar de ahí se olvidan los más viejos
@@ -33,6 +40,7 @@ const EXT: Record<ElementoRespaldo["kind"], (mime: string) => string> = {
   video: (m) => (m.includes("webm") ? "webm" : "mp4"),
   pantalla: (m) => (m.includes("webm") ? "webm" : "mp4"),
   voz: (m) => (m.includes("mp4") ? "m4a" : "webm"),
+  toma: (m) => (m.includes("webm") ? "webm" : "mp4"),
 };
 
 // El nombre en Drive lleva la fecha y la hora, para que no queden veinte archivos llamados igual:
@@ -41,7 +49,7 @@ export function nombreDeRespaldo(e: ElementoRespaldo, mime = e.mime ?? ""): stri
   const d = new Date(e.date);
   const dos = (n: number) => String(n).padStart(2, "0");
   const marca = Number.isNaN(d.getTime()) ? "" : `-${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}`;
-  return `innovationtech-${e.kind}${marca}.${EXT[e.kind](mime)}`;
+  return `innovationtech-${e.kind === "toma" ? "toma-ia" : e.kind}${marca}.${EXT[e.kind](mime)}`;
 }
 
 // Cuánto lleva TODO el respaldo, de 0 a 100: los archivos ya subidos más lo que lleva el actual. (Antes se mostraba

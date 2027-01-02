@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anotar, leerAnotados, MAX_ANOTADOS, nombreDeRespaldo, pendientes, textoAvance, avanceGeneral } from "./respaldo-drive";
+import { anotar, leerAnotados, MAX_ANOTADOS, nombreDeRespaldo, pendientes, textoAvance, avanceGeneral, tomasParaRespaldo } from "./respaldo-drive";
 
 test("leerAnotados tolera basura y anotar no repite ni crece sin fin", () => {
   assert.deepEqual(leerAnotados(null), []);
@@ -44,4 +44,15 @@ test("textoAvance", () => {
   assert.equal(textoAvance(49, 155, 0), "50 / 155 · 31%");
   assert.equal(textoAvance(12, 12, 140), "12 / 12 · 100%");
   assert.equal(avanceGeneral(0, 0, 50), 0);
+});
+
+test("tomas con IA en el respaldo: su id lleva «toma:», se nombran toma-ia y las que no tienen clip no entran", () => {
+  const fecha = new Date(2026, 11, 17, 21, 30).getTime();
+  const t = tomasParaRespaldo([{ id: "a1", fecha, clipUrl: "https://x/clip.mp4" }, { id: "b2", fecha, clipUrl: "" }]);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].id, "toma:a1");
+  assert.equal(t[0].url, "https://x/clip.mp4");
+  assert.equal(nombreDeRespaldo(t[0], "video/mp4"), "innovationtech-toma-ia-2026-12-17-2130.mp4");
+  // ya anotada: no se vuelve a subir
+  assert.deepEqual(pendientes(t, ["toma:a1"]), []);
 });
