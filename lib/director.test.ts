@@ -462,7 +462,7 @@ const instr = (extra: Partial<Parameters<typeof instruccionesDirector>[0]> = {})
 
 test("instrucciones: nombran todo el catálogo y las reglas de costo", () => {
   const { system } = instr();
-  assert.equal(TIPOS_DE_ACCION.length, 23);
+  assert.equal(TIPOS_DE_ACCION.length, 24);
   for (const t of TIPOS_DE_ACCION) assert.ok(system.includes(`"${t}"`), `falta ${t}`);
   assert.match(system, /Responde SOLO con un objeto JSON/);
   assert.ok(system.includes("pop") && system.includes("lofi") && system.includes("es-selena"));

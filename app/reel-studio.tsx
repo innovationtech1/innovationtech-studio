@@ -1438,6 +1438,7 @@ export default function ReelStudio({
     vozId: voiceId,
     hayVoz: !!voice,
     subtitulos: subtitlesOn,
+    filtro,
     musica: musicOn,
     estilo: musicStyle,
     volumen: musicVolume,
@@ -1450,6 +1451,7 @@ export default function ReelStudio({
     setScript(a.guion);
     setVoiceId(a.vozId);
     setSubtitlesOn(a.subtitulos);
+    if (a.filtro && a.filtro !== filtro) setFiltro(a.filtro);
     setMusicOn(a.musica);
     setMusicVolume(a.volumen);
     if (a.estilo !== musicStyle) {
