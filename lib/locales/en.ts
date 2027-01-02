@@ -2368,6 +2368,14 @@ export const EN: Record<string, string> = {
   "Quité el filtro de color.": "I removed the colour filter.",
   "Puse el filtro de color.": "I applied the colour filter.",
   "Toca «Actualizar mi video» para verlo.": "Tap “Update my video” to see it.",
+  "Aquí retocas un video ya hecho: filtros, transiciones, música, voz y más. Para hacer uno nuevo usa «Crear video con NOVA».": "Here you retouch a finished video: filters, transitions, music, voice and more. To make a new one use “Create video with NOVA”.",
+  "¿Otro cambio? Pídelo con tus palabras": "Another change? Ask in your own words",
+  "Escribe o dicta el cambio y la IA lo aplica a este video.": "Type or dictate the change and the AI applies it to this video.",
+  "Ej.: Pon el texto del clip 2 más grande": "E.g.: Make the text on clip 2 bigger",
+  "Cambia el texto del clip 1 por «Solo hoy»": "Change the text on clip 1 to “Today only”",
+  "Quita el último clip": "Remove the last clip",
+  "Que el cierre diga «Visítanos»": "Make the ending say “Visit us”",
+  "Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».": "Done, it's noted. You'll see the changes when you tap “Update my video”.",
 };
 
 // Textos con números u otras partes que cambian
