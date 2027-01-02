@@ -1694,11 +1694,13 @@ export default function ReelStudio({
   };
 
   // Los cambios rápidos ya elegidos y todavía no grabados en el video: sus botones quedan marcados
-  const [rapidosHechos, setRapidosHechos] = useState<string[]>([]);
+  // Se guardan con el video: al actualizarlo siguen marcados, para que se vea cómo quedó configurado
+  const [rapidosHechos, setRapidosHechos] = usePersistentState<string[]>("reel:rapidos", []);
+  const [rapidosPendientes, setRapidosPendientes] = useState(false);
   const [filtroCambiado, setFiltroCambiado] = useState(false);
   useEffect(() => setFiltroCambiado(false), [result]);
   const mismoGrupo = (a: string, b: string) => CAMBIOS_RAPIDOS.some((g) => g.id !== "musica" && g.cambios.some((c) => c.id === a) && g.cambios.some((c) => c.id === b));
-  useEffect(() => setRapidosHechos([]), [result]); // al actualizar el video, ya quedaron dentro
+  useEffect(() => setRapidosPendientes(false), [result]); // al actualizar el video, ya quedaron dentro
   // El filtro de color se ve al actualizar el video (o en la vista previa)
   function ponerFiltro(id: IdFiltro) {
     if (busy || id === filtro) return;
@@ -1726,6 +1728,7 @@ export default function ReelStudio({
     confirmarOrden({ r, mensaje, sobre });
     // Sin brincar de lugar: el botón queda marcado y abajo dice qué falta para verlo
     setRapidosHechos((h) => [...h.filter((x) => !mismoGrupo(x, c.id)), c.id]);
+    setRapidosPendientes(true);
   }
 
   function confirmarOrden(p: { r: Resultado; mensaje: string; sobre: Clip[] }) {
@@ -2624,6 +2627,8 @@ export default function ReelStudio({
             if (!(await confirmar("¿Empezar un reel nuevo? Se borrarán el tema, las escenas y el guion actuales."))) return;
             if (!(await soltarResultado())) return;
             clearDrafts("reel:");
+            setRapidosHechos([]);
+            setFiltro("ninguno");
             setTopic("");
             detenerPrevia();
             clips.forEach((sc) => olvidarFoto(sc.imageId));
@@ -2704,7 +2709,7 @@ export default function ReelStudio({
               </div>
             </div>
           ))}
-          {(rapidosHechos.length > 0 || filtroCambiado) && (
+          {(rapidosPendientes || filtroCambiado) && (
             <p className="notice" role="status" style={{ margin: 0 }}>
               Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».
             </p>
