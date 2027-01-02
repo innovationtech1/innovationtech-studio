@@ -695,6 +695,22 @@ export default function ReelStudio({
     return data;
   }
 
+  // ¿Esta imagen de verdad se puede ver? Un archivo guardado que llegó dañado o vacío no debe entrar a un video:
+  // al grabar lo detendría todo con «Una de las imágenes no se pudo abrir».
+  const seAbre = (src: string): Promise<boolean> =>
+    new Promise((res) => {
+      if (!src) return res(false);
+      const img = new Image();
+      const fin = (ok: boolean) => {
+        clearTimeout(reloj);
+        res(ok);
+      };
+      const reloj = setTimeout(() => fin(false), 10_000);
+      img.onload = () => fin(img.naturalWidth > 0);
+      img.onerror = () => fin(false);
+      img.src = src;
+    });
+
   async function makeImage(id: string, promptText: string) {
     if (!promptText.trim()) throw new Error("Escribe primero el tema del reel o los textos.");
     interno(porId(id, { loading: true }));
@@ -1645,7 +1661,7 @@ export default function ReelStudio({
     grabaParaNova.current = false;
     avisarDirector({ tipo: "error", texto: error });
     // Queda anotado por qué se detuvo un video pedido a NOVA (solo el texto del aviso), para poder revisarlo
-    void fetch(`/api/status?${new URLSearchParams({ nova: "error", m: error.replace(/[^\p{L}\p{N} .:,-]/gu, " ").trim().slice(0, 110), c: String(clipsRef.current.length), t: String(tomasDistintas(clipsRef.current)) })}`, { cache: "no-store" }).catch(() => {});
+    void fetch(`/api/status?${new URLSearchParams({ nova: "error", m: error.replace(/[^\p{L}\p{N} .:,-]/gu, " ").trim().slice(0, 110), c: String(clipsRef.current.length), t: String(tomasDistintas(clipsRef.current)), k: ["data:", "blob:", "http"].map((p) => p[0] + clipsRef.current.filter((x) => x.image.startsWith(p)).length).join("") })}`, { cache: "no-store" }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
@@ -1734,6 +1750,7 @@ export default function ReelStudio({
         const maxTomas = Math.max(0, MAX_TOMAS - tomasDistintas(clipsRef.current.filter((c) => !g.clipIds.includes(c.id))));
         const elegidos = elegirGuardados(g.clipIds.map(deClip), candidatos, { maxTomas, ...(g.auto ? { minimoTomas: 0.25 } : g.soloTomas ? { repetirTomas: true } : {}) });
         let puestas = 0;
+        let danadas = 0; // imágenes guardadas que no se pudieron abrir
         // Todo lo elegido se trae a la vez (antes era uno por uno); los cambios al video se aplican después, en orden
         const traidos = await Promise.all(
           g.clipIds.map(async (clipId, k) => {
@@ -1749,9 +1766,16 @@ export default function ReelStudio({
                 } catch {
                   /* sin portada: se usa la imagen nueva */
                 }
+                if (portada && !(await seAbre(portada))) portada = "";
                 return { clipId, toma: t, portada };
               }
-              return { clipId, imagen: await toDataUrl(fotos[Number(e.id.slice(2))].url) };
+              // Una imagen guardada que no abre (archivo dañado) se deja fuera: ese clip recibe una imagen nueva
+              const imagen = await toDataUrl(fotos[Number(e.id.slice(2))].url);
+              if (!(await seAbre(imagen))) {
+                danadas++;
+                return null;
+              }
+              return { clipId, imagen };
             } catch (err) {
               falla(err);
               return null;
@@ -1777,6 +1801,7 @@ export default function ReelStudio({
           }
           puestas++;
         }
+        if (danadas) void fetch(`/api/status?nova=imagen-danada&n=${danadas}`, { cache: "no-store" }).catch(() => {});
         // Por su cuenta (auto): si no hubo nada que sirviera, el video sigue como siempre y no se avisa
         if (!g.auto) {
           const faltan = g.clipIds.length - puestas;
@@ -2339,7 +2364,10 @@ export default function ReelStudio({
       const traidos = await Promise.all(
         llaves.map(async (k): Promise<{ e: Elegido; toma?: TomaMia; blob?: Blob } | null> => {
           try {
-            if (k.startsWith("i:")) return { e: { tipo: "foto", image: await toDataUrl(k.slice(2)) } };
+            if (k.startsWith("i:")) {
+              const image = await toDataUrl(k.slice(2));
+              return (await seAbre(image)) ? { e: { tipo: "foto", image } } : null;
+            }
             if (k.startsWith("t:")) {
               const toma = tomasMias?.find((x) => x.id === k.slice(2));
               const image = toma ? await portadaDeToma(toma) : "";
