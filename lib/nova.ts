@@ -124,7 +124,7 @@ const NOMBRES: Record<string, [string, string]> = {
   minutos_nova: ["Minutos de NOVA en vivo (plática de voz)", "NOVA live minutes (voice chat)"],
 };
 const PLANES: Record<string, [string, string]> = {
-  prueba: ["Prueba gratis", "Free trial"],
+  prueba: ["Prueba", "Trial"],
   gratis: ["Gratis", "Free"],
   basico: ["Básico", "Basic"],
   pro: ["Pro", "Pro"],

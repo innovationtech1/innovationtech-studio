@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Stripe from "stripe";
 import { aplicarEvento, EVENTOS_STRIPE } from "./stripe-events";
 import { obtenerCuenta } from "./account-api";
-import { abrirPortal, ajustarImpuestos, cancelarSuscripciones, comprarPaquete, pagarPlan, pasarAManual, prepararStripe, procesarWebhook, type ClienteStripe } from "./stripe-api";
+import { abrirPortal, ajustarImpuestos, cancelarSuscripciones, comprarPaquete, comprarPrueba, pagarPlan, pasarAManual, prepararStripe, procesarWebhook, type ClienteStripe } from "./stripe-api";
 import type { Usuario } from "./account-store";
 import { memoryStore, type MemoryStore } from "./account-store-memory";
 import { aplicarCambios, estadoEfectivo, mezclarConfig, type CambiosNegocio, type Negocio, type PlanesConfig } from "./plans";
@@ -2038,4 +2038,60 @@ test("ajustarImpuestos: rechaza un valor que no sea sí o no", async () => {
     const r = await ajustarImpuestos(ADMIN, true, malo, { store });
     assert.ok(!r.ok);
   }
+});
+
+/* ---------- Prueba de $4.99 (un solo pago, sin renovación) ---------- */
+
+const pagoPrueba = (extra: Record<string, unknown> = {}) =>
+  pago({ id: "cs_prueba", amount_total: 499, amount_subtotal: 499, metadata: { negocioId: "n1", prueba: "1" }, ...extra });
+const probar = (store: MemoryStore, f = stripeFalso(), uid = "u1") =>
+  comprarPrueba(uid, "dueno@ejemplo.com", ORIGEN, { ...depsP(store, f.cliente), stripeLive: false });
+
+test("comprarPrueba: cuenta en Gratis → un solo pago de $4.99, nunca una suscripción", async () => {
+  const f = stripeFalso();
+  const r = await probar(storePaq(negocio()), f);
+  assert.deepEqual(r, { ok: true, url: "https://checkout.stripe.com/c/pay/cs_nuevo" });
+  const p = f.llamadas.find((l) => l.metodo === "checkout.sessions.create")!.args[0] as Record<string, unknown>;
+  assert.equal(p.mode, "payment");
+  assert.equal("subscription_data" in p, false);
+  assert.deepEqual(p.metadata, { negocioId: "n1", prueba: "1" });
+  const linea = (p.line_items as { quantity: number; price_data: { currency: string; unit_amount: number } }[])[0];
+  assert.equal(linea.quantity, 1);
+  assert.equal(linea.price_data.unit_amount, 499);
+  assert.equal(linea.price_data.currency, "usd");
+  assert.equal(p.success_url, `${ORIGEN}/?prueba=ok`);
+  assert.equal(p.customer_email, "dueno@ejemplo.com");
+});
+
+test("comprarPrueba: no se vende dos veces, ni a quien ya tiene plan, ni a quien debe su pago", async () => {
+  for (const n of [negocio({ pruebaPagada: AHORA - DIA }), proActivo(), conStripe({ customerId: "cus_1", status: "past_due", livemode: false })]) {
+    const f = stripeFalso();
+    const r = await probar(storePaq(n), f);
+    assert.ok(!r.ok && r.status === 400);
+    assert.equal(f.llamadas.some((l) => l.metodo === "checkout.sessions.create"), false, "no se abre ningún cobro");
+  }
+});
+
+test("prueba pagada: empieza la prueba Pro desde el pago y queda anotada (una sola por cuenta)", () => {
+  const c = aplicarEvento(evento("checkout.session.completed", pagoPrueba()), negocio(), cfg);
+  assert.deepEqual(c, { estado: "prueba", plan: "pro", pruebaHasta: T * 1000 + cfg.pruebaMinutos * 60000, pruebaPagada: T * 1000 });
+});
+
+test("prueba pagada que no procede: otro monto, otra cuenta, segunda vez o con plan contratado → no cambia nada y queda el error", () => {
+  const casos: [Record<string, unknown>, Negocio][] = [
+    [{ amount_subtotal: 100 }, negocio()],
+    [{ metadata: { negocioId: "n2", prueba: "1" } }, negocio()],
+    [{}, negocio({ pruebaPagada: AHORA - DIA })],
+    [{}, proActivo()],
+  ];
+  for (const [extra, n] of casos) {
+    const { r, errores } = conAvisos(() => aplicarEvento(evento("checkout.session.completed", pagoPrueba(extra)), n, cfg));
+    assert.equal(r, null);
+    assert.equal(errores.length, 1);
+    assert.ok(errores[0].includes("cs_prueba") && errores[0].includes("la prueba no empieza"), errores[0]);
+  }
+});
+
+test("prueba con pago diferido: completed sin pagar no empieza nada", () => {
+  assert.equal(aplicarEvento(evento("checkout.session.completed", pagoPrueba({ payment_status: "unpaid" })), negocio(), cfg), null);
 });

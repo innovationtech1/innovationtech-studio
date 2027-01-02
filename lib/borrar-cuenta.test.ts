@@ -226,7 +226,7 @@ test("huellaCorreo: no contiene el correo, es estable, ignora mayúsculas y camb
   assert.notEqual(h, huellaCorreo("otra@ejemplo.com", SECRETO));
 });
 
-test("quien borró su cuenta y vuelve con el mismo correo ya no recibe prueba gratis; un correo nuevo sí", async () => {
+test("quien borró su cuenta y vuelve, igual que un correo nuevo, entra al plan Gratis sin prueba", async () => {
   const m = await mundo();
   await borrarCuenta(S1, SI, m.deps);
   const otra = await crearCuenta("u1b", "dueno@ejemplo.com", true, "Tortas 2", true, { store: m.store, now: AHORA + 1000, secretoHuella: SECRETO });
@@ -235,15 +235,15 @@ test("quien borró su cuenta y vuelve con el mismo correo ya no recibe prueba gr
   assert.ok((n.pruebaHasta ?? 0) <= AHORA + 1000, "sin prueba gratis otra vez");
   const nueva = await crearCuenta("u7", "nueva@ejemplo.com", true, "Nueva", true, { store: m.store, now: AHORA + 1000, secretoHuella: SECRETO });
   assert.ok(nueva.ok);
-  assert.ok(((await m.store.getNegocio("n_u7"))!.pruebaHasta ?? 0) > AHORA + 1000);
+  assert.ok(((await m.store.getNegocio("n_u7"))!.pruebaHasta ?? 0) <= AHORA + 1000);
 });
 
-test("un miembro que borra su cuenta no pierde su derecho a prueba (nunca tuvo una)", async () => {
+test("un miembro que borra su cuenta y se registra entra al plan Gratis", async () => {
   const m = await mundo();
   await borrarCuenta(S2, SI, m.deps);
   const r = await crearCuenta("u2b", "ana@ejemplo.com", true, "Ana", true, { store: m.store, now: AHORA + 1000, secretoHuella: SECRETO });
   assert.ok(r.ok);
-  assert.ok(((await m.store.getNegocio("n_u2b"))!.pruebaHasta ?? 0) > AHORA + 1000);
+  assert.ok(((await m.store.getNegocio("n_u2b"))!.pruebaHasta ?? 0) <= AHORA + 1000);
 });
 
 test("en la versión de prueba se borran solo sus carpetas (pruebas/), nunca las de producción", async () => {

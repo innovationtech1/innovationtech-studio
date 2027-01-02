@@ -20,7 +20,7 @@ import {
   PagoPendiente,
   type FB,
 } from "./account-screens";
-import TrialBanner, { AvisoUsoBanner, PausaBanner } from "./trial-banner";
+import TrialBanner, { AvisoUsoBanner, PausaBanner, ProbarBanner } from "./trial-banner";
 import { claveAviso80, contadoresEnAviso, textoAviso80 } from "@/lib/aviso-uso";
 import { AVISO_PASO_A_GRATIS, AVISO_PASO_A_GRATIS_PLAY, claveAvisoGratis } from "@/lib/prueba-gratis";
 import { marcadaAppPlay } from "@/lib/app-play";
@@ -210,6 +210,20 @@ export default function AccountGate({ children }: { children: React.ReactNode })
     setTimeout(() => void refrescar(), 4000);
   }, [refrescar]);
 
+  // 3c) Regreso de Stripe al pagar la prueba: ?prueba=ok o ?prueba=cancelado
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const prueba = url.searchParams.get("prueba");
+    if (!prueba) return;
+    url.searchParams.delete("prueba");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (prueba !== "ok") return;
+    setAviso({ texto: "¡Listo! Tu prueba empieza en unos segundos." });
+    // El aviso de Stripe llega al servidor unos segundos después: se vuelve a leer la cuenta dos veces
+    setTimeout(() => void refrescar(), 4000);
+    setTimeout(() => void refrescar(), 12000);
+  }, [refrescar]);
+
   // 4) Aviso del 80%: solo para el dueño con un plan activo (no en la prueba), una vez por contador y mes
   // en este navegador. Se muestra uno a la vez; el siguiente sale al cerrar el anterior.
   const vistos = useRef(new Set<string>()); // por si localStorage no está disponible
@@ -318,6 +332,10 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   let contenido: React.ReactNode;
   const conNegocio = cuenta && cuenta.usuario ? cuenta : null;
   // En Básico también: si quedaron personas o invitaciones de cuando era Pro, el dueño las puede quitar
+  // Dueño en el plan Gratis (sin pago pendiente) que no ha tenido su prueba: puede comprarla
+  const puedeProbar =
+    !!conNegocio && conNegocio.esDueno && conNegocio.efectivo.estado === "gratis" && !conNegocio.efectivo.debePago &&
+    conNegocio.negocio.pruebaPagada === undefined && !conNegocio.negocio.origen;
   conEquipo.current = modal === "cuenta" && !!conNegocio?.esDueno && conNegocio.efectivo.plan !== null;
 
   if (!fbConLimpieza || sesion === "cargando") {
@@ -345,6 +363,8 @@ export default function AccountGate({ children }: { children: React.ReactNode })
         {estado === "pausado" && <PausaBanner onPagar={pagarReactivar} ocupado={pagando} />}
         {/* Dejó de pagar: sigue usando Studio en el plan Gratis y aquí puede volver a su plan */}
         {estado === "gratis" && conNegocio.efectivo.debePago && <PausaBanner onPagar={pagarReactivar} ocupado={pagando} sinPago />}
+        {/* Plan Gratis sin haber tenido su prueba: se le ofrece la prueba de un solo pago */}
+        {puedeProbar && !marcadaAppPlay() && <ProbarBanner onProbar={() => setModal("planes")} />}
         {aviso80 && estado === "activo" && (
           <AvisoUsoBanner
             texto={textoAviso80(aviso80)}
@@ -357,7 +377,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
         {estado === "sin_plan" &&
           (demoVisible ? (
             <div className="acct-upsell">
-              <span>Tu prueba gratis terminó. Descarga tu video y elige un plan para seguir creando.</span>
+              <span>Tu prueba terminó. Descarga tu video y elige un plan para seguir creando.</span>
               <button className="btn small solo-web" onClick={() => marcarDemoALaVista(false)}>
                 Ver planes
               </button>
@@ -371,6 +391,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
             cuenta={conNegocio}
             titulo={conNegocio.efectivo.plan === "basico" ? "Mejora a Pro" : "Elige tu plan"}
             texto="Elige el plan que mejor le queda a tu negocio."
+            prueba={puedeProbar}
             onCerrar={() => setModal(null)}
           />
         )}

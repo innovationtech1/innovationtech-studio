@@ -42,9 +42,9 @@ export const TERMINOS: Record<"es" | "en", DocumentoLegal> = {
         ],
       },
       {
-        titulo: "5. Planes, prueba gratis y límites",
+        titulo: "5. Planes, prueba y límites",
         parrafos: [
-          "Studio se ofrece con planes mensuales (Básico y Pro) con los precios publicados en la app al momento de contratar. Al registrarte tienes una prueba gratis del plan Pro, con la duración indicada en la app.",
+          "Studio se ofrece con planes mensuales (Básico y Pro) con los precios publicados en la app al momento de contratar. Al registrarte entras al plan Gratis, sin costo. Puedes comprar una sola vez una prueba del plan Pro, con el precio y la duración indicados en la app: es un solo pago, no es una suscripción y no se renueva ni se vuelve a cobrar.",
           "Cada plan incluye una cantidad de usos por mes (textos, imágenes, voces y subtítulos) que se reinicia el día 1 de cada mes, hora de Texas. Lo que no uses en el mes no se acumula.",
           "Puedes comprar paquetes extra de pago único. El saldo de un paquete no vence, se usa después de lo incluido en el mes y solo sirve mientras tu cuenta esté activa y con un plan que incluya esas herramientas.",
           "Si conectas tu propia cuenta de Cloudflare, el uso de la IA corre en tu cuenta (con sus propias condiciones y límites) y no se cuenta en los límites del mes. Igual necesitas un plan activo.",
@@ -144,9 +144,9 @@ export const TERMINOS: Record<"es" | "en", DocumentoLegal> = {
         ],
       },
       {
-        titulo: "5. Plans, free trial and limits",
+        titulo: "5. Plans, trial and limits",
         parrafos: [
-          "Studio is offered in monthly plans (Basic and Pro) at the prices shown in the app when you subscribe. When you sign up you get a free trial of the Pro plan, for the length shown in the app.",
+          "Studio is offered in monthly plans (Basic and Pro) at the prices shown in the app when you subscribe. When you sign up you start on the Free plan, at no cost. You can buy, one time only, a trial of the Pro plan at the price and for the length shown in the app: it is a single payment, not a subscription, and it does not renew or charge again.",
           "Each plan includes a number of uses per month (copy, images, voices and subtitles) that resets on the 1st of each month, Texas time. Unused amounts do not carry over.",
           "You can buy one-time extra packs. A pack balance does not expire, is used after your monthly allowance, and only works while your account is active and on a plan that includes those tools.",
           "If you connect your own Cloudflare account, AI usage runs on your account (with its own terms and limits) and does not count toward the monthly limits. You still need an active plan.",

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Clock, CirclePause, Gauge, X } from "lucide-react";
 import { getLang } from "@/lib/i18n";
 import { restoDePrueba } from "@/lib/prueba-gratis";
+import { PRUEBA_PRECIO } from "@/lib/plans";
 
 // Mientras se muestra un aviso fijo arriba, el resto de la app baja un poco para no quedar tapada.
 // Con `medir`, el aviso puede crecer (su texto ocupa 2 o más renglones en un celular angosto):
@@ -79,6 +80,21 @@ export function PausaBanner({ onPagar, ocupado, sinPago }: { onPagar: () => void
       </span>
       <button className="btn small solo-web" onClick={onPagar} disabled={ocupado}>
         {sinPago ? "Pagar para volver a mi plan" : "Pagar para reactivar"}
+      </button>
+    </div>
+  );
+}
+
+// Plan Gratis sin prueba: invita a la prueba de un solo pago (en la app de Google Play no se ofrece comprar)
+export function ProbarBanner({ onProbar }: { onProbar: () => void }) {
+  useEspacioArriba();
+  return (
+    <div className="acct-aviso" role="status">
+      <span>
+        <Clock size={16} aria-hidden /> <strong>Estás en el plan Gratis.</strong> <span>Prueba Studio completo con un solo pago.</span>
+      </span>
+      <button className="btn small" onClick={onProbar}>
+        <span data-no-translate>{getLang() === "en" ? `Try it for $${PRUEBA_PRECIO}` : `Probar por $${PRUEBA_PRECIO}`}</span>
       </button>
     </div>
   );

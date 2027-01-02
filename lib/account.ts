@@ -9,6 +9,7 @@ import {
   inicioMesSiguienteChicago,
   limiteMes,
   mesChicago,
+  mesDeUso,
   puedeUsar,
   type Contador,
   type Herramienta,
@@ -193,7 +194,7 @@ export async function requireAccess(
   // Entero de 1 o más: nunca un número negativo que bajaría el contador
   const unidades = Number.isFinite(o.unidades) ? Math.max(1, Math.ceil(o.unidades as number)) : 1;
   const tope = limiteMes(cfg, plan, contador);
-  const mes = mesChicago(ahora);
+  const mes = mesDeUso(plan, contador, ahora);
   const reserva = await store.reservarUso(negocio.id, mes, contador, unidades, tope);
   if (!reserva) {
     const fecha = formatoFecha.format(inicioMesSiguienteChicago(ahora));

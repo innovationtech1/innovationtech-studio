@@ -1221,7 +1221,7 @@ test("una foto de demo/ ya no sirve cuando la cuenta dejó la prueba gratis (R2 
   const m = mundo(); // Pro
   const r = await crearVideo(req(), { tomas: [{ imagenKey: foto("a", "n1", true), movimiento: "" }] }, m.deps);
   assert.ok(!r.ok && r.status === 403);
-  assert.equal(!r.ok && r.error, "Esa foto se subió durante tu prueba gratis. Súbela de nuevo.");
+  assert.equal(!r.ok && r.error, "Esa foto se subió durante tu prueba. Súbela de nuevo.");
   assert.equal(m.store.uso("n1", MES).tomas_ia, 0);
 });
 

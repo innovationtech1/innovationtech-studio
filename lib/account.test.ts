@@ -134,7 +134,7 @@ test("plan Gratis con la clave del cliente en el navegador: textos, imágenes, v
   assert.deepEqual(await store.getUso("n1", MES), { textos: 0, imagenes: 0, voces: 0, subtitulos: 0, tomas_ia: 0, minutos_nova: 0 });
 });
 
-test("plan Gratis: 5 minutos de NOVA en vivo al mes por cuenta de Studio; el sexto → 429 con su aviso", async () => {
+test("plan Gratis: 5 minutos de NOVA en vivo una sola vez por cuenta de Studio; el sexto → 429, también al mes siguiente", async () => {
   const store = tienda(VENCIDA);
   const minuto = { herramienta: "asistente", contador: "minutos_nova", clavePropia: false } as const;
   for (let i = 0; i < 5; i++) {
@@ -146,8 +146,12 @@ test("plan Gratis: 5 minutos de NOVA en vivo al mes por cuenta de Studio; el sex
   if (sexto.ok) return;
   assert.equal(sexto.status, 429);
   assert.equal(sexto.codigo, "LIMITE");
-  assert.match(sexto.mensaje, /Se acabaron tus 5 minutos de NOVA en vivo de este mes.*plan de pago/);
-  assert.equal((await store.getUso("n1", MES)).minutos_nova, 5);
+  assert.match(sexto.mensaje, /Se acabaron tus 5 minutos gratis de NOVA en vivo/);
+  // No se cuentan en el mes: van en una cuenta aparte que nunca se reinicia
+  assert.equal((await store.getUso("n1", MES)).minutos_nova, 0);
+  assert.equal((await store.getUso("n1", "gratis")).minutos_nova, 5);
+  const otroMes = await requireAccess(req(), minuto, { store, verify, now: AHORA + 40 * 24 * 3600 * 1000 });
+  assert.ok(!otroMes.ok && otroMes.status === 429, "al mes siguiente no vuelven");
 });
 
 test("plan Gratis: abrir NOVA en vivo no pide cuenta propia ni gasta textos", async () => {
