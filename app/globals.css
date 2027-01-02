@@ -1854,6 +1854,7 @@ select.nova-videos-mover { flex: 0 1 auto; max-width: 46%; min-width: 0; }
 @keyframes menu-baja { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .solo-nova-menu, .solo-nova-mas { animation: none !important; } }
 
+.chat-sin-plan { margin: 8px 0 0; }
 /* «Mis conversaciones» de NOVA: ocupa toda la tarjeta del chat (app/mis-conversaciones.tsx) */
 .chat-card.viendo-historial > :not(.nova-head):not(.conv) { display: none; }
 .conv { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; margin-top: 10px; animation: menu-baja 0.2s ease both; }
