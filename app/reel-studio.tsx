@@ -1924,10 +1924,16 @@ export default function ReelStudio({
     antesDeSecuencia.current = tieneContenido(viejos, script) ? { clips: viejos, ajustes: ajustesActuales(), voice } : null;
     setHayVolverSecuencia(!!antesDeSecuencia.current);
     const total = duracionParaFotos(s.fotos.length);
+    // Las tomas guardadas que vienen elegidas: su enlace ya se conoce (si es viejo, se pide fresco al grabar)
+    for (const t of s.tomas ?? []) {
+      if (!t) continue;
+      enlacesToma.current.set(t.id, { url: t.clipUrl, cuando: t.cuando || 0 });
+      tomasGuardadasIds.current.add(t.id);
+    }
     // Plantilla del tipo de negocio: música, subtítulos, transiciones y fotos al ritmo ya puestos
     const plantilla = plantillaDe(s.plantilla);
     editar(() => {
-      const nuevos = clipsDeSecuencia(s.fotos, s.momentos, total, s.animar);
+      const nuevos = clipsDeSecuencia(s.fotos, s.momentos, total, s.animar, s.tomas);
       return plantilla ? aplicarPlantilla(nuevos, plantilla, ritmoDeBpm(bpmDeMusica(plantilla.musica, 1))) : nuevos;
     }); // se puede deshacer
     if (plantilla) {
