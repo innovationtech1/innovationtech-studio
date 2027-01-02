@@ -246,7 +246,9 @@ h3.step { margin: 22px 0 6px; font-size: 16px; }
 .proy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .proy select, .proy input { flex: 1 1 110px; min-width: 0; min-height: 44px; margin: 0; }
 .proy { flex-wrap: nowrap; }
-.proy:has(.proy-aviso) { flex-wrap: wrap; }
+.proy:has(.proy-aviso), .proy:has(.proy-titulo) { flex-wrap: wrap; }
+.proy-titulo { flex: 1 1 100%; margin: 0; font-size: 14px; }
+.proy:has(.proy-titulo) select { flex: 1 1 0; }
 .proy .btn { margin-top: 0; min-height: 44px; }
 .proy-aviso { flex: 1 1 100%; margin: 0; }
 .proy .proy-icono { min-width: 44px; padding-left: 0; padding-right: 0; justify-content: center; }

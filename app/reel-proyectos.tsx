@@ -183,6 +183,10 @@ export default function ReelProyectos(props: Props) {
             </>
           ) : (
             <>
+              <p className="proy-titulo">
+                <strong>Mis videos guardados</strong>
+                <span className="hint"> Elige cuál quieres abrir para mejorarlo.</span>
+              </p>
               <select value={activo} disabled={bloqueado} aria-label="Mis videos guardados" onChange={(e) => abrir(e.target.value)}>
                 {proyectos.map((p) => (
                   <option key={p.id} value={p.id}>
