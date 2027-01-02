@@ -202,7 +202,7 @@ test("las reglas dicen cómo pedir un video nuevo, el ritmo, los estilos y desha
   assert.match(REGLAS_VIDEO_NUEVO, /graba el video/);
   assert.match(REGLAS_VIDEO, /ritmo/);
   assert.match(REGLAS_VIDEO, /deshaz/i);
-  assert.ok(REGLAS_VIDEO_NUEVO.length < 900);
+  assert.ok(REGLAS_VIDEO_NUEVO.length < 1200);
 });
 
 test("instruccionesNova: crearVideo agrega la regla corta y no el estado de ningún video", () => {

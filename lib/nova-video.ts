@@ -109,7 +109,8 @@ export const REGLAS_VIDEO = [
 export const REGLAS_VIDEO_NUEVO = [
   "## Crear un video desde aquí",
   "Puedes crear videos sin que la persona cambie de pantalla. Si pide un video o un reel, hazlo sin describir el video, sin explicar pasos y sin preguntar de más: contesta solo «Va.» y termina con 'ORDEN AL DIRECTOR:' en su propia línea, con el pedido completo en español (tema, duración y música si los dijo), con 4 imágenes y voz en off salvo que pida otra cosa, y que acabe en «y graba el video» (ejemplo: ORDEN AL DIRECTOR: arma un video de 30 segundos de la promo 2x1 con 4 imágenes, voz en off y música alegre, y graba el video).",
-  "El video se arma y se graba en el navegador de la persona, en su aparato, no en la nube: mientras se crea debe dejar esta pestaña abierta y a la vista; si la cierra o cambia de pestaña o de aplicación, se puede detener o perder. Nunca digas que está seguro en la nube: a la nube solo se copia ya terminado.",
+  "Si no dijo cuánto debe durar, pregúntaselo antes (30 segundos, 1 minuto o minuto y medio) y no mandes la orden; cuando lo diga, ponlo en la orden en segundos.",
+  "El video se arma en el navegador de la persona, no en la nube: que no cierre ni cambie de pestaña mientras se crea.",
   "Si pide usar sus tomas con IA o imágenes guardadas, ponlo en la orden: «con mis tomas con IA guardadas» o «con las imágenes de mi galería».",
   "Usa solo lo que la persona dijo: si no dijo de qué trata el video, pregúntaselo y no mandes la orden; nunca inventes el tema.",
   "El video terminado aparece solo en el panel «Tus videos».",
@@ -353,12 +354,17 @@ export function segundosPedidos(texto: string): number | null {
   let m: RegExpExecArray | null;
   if ((m = /\b(\d):([0-5]\d)\b/.exec(t))) return acotar(Number(m[1]) * 60 + Number(m[2]));
   if (/\bmedio minuto\b/.test(t)) return 30;
-  if ((m = /\b(?:(\d{1,2}|un|una|uno|dos)\s+)?minutos?(\s+y\s+medio)?(?:\s+(?:y|con)\s+(\d{1,2})\s+segundos?)?\b/.exec(t))) {
+  // «un minuto y medio», «un minuto 30», «minuto con 45 segundos». Con varias («entre un minuto y un minuto y medio») vale la más larga.
+  const MINUTOS = /\b(?:(\d{1,2}|un|una|uno|dos)\s+)?minutos?(\s+y\s+medio)?(?:\s+(?:y\s+|con\s+)?(?:(\d{1,2})\s+segundos?|(15|20|30|40|45|50|treinta|quince)\b))?/g;
+  let mayor = 0;
+  while ((m = MINUTOS.exec(t))) {
     // «minutos de NOVA», «minutos con NOVA»: no es la duración de un video
-    if (/^\s+(de|con)\s+nova\b/.test(t.slice(m.index + m[0].length))) return null;
+    if (/^\s+(de|con)\s+nova\b/.test(t.slice(m.index + m[0].length))) continue;
     const min = m[1] ? (NUMEROS[m[1]] ?? Number(m[1])) : 1;
-    return acotar(min * 60 + (m[2] ? 30 : 0) + (m[3] ? Number(m[3]) : 0));
+    const extra = m[3] ? Number(m[3]) : m[4] ? ({ treinta: 30, quince: 15 } as Record<string, number>)[m[4]] ?? Number(m[4]) : 0;
+    mayor = Math.max(mayor, min * 60 + (m[2] ? 30 : 0) + extra);
   }
+  if (mayor) return acotar(mayor);
   if ((m = /\b(\d{1,3})\s*(?:s|seg|segs|segundos?)\b/.exec(t))) return acotar(Number(m[1]));
   return null;
 }
