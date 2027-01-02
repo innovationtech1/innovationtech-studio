@@ -18,6 +18,7 @@ import { estadoEnNube, textoDeUso } from "@/lib/galeria-sync";
 import { useDemo } from "@/lib/use-demo";
 import { getLang, installLangHeader, locale, setLang, startDomTranslation, tr } from "@/lib/i18n";
 import { ChevronDown, Cloud, CloudOff, CloudUpload, PanelLeftClose, PanelLeftOpen, Mic, MonitorUp, History, MessageSquarePlus, SlidersHorizontal, Menu, ArrowLeft, LayoutGrid, Bug, Languages, LifeBuoy, MessagesSquare, X } from "lucide-react";
+import { NovaEmblema } from "./nova-onda";
 import MicButton from "./mic-button";
 import Director from "./director";
 import { AJUSTES_RAPIDOS, confirmarImagen, plataformaDe } from "@/lib/director-secciones";
@@ -519,7 +520,7 @@ export default function Home() {
               {/* Lo principal a la vista: NOVA, los videos y la galería. Lo demás va en «Más herramientas»
                   (NOVA las usa por debajo y siguen sirviendo cuando se acaban los minutos de NOVA en vivo). */}
               <button role="menuitem" className={enCasa ? "active" : ""} onClick={() => (setMenuNova(false), aNova())}>
-                <Bot size={18} strokeWidth={1.9} aria-hidden />
+                <NovaEmblema size={18} className="solo-nova-emblema" />
                 NOVA
               </button>
               {NAV.filter(([id]) => MENU_PRINCIPAL.includes(id)).map(([id, Icon, label]) => (
