@@ -2377,6 +2377,17 @@ export const EN: Record<string, string> = {
   "Que el cierre diga «Visítanos»": "Make the ending say “Visit us”",
   "Listo, ya quedó anotado. Los cambios se ven al tocar «Actualizar mi video».": "Done, it's noted. You'll see the changes when you tap “Update my video”.",
   " Elige cuál quieres abrir para mejorarlo.": " Choose which one to open and improve.",
+  "NOVA escribe otro guion, distinto al de ahora, y genera la voz de nuevo.": "NOVA writes a different script from the current one and generates the voice again.",
+  "NOVA escribe un guion que dure lo mismo que tu video y genera la voz de nuevo.": "NOVA writes a script as long as your video and generates the voice again.",
+  "Tu video dura unos {n} segundos. Gasta un texto y una voz de tu plan.": "Your video is about {n} seconds long. It uses one text and one voice from your plan.",
+  "Sí, hacerlo": "Yes, do it",
+  "Un video de mi negocio": "A video about my business",
+  "Escribí otro guion para tu video.": "I wrote a different script for your video.",
+  "Escribí un guion del largo de tu video.": "I wrote a script as long as your video.",
+  "Guion de la voz": "Voice script",
+  "Guion del largo del video": "Script as long as the video",
+  "Cambiar el guion por otro": "Replace the script with another",
+  "(gasta una voz)": "(uses one voice)",
 };
 
 // Textos con números u otras partes que cambian
