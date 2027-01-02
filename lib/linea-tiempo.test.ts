@@ -546,3 +546,43 @@ test("ponerFotos: deja de agregar cuando el video pasaría del máximo y dice cu
   assert.equal(r.sobraron, 40 - r.puestas);
   assert.equal(r.clips.length, r.puestas);
 });
+
+test("ponerElegidos: imágenes, tomas guardadas y videos entran en el orden elegido", async () => {
+  const { ponerElegidos, nuevoClip } = await import("./linea-tiempo");
+  const clips = [nuevoClip({ id: "a", caption: "Hola" })];
+  const r = ponerElegidos(clips, [
+    { tipo: "toma", trabajoId: "t1", movimiento: "zoom lento", image: "portada1" },
+    { tipo: "foto", image: "x" },
+    { tipo: "video", archivoId: "galeria:9", duracion: 6, portada: "p" },
+  ]);
+  assert.equal(r.puestas, 3);
+  assert.equal(r.sobraron, 0);
+  assert.deepEqual(r.clips.map((c) => c.tipo), ["toma", "foto", "video"]);
+  // La toma llenó el clip vacío y conserva su id y su texto; apunta a la toma guardada (no se pide otra)
+  assert.equal(r.clips[0].id, "a");
+  assert.equal(r.clips[0].caption, "Hola");
+  assert.equal(r.clips[0].trabajoId, "t1");
+  assert.equal(r.clips[0].image, "portada1");
+  assert.equal(r.clips[2].archivoId, "galeria:9");
+  assert.equal(r.clips[2].duracionOriginal, 6);
+});
+
+test("ponerElegidos: respeta el máximo de tomas distintas y el máximo del video", async () => {
+  const { ponerElegidos, MAX_TOMAS, MAX_VIDEO, duracionTotal } = await import("./linea-tiempo");
+  const tomas = Array.from({ length: MAX_TOMAS + 2 }, (_, i) => ({ tipo: "toma" as const, trabajoId: `t${i}`, movimiento: "m", image: "p" }));
+  const r = ponerElegidos([], tomas);
+  assert.equal(r.puestas, MAX_TOMAS);
+  assert.equal(r.tomasDeMas, 2);
+  assert.equal(r.sobraron, 0);
+  // La misma toma dos veces no cuenta como otra distinta
+  const repetida = ponerElegidos(r.clips, [{ tipo: "toma", trabajoId: "t0", movimiento: "m", image: "p" }]);
+  assert.equal(repetida.puestas, 1);
+  // Videos largos: entra lo que cabe y lo demás se avisa
+  const largos = Array.from({ length: 5 }, (_, i) => ({ tipo: "video" as const, archivoId: `v${i}`, duracion: 50, portada: "p" }));
+  const v = ponerElegidos([], largos);
+  assert.equal(v.puestas, 2);
+  assert.equal(v.sobraron, 3);
+  assert.ok(duracionTotal(v.clips) <= MAX_VIDEO);
+  // Lo que viene incompleto no se pone
+  assert.equal(ponerElegidos([], [{ tipo: "toma", trabajoId: "t", movimiento: "m", image: "" }, { tipo: "foto", image: "" }]).puestas, 0);
+});

@@ -40,7 +40,10 @@ import {
   cambiar,
   cierreDe,
   clipDeVideo,
+  ponerElegidos,
   ponerFotos,
+  MAX_TOMAS,
+  type Elegido,
   dividir,
   duplicar,
   duracionClip,
@@ -2114,6 +2117,53 @@ export default function ReelStudio({
       ponerVideo(clipId, { archivoId, ...(await leerVideo(blob)) }, blob);
     });
 
+  // ---------- Mis tomas con IA guardadas: se pueden poner a mano en el video (no se piden ni se cobran otra vez) ----------
+  const [tomasMias, setTomasMias] = useState<TomaMia[] | null>(null); // null = todavía no se piden
+  const [tomasAviso, setTomasAviso] = useState("");
+  const [eligiendoToma, setEligiendoToma] = useState<string | null>(null); // id del clip que elige una toma guardada
+  const pidiendoTomas = useRef(false);
+  const cargarTomasMias = () => {
+    if (pidiendoTomas.current) return;
+    pidiendoTomas.current = true;
+    setTomasAviso("");
+    misTomas()
+      .then((r) => setTomasMias(r.tomas))
+      .catch(() => {
+        setTomasMias([]);
+        setTomasAviso("No pude traer tus tomas con IA. Revisa tu conexión y vuelve a abrir esta lista.");
+      })
+      .finally(() => (pidiendoTomas.current = false));
+  };
+  // La portada de una toma guardada sale de su propio clip
+  const portadaDeToma = async (t: TomaMia): Promise<string> => {
+    const res = await fetch(t.clipUrl);
+    if (!res.ok) throw new Error("toma");
+    return (await leerVideo(await res.blob())).portada;
+  };
+  const recordarToma = (t: TomaMia) => {
+    enlacesToma.current.set(t.id, { url: t.clipUrl, cuando: Date.now() });
+    tomasGuardadasIds.current.add(t.id);
+  };
+  const tomaEnClip = (clipId: string, t: TomaMia) =>
+    run("Abriendo la toma…", async () => {
+      const lista = clipsRef.current;
+      const yaEsta = lista.some((c) => c.tipo === "toma" && c.trabajoId === t.id);
+      if (!yaEsta && tomasDistintas(lista.filter((c) => c.id !== clipId)) >= MAX_TOMAS) throw new Error(`Este video ya tiene ${MAX_TOMAS} tomas con IA distintas, que es el máximo.`);
+      let image = "";
+      try {
+        image = await portadaDeToma(t);
+      } catch {
+        /* se avisa abajo */
+      }
+      if (!image) throw new Error("No se pudo abrir esa toma. Toca «Actualizar» en «Mis tomas con IA» e intenta de nuevo.");
+      const fotoAnterior = lista.find((x) => x.id === clipId)?.imageId;
+      recordarToma(t);
+      editar((c) => sustituir(c, c.findIndex((x) => x.id === clipId), nuevoClip({ tipo: "toma", trabajoId: t.id, movimiento: t.movimiento, image, deIA: true })));
+      if (fotoAnterior && !clipsRef.current.some((x) => x.imageId === fotoAnterior)) olvidarFoto(fotoAnterior);
+      setEligiendoToma(null);
+    });
+  const miniaturaToma = (t: TomaMia) => <video src={`${t.clipUrl}#t=0.1`} muted playsInline preload="metadata" title={t.descripcion || t.movimiento} />;
+
   // De dónde sale el video de un clip: grabarlo, subirlo o tomarlo de la galería
   const botonesVideo = (sc: Clip) => (
     <>
@@ -2134,10 +2184,45 @@ export default function ReelStudio({
             }}
           />
         </label>
-        <button className="btn ghost small" disabled={!!busy} onClick={() => setEligiendoVideo(eligiendoVideo === sc.id ? null : sc.id)}>
+        <button
+          className="btn ghost small"
+          disabled={!!busy}
+          onClick={() => {
+            setEligiendoToma(null);
+            setEligiendoVideo(eligiendoVideo === sc.id ? null : sc.id);
+          }}
+        >
           Video de mi galería
         </button>
+        <button
+          className="btn ghost small"
+          disabled={!!busy}
+          aria-expanded={eligiendoToma === sc.id}
+          onClick={() => {
+            setEligiendoVideo(null);
+            setEligiendoToma(eligiendoToma === sc.id ? null : sc.id);
+            if (eligiendoToma !== sc.id) cargarTomasMias();
+          }}
+        >
+          <Sparkles size={15} aria-hidden /> Toma con IA guardada
+        </button>
       </div>
+      {eligiendoToma === sc.id && (
+        <>
+          <p className="hint" style={{ margin: 0 }}>Tus tomas con IA guardadas. Usarlas no gasta tomas de tu plan.</p>
+          {tomasAviso && <div className="notice">{tomasAviso}</div>}
+          {(tomasMias?.length ?? 0) > 0 && miniaturas.selector}
+          <div className="picker a-medida" style={miniaturas.columnas}>
+            {!tomasMias && <span className="muted">Cargando tus tomas…</span>}
+            {tomasMias && tomasMias.length === 0 && !tomasAviso && <span className="muted">Aún no tienes tomas con IA guardadas.</span>}
+            {(tomasMias ?? []).slice(0, 60).map((t) => (
+              <button type="button" key={t.id} className="varias-foto" disabled={!!busy} onClick={() => void tomaEnClip(sc.id, t)} aria-label={tr("Usar esta toma")}>
+                {miniaturaToma(t)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {eligiendoVideo === sc.id && galleryVideos.length > 0 && miniaturas.selector}
       {eligiendoVideo === sc.id && (
         <div className="picker a-medida" style={miniaturas.columnas}>
@@ -2228,10 +2313,59 @@ export default function ReelStudio({
   }
   const subirVarias = (archivos: File[]) =>
     run("Cargando fotos…", async () => entranFotos(await Promise.all(archivos.slice(0, 40).map((f) => fileToResizedDataUrl(f, 1280)))));
+  // «De mi galería»: imágenes (i:), tomas con IA guardadas (t:) y videos (v:), en el orden en que se tocan
+  const [pestanaVarias, setPestanaVarias] = useState<"imagenes" | "tomas" | "videos">("imagenes");
+  const abrirVarias = () => {
+    if (eligiendoVarias) return setEligiendoVarias(null);
+    setEligiendoVarias([]);
+    cargarTomasMias();
+  };
+  const tocarVaria = (llave: string) => {
+    const lista = eligiendoVarias ?? [];
+    setEligiendoVarias(lista.includes(llave) ? lista.filter((u) => u !== llave) : [...lista, llave]);
+  };
   const agregarElegidas = () => {
-    const urls = eligiendoVarias ?? [];
+    const llaves = eligiendoVarias ?? [];
     setEligiendoVarias(null);
-    if (urls.length) void run("Agregando fotos…", async () => entranFotos(await Promise.all(urls.map((u) => toDataUrl(u)))));
+    if (!llaves.length) return;
+    void run("Agregando a tu video…", async () => {
+      const traidos = await Promise.all(
+        llaves.map(async (k): Promise<{ e: Elegido; toma?: TomaMia; blob?: Blob } | null> => {
+          try {
+            if (k.startsWith("i:")) return { e: { tipo: "foto", image: await toDataUrl(k.slice(2)) } };
+            if (k.startsWith("t:")) {
+              const toma = tomasMias?.find((x) => x.id === k.slice(2));
+              const image = toma ? await portadaDeToma(toma) : "";
+              return toma && image ? { e: { tipo: "toma", trabajoId: toma.id, movimiento: toma.movimiento, image }, toma } : null;
+            }
+            const archivoId = idDeArchivo("galeria", k.slice(2));
+            const blob = await abrirVideo(archivoId);
+            if (!blob || revisarArchivo(blob)) return null;
+            const datos = await leerVideo(blob);
+            return datos.duracion > 0 ? { e: { tipo: "video", archivoId, ...datos }, blob } : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const buenos = traidos.filter((x): x is NonNullable<typeof x> => !!x);
+      for (const x of buenos) {
+        if (x.toma) recordarToma(x.toma);
+        if (x.e.tipo === "video" && x.blob && !urlsRef.current[x.e.archivoId]) {
+          const id = x.e.archivoId;
+          const enlace = URL.createObjectURL(x.blob);
+          setUrlsVideo((u) => ({ ...u, [id]: enlace }));
+        }
+      }
+      const lista = buenos.map((x) => x.e);
+      const r = ponerElegidos(clipsRef.current, lista);
+      if (r.puestas) editar((c) => ponerElegidos(c, lista).clips);
+      const avisos: string[] = [];
+      if (traidos.length > buenos.length) avisos.push(tr("Algunos archivos no se pudieron abrir y no entraron."));
+      if (r.tomasDeMas) avisos.push(tr(`Un video lleva máximo ${MAX_TOMAS} tomas con IA distintas: las demás no entraron.`));
+      if (r.sobraron) avisos.push(tr("Algunos ya no cupieron: el video llegó a su máximo de 2 minutos."));
+      setAvisoFotos(avisos.join(" "));
+    });
   };
   // El video grabado entra en el primer clip vacío; si no hay, en uno nuevo al final
   const grabarVideoNuevo = () => {
@@ -2436,7 +2570,7 @@ export default function ReelStudio({
             }}
           />
         </label>
-        <button className="btn ghost small" disabled={!!busy} aria-expanded={!!eligiendoVarias} onClick={() => setEligiendoVarias(eligiendoVarias ? null : [])}>
+        <button className="btn ghost small" disabled={!!busy} aria-expanded={!!eligiendoVarias} onClick={abrirVarias}>
           <FolderOpen size={16} aria-hidden /> De mi galería
         </button>
         <button className="btn ghost small" disabled={!!busy} onClick={grabarVideoNuevo}>
@@ -2446,21 +2580,39 @@ export default function ReelStudio({
       {avisoFotos && <div className="notice">{avisoFotos}</div>}
       {eligiendoVarias && (
         <div className="reel-varias">
-          <p className="hint" style={{ margin: 0 }}>Toca tus imágenes en el orden en que quieres que salgan en el video.</p>
-          {galleryImages.length > 0 && miniaturas.selector}
+          <p className="hint" style={{ margin: 0 }}>Toca tus imágenes, tomas con IA y videos en el orden en que quieres que salgan en el video.</p>
+          <div className="varias-pestanas" role="tablist">
+            {(
+              [
+                ["imagenes", "Imágenes", galleryImages.length],
+                ["tomas", "Tomas con IA", tomasMias?.length ?? 0],
+                ["videos", "Videos", galleryVideos.length],
+              ] as const
+            ).map(([id, nombre, cuantos]) => (
+              <button type="button" key={id} role="tab" aria-selected={pestanaVarias === id} className={pestanaVarias === id ? "active" : ""} onClick={() => setPestanaVarias(id)}>
+                {nombre}
+                <span data-no-translate> ({cuantos})</span>
+              </button>
+            ))}
+          </div>
+          {pestanaVarias === "tomas" && <p className="hint" style={{ margin: 0 }}>Son tus tomas ya guardadas: usarlas no gasta tomas de tu plan.</p>}
+          {pestanaVarias === "tomas" && tomasAviso && <div className="notice">{tomasAviso}</div>}
+          {miniaturas.selector}
           <div className="picker a-medida" style={miniaturas.columnas}>
-            {galleryImages.length === 0 && <span className="muted">Tu galería está vacía.</span>}
-            {galleryImages.slice(0, 60).map((g, k) => {
-              const lugar = eligiendoVarias.indexOf(g.url);
+            {pestanaVarias === "imagenes" && galleryImages.length === 0 && <span className="muted">No tienes imágenes en tu galería.</span>}
+            {pestanaVarias === "tomas" && !tomasMias && <span className="muted">Cargando tus tomas…</span>}
+            {pestanaVarias === "tomas" && tomasMias && tomasMias.length === 0 && !tomasAviso && <span className="muted">Aún no tienes tomas con IA guardadas.</span>}
+            {pestanaVarias === "videos" && galleryVideos.length === 0 && <span className="muted">No tienes videos en tu galería.</span>}
+            {(pestanaVarias === "imagenes"
+              ? galleryImages.slice(0, 60).map((g, k) => ({ llave: `i:${g.url}`, k: g.url + k, cuadro: <img src={g.url} alt={g.prompt} /> }))
+              : pestanaVarias === "tomas"
+                ? (tomasMias ?? []).slice(0, 60).map((t) => ({ llave: `t:${t.id}`, k: t.id, cuadro: miniaturaToma(t) }))
+                : galleryVideos.slice(0, 30).map((g) => ({ llave: `v:${g.id}`, k: g.id!, cuadro: <video src={g.url} muted playsInline preload="metadata" title={g.prompt} /> }))
+            ).map(({ llave, k, cuadro }) => {
+              const lugar = eligiendoVarias.indexOf(llave);
               return (
-                <button
-                  type="button"
-                  key={g.url + k}
-                  className={`varias-foto${lugar >= 0 ? " elegida" : ""}`}
-                  aria-pressed={lugar >= 0}
-                  onClick={() => setEligiendoVarias(lugar >= 0 ? eligiendoVarias.filter((u) => u !== g.url) : [...eligiendoVarias, g.url])}
-                >
-                  <img src={g.url} alt={g.prompt} />
+                <button type="button" key={k} className={`varias-foto${lugar >= 0 ? " elegida" : ""}`} aria-pressed={lugar >= 0} onClick={() => tocarVaria(llave)}>
+                  {cuadro}
                   {lugar >= 0 && <span className="varias-num" data-no-translate>{lugar + 1}</span>}
                 </button>
               );
