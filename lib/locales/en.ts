@@ -2336,6 +2336,7 @@ export const EN: Record<string, string> = {
   "Agregar más fotos o tomas": "Add more photos or shots",
   "En el siguiente paso puedes dejarlo así o alargarlo.": "In the next step you can keep it or make it longer.",
   "Si dejas «Que NOVA elija», la música sale de lo que trata tu video. Es gratis y puedes cambiarla después en el editor.": "If you leave “Let NOVA choose”, the music comes from what your video is about. It is free and you can change it later in the editor.",
+  "NOVA escribe el guion, graba la voz (usa 1 voz en off de tu plan) y arma el video sola. Después lo puedes cambiar en el editor.": "NOVA writes the script, records the voice (uses 1 voice-over from your plan) and builds the video on her own. You can change it in the editor afterwards.",
 };
 
 // Textos con números u otras partes que cambian
